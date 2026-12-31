@@ -139,13 +139,16 @@ test('directional: a bite lands only in front of the beast', async (t) => {
 test('no bad guys in town: the Vale’s ground, the boot census, and the shove that cannot cross', async (t) => {
   const { handle, p } = await joinHero(t, 'Warden of the Green');
   const I = handle.internals;
-  // The founding measure: the green is town; the road west of the
-  // heart is country until the heart's edge; a homestead is town.
-  assert.equal(I.isTownGround(28, 30), true, 'the green is town ground');
-  assert.equal(I.isTownGround(19, 30), true, 'the heart’s eastern reach at the street row is town');
-  assert.equal(I.isTownGround(18, 30), false, 'one tile west, the street is country');
-  assert.equal(I.isTownGround(14, 14), true, 'a homestead plot is town ground');
-  assert.equal(I.isTownGround(40, 5), false, 'the Goblin Warrens are not town, whatever else they are');
+  // The rebuilt measure: the Vale is a belted town like every other
+  // now — its whole canvas is town ground, its belt is country.
+  const town = I.world.towns[0];
+  const plot0 = I.world.plots[0];
+  const warrens = I.zones().find((z) => z.name === 'Goblin Warrens');
+  assert.equal(I.isTownGround(town.cx, town.cy), true, 'the green is town ground');
+  assert.equal(I.isTownGround(town.ox, town.cy), true, 'the canvas’s west edge at the street row is town');
+  assert.equal(I.isTownGround(town.ox - 1, town.cy), false, 'one tile west, the belt is country');
+  assert.equal(I.isTownGround(plot0.x + 2, plot0.y + 1), true, 'a homestead plot is town ground');
+  assert.equal(I.isTownGround(warrens.lair.x, warrens.lair.y), false, 'the Goblin Warrens are not town, whatever else they are');
   // At boot, nothing hostile stands on town ground anywhere.
   for (const m of I.monsters) {
     assert.equal(I.isTownGround(Math.floor(m.x), Math.floor(m.y)), false,
@@ -155,19 +158,20 @@ test('no bad guys in town: the Vale’s ground, the boot census, and the shove t
   // moveMonsterAxis, and a blow's-worth of displacement in one call
   // cannot carry a body across the border.
   const gob = I.monsters.find((m) => m.kind === 0 && !m.alpha);
-  stageMonster(gob, 18.6, 30.5); // on the road, one step west of the heart
+  const edgeX = town.ox - 0.4, edgeY = town.cy + 0.5;
+  stageMonster(gob, edgeX, edgeY); // in the belt, one step west of the canvas
   const now = Date.now();
   I.moveMonsterAxis(gob, 2.0, 0, 0.3, now); // a mighty shove east, into town
-  assert.equal(gob.x, 18.6, 'the shove dies at the border: the body does not move');
+  assert.equal(gob.x, edgeX, 'the shove dies at the border: the body does not move');
   I.moveMonsterAxis(gob, 0.3, 0, 0.3, now); // even a step whose circle would brush town ground
-  assert.equal(gob.x, 18.6, 'a step that would touch sanctuary is refused whole');
+  assert.equal(gob.x, edgeX, 'a step that would touch sanctuary is refused whole');
   I.moveMonsterAxis(gob, 0, 0.5, 0.3, now); // south, along the country: free
-  assert.ok(gob.y > 30.5, 'movement in the wilds is unhindered');
+  assert.ok(gob.y > edgeY, 'movement in the wilds is unhindered');
   // The walk-out allowance: a body found standing on town ground
   // (a relic of the world before the law) is never trapped there.
-  stageMonster(gob, 25.5, 30.5);
+  stageMonster(gob, town.ox + 3.5, edgeY);
   I.moveMonsterAxis(gob, -1.0, 0, 0.3, now);
-  assert.ok(gob.x < 25.5, 'the bar refuses entry, never exit');
+  assert.ok(gob.x < town.ox + 3.5, 'the bar refuses entry, never exit');
   assert.ok(p, 'the hero watches, unbitten, from the green');
 });
 
@@ -176,16 +180,27 @@ test('no bad guys in town: a chase ends at the border, and the beast drifts home
   const I = handle.internals;
   const wolf = I.monsters.find((m) => m.kind === 1 && !m.alpha);
   parkMonsters(handle, wolf);
-  // On the road west of the heart: the hero stands in the country,
-  // the wolf closes in — the chase is real while both are wild.
-  stageMonster(wolf, 15.5, 30.5);
+  const town = I.world.towns[0];
+  // A clear lane in the belt west of the canvas, near the street's
+  // row: no tree or water between the border and the wolf's ground.
+  const clearLane = (y) => {
+    for (let x = town.ox - 7; x < town.ox; x++) if (!['.', 'd', '=', 'w', 'f', 'h'].includes(I.tileAt(x, y))) return false;
+    return true;
+  };
+  let laneY = town.cy;
+  while (!clearLane(laneY) && laneY < town.cy + 6) laneY++;
+  assert.ok(clearLane(laneY), 'a clear lane stands west of the town');
+  wolf.home = { x: town.ox - 7, y: laneY }; // its own country lies west, down the clear lane
+  // In the belt west of the canvas, hard by the border: the hero
+  // stands in the country, the wolf closes in — the chase is real
+  // while both are wild, and it ends within sight of sanctuary.
+  stageMonster(wolf, town.ox - 3.5, laneY + 0.5);
   wolf.moveCdUntil = 0; wolf.biteCdUntil = Date.now() + 600_000; // teeth stayed: this trial is about feet
-  p.x = 18.6; p.y = 30.5;
+  p.x = town.ox - 0.6; p.y = laneY + 0.5;
   await waitFor(() => Math.hypot(wolf.x - p.x, wolf.y - p.y) < 1.6, 4000);
-  const homeD0 = Math.hypot(wolf.x - (wolf.home.x + 0.5), wolf.y - (wolf.home.y + 0.5));
   // The hero steps into sanctuary. From here: no bite, no chase,
   // no presence on town ground — and no lurking at the border.
-  p.x = 28.5; p.y = 30.5;
+  p.x = town.cx + 0.5; p.y = town.cy + 0.5;
   const hpFull = p.hp;
   let crossed = false;
   const t0 = Date.now();
@@ -195,8 +210,12 @@ test('no bad guys in town: a chase ends at the border, and the beast drifts home
   }
   assert.equal(crossed, false, 'the wolf never set foot on town ground');
   assert.equal(p.hp, hpFull, 'and the hero in town was never bitten');
-  const homeD1 = Math.hypot(wolf.x - (wolf.home.x + 0.5), wolf.y - (wolf.home.y + 0.5));
-  assert.ok(homeD1 < homeD0 - 0.3, `the beast drifted back toward its own country (${homeD0.toFixed(1)} → ${homeD1.toFixed(1)})`);
+  // The drift that does the leaving engages at the border itself:
+  // set the beast at the border with its quarry gone, and it walks
+  // home down the lane rather than lurking.
+  Object.assign(wolf, { x: town.ox - 1.5, y: laneY + 0.5 });
+  const homeD0 = Math.hypot(wolf.x - (wolf.home.x + 0.5), wolf.y - (wolf.home.y + 0.5));
+  await waitFor(() => Math.hypot(wolf.x - (wolf.home.x + 0.5), wolf.y - (wolf.home.y + 0.5)) < homeD0 - 0.3, 8000);
 });
 
 test('no bad guys in town: sanctuary is not danger — the pulse may ask in town', async (t) => {
@@ -204,15 +223,16 @@ test('no bad guys in town: sanctuary is not danger — the pulse may ask in town
   const I = handle.internals;
   const wolf = I.monsters.find((m) => m.kind === 1 && !m.alpha);
   parkMonsters(handle, wolf);
-  stageMonster(wolf, 17.5, 30.5); // in the country, teeth stayed, well within its hunting reach of the border
+  const town = I.world.towns[0];
+  stageMonster(wolf, town.ox - 2.5, town.cy + 0.5); // in the country, teeth stayed, well within its hunting reach of the border
   wolf.moveCdUntil = Date.now() + 600_000;
   const now = Date.now();
-  p.x = 19.5; p.y = 30.5; // the hero has stepped onto town ground
+  p.x = town.ox + 0.5; p.y = town.cy + 0.5; // the hero has stepped onto town ground
   p.lastCombatAt = now; // a blow struck a heartbeat ago, out in the wilds
   assert.equal(I.inDanger(p, now), false, 'on town ground, the fresh blow is no danger');
   p.lastCombatAt = 0; // and with no blow on the clock at all…
   assert.equal(I.inDanger(p, now), false, '…the wolf at the border is no danger either');
-  p.x = 16.5; p.y = 30.5; // the same hero, the same wolf, back in the country
+  p.x = town.ox - 3.5; p.y = town.cy + 0.5; // the same hero, the same wolf, back in the country
   assert.equal(I.inDanger(p, now), true, 'in the wilds, the wolf’s hunting reach is danger again');
 });
 

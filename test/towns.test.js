@@ -10,7 +10,12 @@ const path = require('node:path');
 const Database = require('better-sqlite3');
 const { startTestServer, makeCredential, registerPlayer, tryConnect, waitFor } = require('./helper');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const { generateTerrain, generateTownCanvas, FLOOR, PLOT_ANCHORS } = require('../server');
+const { generateTerrain, generateTownCanvas, FLOOR, PLOT_ANCHORS, TERR_W, TERR_H, TOWN_W, TOWN_H } = require('../server');
+// The founding Vale's plot anchors as they stood BEFORE the rebuild,
+// captured at load — a founding moves the live PLOT_ANCHORS to the
+// new world's ring, and the rebuild test below needs the old ones to
+// roll a stored world back to its pre-rebuild shape.
+const LEGACY_PLOT_ANCHORS = PLOT_ANCHORS.map(([x, y]) => [x, y]);
 
 async function joinPlayer(handle, base, wsBase, cred, name, cls = 'wayfarer') {
   const { ticket } = await registerPlayer(base, cred, name, cls);
@@ -68,8 +73,9 @@ test('a founded town follows the Vale’s grammar, and the road reaches it', asy
   assert.ok(Math.abs(town.chest_x - town.cx) <= 3 && Math.abs(town.chest_y - town.cy) <= 3,
     'the chest stands on the green');
   // BFS from the Vale green over walkable tiles reaches the new green.
-  const seen = new Set(['28,30']);
-  const q = [[28, 30]];
+  const vale = world.towns[0];
+  const seen = new Set([vale.cx + ',' + vale.cy]);
+  const q = [[vale.cx, vale.cy]];
   while (q.length) {
     const [x, y] = q.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -86,8 +92,9 @@ test('a founded town follows the Vale’s grammar, and the road reaches it', asy
     }
     assert.equal(plotIdAt(m.home.x, m.home.y), -1, 'no monster home on a plot');
   }
-  assert.ok(world.notables.length >= 1, 'the new lands hold at least one notable');
-  for (const n of world.notables) assert.ok(n.x >= 64, 'notables seed in the new lands');
+  const newNotables = world.notables.filter((n) => n.town_id === town.id);
+  assert.ok(newNotables.length >= 1, 'the new lands hold at least one notable');
+  for (const n of newNotables) assert.ok(n.x >= town.tox, 'notables seed in the new lands');
 });
 
 test('what is generated is permanent: a restart changes nothing', async (t) => {
@@ -321,21 +328,105 @@ test('migration: a Phase A world becomes Town #1, and its people are untouched',
   assert.equal(handle.store.plantingsByPlot(5).length, 1, 'his planting stands');
   assert.deepEqual(handle.store.seedsOf(1), { sapling: 1, garden: 2, flowers: 0 }, 'his seed pouch is intact');
 
-  // The Vale is Town #1 with its layout byte-identical — barn tiles
-  // included, because his world's barn was raised.
-  const g = generateTerrain().grid;
-  for (let y = 24; y <= 26; y++) for (let x = 33; x <= 36; x++) g[y][x] = 'n';
-  const expected = g.map((r) => r.join('')).join('');
-  assert.equal(handle.internals.terrain.str, expected, 'the founding terrain is byte-identical');
+  // The world under those people is founded fresh on the rebuilt
+  // pattern (this fixture stored no world at all): the condensed
+  // Vale in its own belted country. The people predate it and are
+  // untouched by its founding — the homestead keeps its plot id,
+  // the planting its row.
+  assert.equal(handle.internals.terrain.str.length, TERR_W * TERR_H, 'the founding terrain is the rebuilt Vale’s country');
   assert.equal(handle.internals.world.towns.length, 1);
-  assert.equal(handle.internals.world.towns[0].name, 'The Vale');
+  const vale = handle.internals.world.towns[0];
+  assert.equal(vale.name, 'The Vale');
+  assert.equal(vale.tw, TERR_W); assert.equal(vale.th, TERR_H);
+  assert.equal(vale.w, TOWN_W); assert.equal(vale.h, TOWN_H);
   assert.deepEqual(
     handle.internals.world.plots.map((p) => [p.x, p.y]),
     PLOT_ANCHORS.map((a) => [a[0], a[1]]),
-    'the Vale’s plots sit exactly where they always did'
+    'the Vale’s plots are the founded ring'
   );
   // The old barn data is kept, and its plaque still names the builder.
   const proj = handle.store.project('barn', 30);
   assert.equal(proj.done_at, 1760000000000, 'the barn record survives, unsurfaced');
   assert.equal(handle.store.contributors(proj.id)[0].name, 'Daniel');
+});
+
+// ---------------------------------------------------------------------------
+// The rebuild (Dec 31, 2026): a stored pre-rebuild world is remade on
+// the new pattern exactly once, and its heroes carry over whole.
+// ---------------------------------------------------------------------------
+
+test('rebuild: a pre-rebuild world is remade on the new pattern, and its hero carries over whole', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bfw-rebuild-'));
+  const dbPath = path.join(dir, 'prod.db');
+  // Found a world with the current code first (so the schema is the
+  // live one), then roll its stored shape back to the pre-rebuild
+  // Vale by hand — the exact state the production database is in on
+  // rebuild day: the old 64×64 grid, the old town row, the old plot
+  // anchors, the garden law already arrived, no vale_v2 mark.
+  const s0 = await startTestServer({ dbPath });
+  await s0.handle.close();
+  const raw = new Database(dbPath);
+  const g = generateTerrain().grid;
+  for (let y = 24; y <= 26; y++) for (let x = 33; x <= 36; x++) g[y][x] = 'n'; // his barn was raised
+  const oldStr = g.map((r) => r.join('')).join('');
+  raw.exec('DELETE FROM plots; DELETE FROM notables; DELETE FROM towns; DELETE FROM world_meta;');
+  const setMeta = raw.prepare('INSERT INTO world_meta (key, value) VALUES (?, ?)');
+  setMeta.run('grid', oldStr); setMeta.run('w', '64'); setMeta.run('h', '64'); setMeta.run('garden_v2', '1');
+  raw.prepare(`INSERT INTO towns (id, name, cx, cy, ox, oy, w, h, character, seed, chest_x, chest_y, board_x, board_y, road_x, road_y, created_at, created_for, tox, toy, tw, th)
+    VALUES (1, 'The Vale', 28, 30, 0, 0, 64, 64, 'vale', 20261230, 26, 28, 30, 27, 52, 30, 1760000000000, NULL, 0, 0, 64, 64)`).run();
+  LEGACY_PLOT_ANCHORS.forEach(([x, y], i) => raw.prepare('INSERT INTO plots (plot_id, town_id, x, y) VALUES (?, 1, ?, ?)').run(i, x, y));
+  // The hero as production holds him: L2 Gardener, his boon, his
+  // gear, his pouch, his plot and its two plantings, one wild
+  // sapling in the old country, a remembered map, a standing-place.
+  raw.prepare(`INSERT INTO players (id, name, color, class, level, xp, renown, weapon_tier, armor_tier, acorns, acorn_pouch, spawned, boons, weapon_item, armor_item, last_x, last_y)
+    VALUES (1, 'Daniel', 128, 'gardener', 2, 60, 100, 0, 0, 1, 1, 1, '["green-fingers"]', 1, 2, 28.54, 32.40)`).run();
+  raw.prepare("INSERT INTO gear_items (id, def, owner_id, town_id) VALUES (1, 'hedge-knife', 1, NULL), (2, 'cloth-coat', 1, NULL)").run();
+  raw.prepare("INSERT INTO homesteads (plot_id, owner_id, home_name) VALUES (15, 1, '')").run();
+  raw.prepare(`INSERT INTO plantings (plot_id, x, y, type, planted_at, water_bonus_ms, last_watered_at, planter_id, home_town_id, growth_ms, anchor_at, water_until, last_yield_at)
+    VALUES (15, 27, 37, 'sapling', 1798744319019, 0, 1798744322270, 1, 1, 3251, 1798744322270, 1798830722270, 1798744319019)`).run();
+  raw.prepare(`INSERT INTO plantings (plot_id, x, y, type, planted_at, water_bonus_ms, last_watered_at, planter_id, home_town_id, growth_ms, anchor_at, water_until, last_yield_at)
+    VALUES (15, 28, 37, 'garden', 1798744594262, 0, 1798744595510, 1, 1, 1248, 1798744595510, 1798830995510, 1798744594262)`).run();
+  raw.prepare(`INSERT INTO plantings (plot_id, x, y, type, planted_at, water_bonus_ms, last_watered_at, planter_id, home_town_id, growth_ms, anchor_at, water_until, last_yield_at)
+    VALUES (-1, 32, 43, 'sapling', 1798745583411, 0, 0, 1, 1, 0, 1798745583411, 1798749183411, 1798745583411)`).run();
+  raw.prepare("INSERT INTO inventory (player_id, item, qty) VALUES (1, 'flowers', 1), (1, 'arrow', 8), (1, 'garden', 7), (1, 'sapling', 0)").run();
+  raw.prepare("INSERT INTO seen_tiles (player_id, town_id, bits) VALUES (1, 1, X'FF')").run();
+  raw.close();
+
+  const { handle } = await startTestServer({ dbPath });
+  t.after(() => handle.close());
+  // The world is the new pattern now.
+  const vale = handle.internals.world.towns[0];
+  assert.equal(vale.tw, TERR_W); assert.equal(vale.th, TERR_H);
+  assert.equal(vale.w, TOWN_W); assert.equal(vale.h, TOWN_H);
+  assert.equal(handle.internals.terrain.str.length, TERR_W * TERR_H);
+  assert.equal(handle.store.worldMeta('vale_v2'), '1', 'the rebuild is marked done');
+  // The hero is whole — every field that must not change.
+  const row = handle.store.getPlayer(1);
+  assert.equal(row.name, 'Daniel');
+  assert.equal(row.class, 'gardener');
+  assert.equal(row.level, 2); assert.equal(row.xp, 60); assert.equal(row.renown, 100);
+  assert.deepEqual(JSON.parse(row.boons), ['green-fingers']);
+  assert.equal(row.acorn_pouch, 1); assert.equal(row.acorns, 1);
+  assert.equal(row.weapon_item, 1); assert.equal(row.armor_item, 2);
+  assert.deepEqual(handle.store.gearOf(1).map((i) => i.def), ['hedge-knife', 'cloth-coat']);
+  // By design: the standing-place pointed into the old country and
+  // is cleared; the remembered map is wiped — fresh dark.
+  assert.equal(row.last_x, null); assert.equal(row.last_y, null);
+  assert.equal(handle.store.seenOf(1).length, 0, 'fresh dark over new country');
+  // Re-homed on the first new plot; plantings re-set at the same
+  // squares within the plot, kinds and keeping intact.
+  const hs = handle.store.homesteadByOwner(1);
+  assert.equal(hs.plot_id, 0, 'the first owner takes the first new plot');
+  const anchor = handle.internals.world.plots[0];
+  const rows = handle.store.plantingsByPlot(0);
+  assert.equal(rows.length, 2, 'both plot plantings were re-set');
+  const byType = Object.fromEntries(rows.map((r) => [r.type, r]));
+  assert.equal(byType.sapling.x, anchor.x + 1); assert.equal(byType.sapling.y, anchor.y + 1);
+  assert.equal(byType.garden.x, anchor.x + 2); assert.equal(byType.garden.y, anchor.y + 1);
+  assert.equal(byType.sapling.growth_ms, 3251, 'growth kept');
+  assert.equal(byType.sapling.water_until, 1798830722270, 'the drink kept');
+  assert.equal(byType.garden.growth_ms, 1248);
+  // The wild sapling's ground is gone; its seed came home.
+  assert.deepEqual(handle.store.seedsOf(1), { sapling: 1, garden: 7, flowers: 1 }, 'the wild seed returned to the pouch');
+  assert.equal(handle.store.stackCount(1, 'arrow'), 8, 'arrows untouched');
 });

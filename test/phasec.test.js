@@ -314,8 +314,10 @@ test('named country: zones stock their own tables, alphas hold their lairs, road
   const I = handle.internals;
   const zones = I.zones();
   assert.deepEqual(zones.map((z) => z.name), ['Goblin Warrens', 'Wolfwood', 'Hollow Webs', "The Troll's Hill"]);
-  assert.equal(I.zoneNameAt(40, 7), 'Goblin Warrens');
-  assert.equal(I.zoneNameAt(28, 30), '', 'the green is no zone’s country');
+  const warrens = zones.find((z) => z.name === 'Goblin Warrens');
+  assert.equal(I.zoneNameAt(warrens.lair.x, warrens.lair.y), 'Goblin Warrens');
+  const town = I.world.towns[0];
+  assert.equal(I.zoneNameAt(town.cx, town.cy), '', 'the green is no zone’s country');
   const { tileAt } = I;
   for (const m of I.monsters) {
     const t0 = tileAt(m.home.x, m.home.y);

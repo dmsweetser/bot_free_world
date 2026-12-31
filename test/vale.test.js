@@ -164,9 +164,10 @@ test('orchard fruit: acorns come only from ripe orchard trees', async (t) => {
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Picker');
   const { tileAt } = handle.internals;
+  const W = handle.internals.world;
   // Stand beside an orchard tree; its ripe acorn is gathered.
   let spot = null;
-  outer: for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+  outer: for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) {
     if (tileAt(x, y) !== 'o') continue;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (['.', 'd', 'f', 'h', 'p'].includes(tileAt(x + dx, y + dy))) { spot = { x: x + dx, y: y + dy }; break outer; }
@@ -178,26 +179,20 @@ test('orchard fruit: acorns come only from ripe orchard trees', async (t) => {
   a.conn.ws.close();
 });
 
-test('the raising is retired: the pile is scenery, and no bundle is carried', async (t) => {
+test('the raising is retired: the rebuilt Vale has no barn site and no pile, and the project never advances', async (t) => {
   const { handle, base, wsBase } = await startTestServer({ projectGoal: 2 });
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Builder');
-  const { tileAt, project } = handle.internals;
-  assert.equal(tileAt(33, 24), 'N'); // the barn site, as it ever was
-  // Beside the material pile, Use now only tells the pile's story —
-  // the Vale's communal heart moved to the chest on the green.
-  // (Rest every forage source first, so no gather prompt can pre-empt it.)
-  for (const k of handle.internals.forageReady.keys()) {
-    handle.internals.forageReady.set(k, Date.now() + 3_600_000);
-  }
-  Object.assign(a.p, { x: 31, y: 25 }); a.p.face = { x: 1, y: 0 };
-  const notesBefore = a.conn.msgs.filter((m) => m.t === 'note').length;
-  act(a.conn);
-  await waitFor(() => a.conn.msgs.filter((m) => m.t === 'note').length > notesBefore
-    && a.conn.msgs.some((m) => m.t === 'note' && /material pile|chest/i.test(m.text)));
+  const { project } = handle.internals;
+  // The rebuilt Vale's grammar has no barn site and no material
+  // pile in it — the raising's ground went with the old country.
+  // The record persists (its plaque still names the builders in the
+  // store), but nothing in the world advances it any more.
+  const str = handle.internals.terrain.str;
+  assert.equal(str.includes('N'), false, 'no barn site stands in the rebuilt Vale');
+  assert.equal(str.includes('M'), false, 'no material pile stands in the rebuilt Vale');
   assert.equal(project().progress, 0, 'no bundle was laid — the project no longer advances');
   assert.equal(project().done_at, null);
-  assert.equal(tileAt(33, 24), 'N', 'the barn site is unchanged');
   a.conn.ws.close();
 });
 
@@ -236,7 +231,8 @@ test('notice board: the pipeline — review, then payment, and only then the boa
   await sleep(300);
   assert.equal(handle.store.pendingAds().length, 1);
   // The board shows nothing while the notice awaits review.
-  Object.assign(a.p, { x: 29, y: 27 }); // beside the board at the green
+  const town = handle.internals.world.towns[0];
+  Object.assign(a.p, { x: town.board_x - 1, y: town.board_y }); // beside the board at the green
   a.conn.ws.send(JSON.stringify({ t: 'board' }));
   await waitFor(() => a.conn.msgs.some((m) => m.t === 'board'));
   const before = [...a.conn.msgs].reverse().find((m) => m.t === 'board');

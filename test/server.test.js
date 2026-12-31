@@ -22,9 +22,15 @@ test('GET / serves the client within budget; world layout is as designed', async
   const { tileAt } = handle.internals;
   assert.equal(tileAt(GATE_TILE.x, GATE_TILE.y), 'G');
   for (const s of STONES) assert.equal(tileAt(s.x, s.y), 'S');
-  assert.equal(tileAt(45, 30), '='); // the stone bridge
-  assert.equal(tileAt(45, 20), '~'); // the river
-  assert.ok(['.', 'd'].includes(tileAt(28, 30))); // village green
+  // The rebuilt Vale: a river town — its river runs down the
+  // canvas and bridges where the street crosses it (which bank the
+  // river takes is the founding coin-flip's business).
+  const town = handle.internals.world.towns[0];
+  let bridgeX = -1;
+  for (let x = town.ox; x < town.ox + town.w; x++) if (tileAt(x, town.cy) === '=') { bridgeX = x; break; }
+  assert.ok(bridgeX >= 0, 'the street bridges the river');
+  assert.equal(tileAt(bridgeX, town.oy + 4), '~'); // the river itself, north of the street
+  assert.ok(['.', 'd'].includes(tileAt(town.cx, town.cy))); // village green
 });
 
 test('a socket without a ticket is refused', async (t) => {
@@ -95,7 +101,7 @@ test('enter ceremony works, and a UV-less assertion is refused', async (t) => {
   const ticket = await enterPlayer(base, cred);
   const conn = await tryConnect(wsBase, ticket);
   assert.equal(conn.opened, true);
-  await waitFor(() => conn.msgs.some((m) => m.t === 'w' && m.map.length === 64 * 64));
+  await waitFor(() => conn.msgs.some((m) => m.t === 'w' && m.map.length === handle.internals.world.w * handle.internals.world.h));
   await waitFor(() => conn.msgs.some((m) => m.t === 's' && m.ps.length === 1));
   conn.ws.close();
 });
@@ -177,8 +183,9 @@ test('the wilds are well stocked, and the town stays safe', async (t) => {
   t.after(() => handle.close());
   const ms = handle.internals.monsters;
   assert.ok(ms.length >= 36, `expected several times the old dozen monsters, got ${ms.length}`);
+  const town = handle.internals.world.towns[0];
   for (const m of ms) {
-    const dGreen = Math.max(Math.abs(m.home.x - 28), Math.abs(m.home.y - 30));
+    const dGreen = Math.max(Math.abs(m.home.x - town.cx), Math.abs(m.home.y - town.cy));
     assert.ok(dGreen > 6, `${m.kind} spawned within reach of the green`);
     assert.equal(handle.internals.plotIdAt(m.home.x, m.home.y), -1, 'no monster spawns on a homestead');
   }

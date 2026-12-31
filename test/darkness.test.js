@@ -63,24 +63,27 @@ test('town light is permanent, and the wilds begin dark', async (t) => {
   const { handle } = await startTestServer(DARK_OFF);
   t.after(() => handle.close());
   const D = handle.internals.dark;
-  assert.equal(D.isLitAt(28, 30), true, 'the green is lit');
-  assert.equal(D.isLitAt(30, 27), true, 'the board stands in light');
-  assert.equal(D.isLitAt(26, 28), true, 'the chest stands in light');
-  assert.equal(D.isLitAt(34, 25), true, 'the barn stands in light');
-  assert.equal(D.isLitAt(16, 15), true, 'a homestead plot is lit (plot at 14,14)');
-  assert.equal(D.isLitAt(57, 27), true, 'even the far east plot is lit (plot at 56,26)');
-  assert.equal(D.isLitAt(48, 14), true, 'the Stone of the Promise is a lamp');
-  assert.equal(D.isLitAt(46, 14), true, 'the ground beside the Stone is lit');
-  assert.equal(D.isLitAt(5, 55), false, 'Wolfwood starts dark');
-  assert.equal(D.isLitAt(44, 5), false, 'the Goblin Warrens start dark');
-  assert.equal(D.isLitAt(20, 50), false, 'the Hollow Webs start dark');
+  const town = handle.internals.world.towns[0];
+  const plots = handle.internals.world.plots;
+  const stone = handle.internals.STONE_POS;
+  const lairOf = (name) => handle.internals.zones().find((z) => z.name === name).lair;
+  assert.equal(D.isLitAt(town.cx, town.cy), true, 'the green is lit');
+  assert.equal(D.isLitAt(town.board_x, town.board_y), true, 'the board stands in light');
+  assert.equal(D.isLitAt(town.chest_x, town.chest_y), true, 'the chest stands in light');
+  assert.equal(D.isLitAt(plots[0].x + 2, plots[0].y + 1), true, 'a homestead plot is lit');
+  assert.equal(D.isLitAt(plots[23].x + 2, plots[23].y + 1), true, 'even the last plot in the ring is lit');
+  assert.equal(D.isLitAt(stone.x, stone.y), true, 'the Stone of the Promise is a lamp');
+  assert.equal(D.isLitAt(stone.x - 2, stone.y), true, 'the ground beside the Stone is lit');
+  assert.equal(D.isLitAt(lairOf('Wolfwood').x, lairOf('Wolfwood').y), false, 'Wolfwood starts dark');
+  assert.equal(D.isLitAt(lairOf('Goblin Warrens').x, lairOf('Goblin Warrens').y), false, 'the Goblin Warrens start dark');
+  assert.equal(D.isLitAt(lairOf('Hollow Webs').x, lairOf('Hollow Webs').y), false, 'the Hollow Webs start dark');
   // A monster standing on the green cannot darken it, ever.
   freezeAll(handle);
-  const gob = stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha), 28.5, 30.5);
+  const gob = stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha), town.cx + 0.5, town.cy + 0.5);
   assert.ok(gob);
   const t0 = Date.now();
   for (let i = 0; i < 30; i++) D.tickDark(t0);
-  assert.equal(D.isLitAt(28, 30, t0), true, 'the green cannot fall dark');
+  assert.equal(D.isLitAt(town.cx, town.cy, t0), true, 'the green cannot fall dark');
 });
 
 test('a hero carries a ring of light — and no hero’s light is stronger for age', async (t) => {
@@ -89,20 +92,20 @@ test('a hero carries a ring of light — and no hero’s light is stronger for a
   freezeAll(handle);
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Lamplighter', 'wayfarer');
   const D = handle.internals.dark;
-  p.x = 10.5; p.y = 50.5; // deep in Wolfwood
-  assert.equal(D.isLitAt(10, 50), true, 'the ground at a hero’s feet is lit');
-  assert.equal(D.isLitAt(14, 50), true, 'four tiles out is lit');
-  assert.equal(D.isLitAt(17, 50), false, 'seven tiles out is dark');
-  assert.equal(D.isLitAt(10, 58), false, 'the ring ends well before eight tiles');
+  p.x = 7.5; p.y = 101.5; // deep in Wolfwood
+  assert.equal(D.isLitAt(7, 101), true, 'the ground at a hero’s feet is lit');
+  assert.equal(D.isLitAt(11, 101), true, 'four tiles out is lit');
+  assert.equal(D.isLitAt(14, 101), false, 'seven tiles out is dark');
+  assert.equal(D.isLitAt(7, 109), false, 'the ring ends well before eight tiles');
   // The one sparing widening: the Star-Sight boon's ring, a tool —
   // not a rank. (It was the Star-reader kit's tool before the
   // redesign folded the kits into their classes.)
   p.boons = ['star-sight'];
   p.fx = handle.internals.fxOf(p);
-  assert.equal(D.isLitAt(16, 50), true, 'a Star-Sight bearer sees a little farther (5.5 tiles out)');
+  assert.equal(D.isLitAt(13, 101), true, 'a Star-Sight bearer sees a little farther (5.5 tiles out)');
   p.boons = [];
   p.fx = handle.internals.fxOf(p);
-  assert.equal(D.isLitAt(16, 50), false, 'and without the boon, not');
+  assert.equal(D.isLitAt(13, 101), false, 'and without the boon, not');
   conn.ws.close();
 });
 
@@ -113,13 +116,14 @@ test('presence stamps the ground a hero walks, and the stamp fades', async (t) =
   parkMonsters(handle); // a wolf standing on the spot would drink the fresh stamp in the same tick
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Pilgrim', 'gardener');
   const D = handle.internals.dark;
-  p.x = 10.5; p.y = 50.5;
+  const town = handle.internals.world.towns[0];
+  p.x = 7.5; p.y = 101.5;
   const t0 = Date.now();
   D.tickDark(t0);
-  p.x = 28.5; p.y = 30.5; // walk away, back to the green
-  assert.equal(D.isLitAt(10, 50, t0 + 1_000), true, 'the ground stays lit behind the walker');
-  assert.equal(D.isLitAt(10, 50, t0 + 61_000), false, 'and in time it fades back to dark');
-  assert.equal(D.seenHas(p.id, 10, 50), true, 'but the hero remembers having stood there');
+  p.x = town.cx + 0.5; p.y = town.cy + 0.5; // walk away, back to the green
+  assert.equal(D.isLitAt(7, 101, t0 + 1_000), true, 'the ground stays lit behind the walker');
+  assert.equal(D.isLitAt(7, 101, t0 + 61_000), false, 'and in time it fades back to dark');
+  assert.equal(D.seenHas(p.id, 7, 101), true, 'but the hero remembers having stood there');
   conn.ws.close();
 });
 
@@ -130,17 +134,17 @@ test('a kill stamps the ground with light for hours', async (t) => {
   const D = handle.internals.dark;
   const gob = handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha);
   freezeAll(handle, gob);
-  p.x = 20.5; p.y = 20.5;
-  stageMonster(handle, gob, 21.5, 20.5);
+  p.x = 36.5; p.y = 60.5; // open country west of the town
+  stageMonster(handle, gob, 37.5, 60.5);
   gob.hp = 1;
   p.face = { x: 1, y: 0 };
   const t0 = Date.now();
   strike(conn, p);
   await waitFor(() => gob.deadUntil > Date.now());
-  const exp = D.litUntil.get('21,20');
+  const exp = D.litUntil.get('37,60');
   assert.ok(exp && exp > t0 + 2.9 * 3600_000, 'the kill tile holds hours of light');
-  assert.ok(D.litUntil.get('24,20') > t0, 'the light spreads around the fall');
-  assert.equal(D.litUntil.get('29,20'), undefined, 'and no farther than its radius');
+  assert.ok(D.litUntil.get('40,60') > t0, 'the light spreads around the fall');
+  assert.equal(D.litUntil.get('45,60'), undefined, 'and no farther than its radius');
   conn.ws.close();
 });
 
@@ -167,10 +171,11 @@ test('lair country re-darkens fastest — the wells drink light', async (t) => {
   parkMonsters(handle);
   const D = handle.internals.dark;
   const t0 = Date.now();
-  D.stamp(40, 7, 0, 3_600_000, t0); // inside the Goblin Warrens
+  const lair = handle.internals.zones().find((z) => z.name === 'Goblin Warrens').lair;
+  D.stamp(lair.x, lair.y, 0, 3_600_000, t0); // inside the Goblin Warrens
   D.stamp(30, 20, 0, 3_600_000, t0); // open country, no zone
   for (let i = 0; i < 10; i++) D.tickDark(t0);
-  const zoneExp = D.litUntil.get('40,7');
+  const zoneExp = D.litUntil.get(lair.x + ',' + lair.y);
   const wildExp = D.litUntil.get('30,20');
   assert.ok(zoneExp && wildExp, 'both stamps still stand');
   assert.ok(zoneExp < wildExp, `the lair's tile fades faster (${zoneExp} < ${wildExp})`);
@@ -183,27 +188,29 @@ test('a fallen alpha buys its country peace', async (t) => {
   const D = handle.internals.dark;
   const t0 = Date.now();
   // Suppression: with peace recorded, neither teeth nor well drink.
+  const gobLair = handle.internals.zones().find((z) => z.name === 'Goblin Warrens').lair;
+  const wolfLair = handle.internals.zones().find((z) => z.name === 'Wolfwood').lair;
   D.alphaPeace['Goblin Warrens'] = t0;
-  D.stamp(40, 7, 0, 3_600_000, t0);
-  stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha), 40.5, 7.5);
-  D.stamp(6, 52, 0, 3_600_000, t0); // Wolfwood, at war
-  stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 1 && !m.alpha), 6.5, 52.5);
+  D.stamp(gobLair.x, gobLair.y, 0, 3_600_000, t0);
+  stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha), gobLair.x + 0.5, gobLair.y + 0.5);
+  D.stamp(wolfLair.x, wolfLair.y, 0, 3_600_000, t0); // Wolfwood, at war
+  stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 1 && !m.alpha), wolfLair.x + 0.5, wolfLair.y + 0.5);
   for (let i = 0; i < 20; i++) D.tickDark(t0);
-  assert.equal(D.litUntil.get('40,7'), t0 + 3_600_000, 'the peaceful zone keeps every minute of its light');
-  assert.equal(D.litUntil.get('6,52'), undefined, 'the warring zone is drunk dry');
+  assert.equal(D.litUntil.get(gobLair.x + ',' + gobLair.y), t0 + 3_600_000, 'the peaceful zone keeps every minute of its light');
+  assert.equal(D.litUntil.get(wolfLair.x + ',' + wolfLair.y), undefined, 'the warring zone is drunk dry');
   // And a real kill records the peace, with the wider alpha stamp.
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Grubjaw’s Bane', 'warden');
   const alpha = handle.internals.monsters.find((m) => m.alpha === 'Old Grubjaw');
   freezeAll(handle, alpha);
-  p.x = 20.5; p.y = 20.5;
-  stageMonster(handle, alpha, 21.5, 20.5);
+  p.x = 36.5; p.y = 60.5;
+  stageMonster(handle, alpha, 37.5, 60.5);
   alpha.hp = 1;
   p.face = { x: 1, y: 0 };
   const t1 = Date.now();
   strike(conn, p);
   await waitFor(() => alpha.deadUntil > Date.now());
   assert.ok(D.alphaPeace['Goblin Warrens'] >= t1, 'the fall is recorded');
-  assert.ok(D.litUntil.get('26,20') > t1, 'an alpha’s stamp reaches wider than a common kill’s');
+  assert.ok(D.litUntil.get('42,60') > t1, 'an alpha’s stamp reaches wider than a common kill’s');
   conn.ws.close();
 });
 
@@ -215,9 +222,10 @@ test('the server does not whisper what stands in your darkness', async (t) => {
   const A = await joinPlayer(handle, base, wsBase, makeCredential(), 'Watcher', 'wayfarer');
   const gob = handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha);
   const gobIdx = handle.internals.monsters.indexOf(gob);
-  stageMonster(handle, gob, 20.5, 50.5); // Hollow Webs country: dark, but within sight-range of the green
+  const town = handle.internals.world.towns[0];
+  stageMonster(handle, gob, town.ox - 5.5, town.cy + 0.5); // dark country in the west belt, within sight-range of the green
   const node = handle.internals.forageNodes.find((n) => {
-    const d = Math.hypot(n.x + 0.5 - 28.5, n.y + 0.5 - 30.5);
+    const d = Math.hypot(n.x + 0.5 - (town.cx + 0.5), n.y + 0.5 - (town.cy + 0.5));
     return d > 8 && d < 23.5 && !D.isLitAt(n.x, n.y);
   });
   assert.ok(node, 'a dark forage node stands within range of the green');
@@ -230,7 +238,7 @@ test('the server does not whisper what stands in your darkness', async (t) => {
   assert.ok(fresh.every((s) => !seesNode(s)), 'the dark forage node is not sent');
   // Another hero's light reveals it: B stands beside the beast.
   const B = await joinPlayer(handle, base, wsBase, makeCredential(), 'Lamplighter B', 'warden');
-  B.p.x = 20.5; B.p.y = 51.5;
+  B.p.x = town.ox - 5.5; B.p.y = town.cy + 1.5;
   await waitFor(() => states(A.conn).some((s) => seesGoblin(s)
     && s.ps.some((e) => e[0] === B.p.id)), 4000);
   // B leaves; the dark closes again.
@@ -241,7 +249,7 @@ test('the server does not whisper what stands in your darkness', async (t) => {
   assert.ok(fresh.every((s) => !seesGoblin(s)), 'gone again when the light goes');
   // Stamped light reveals both beast and forage.
   const now = Date.now();
-  D.stamp(20, 50, 1, 600_000, now);
+  D.stamp(town.ox - 6, town.cy, 1, 600_000, now);
   D.stamp(node.x, node.y, 0, 600_000, now);
   await waitFor(() => { const s = lastState(A.conn); return s && seesGoblin(s) && seesNode(s); }, 4000);
   A.conn.ws.close();
@@ -254,22 +262,22 @@ test('seen memory round-trips through the store and across visits', async (t) =>
   const cred = makeCredential();
   const { conn, p } = await joinPlayer(first.handle, first.base, first.wsBase, cred, 'Rememberer', 'wayfarer');
   freezeAll(first.handle);
-  p.x = 10.5; p.y = 50.5;
+  p.x = 7.5; p.y = 101.5;
   first.handle.internals.dark.tickDark(Date.now());
-  assert.equal(first.handle.internals.dark.seenHas(p.id, 10, 50), true);
-  assert.equal(first.handle.internals.dark.seenHas(p.id, 40, 7), false);
+  assert.equal(first.handle.internals.dark.seenHas(p.id, 7, 101), true);
+  assert.equal(first.handle.internals.dark.seenHas(p.id, 96, 7), false);
   const pid = p.id;
   conn.ws.close();
   await first.handle.close();
-  // On disk: town 1's bitset, region x0=0 w=64 — (10,50) set, (40,7) clear.
+  // On disk: town 1's bitset, region x0=0 w=122 — (7,101) set, (96,7) clear.
   const store = new Store(dbPath);
   const rows = store.seenOf(pid);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].town_id, 1);
   const bits = rows[0].bits;
-  const bitAt = (x, y) => (bits[(y * 64 + x) >> 3] >> ((y * 64 + x) & 7)) & 1;
-  assert.equal(bitAt(10, 50), 1, 'the stood-on tile is remembered on disk');
-  assert.equal(bitAt(40, 7), 0, 'unseen country is not');
+  const bitAt = (x, y) => (bits[(y * 122 + x) >> 3] >> ((y * 122 + x) & 7)) & 1;
+  assert.equal(bitAt(7, 101), 1, 'the stood-on tile is remembered on disk');
+  assert.equal(bitAt(96, 7), 0, 'unseen country is not');
   store.close();
   // And the next visit's welcome carries the same memory back.
   const second = await startTestServer({ ...DARK_OFF, dbPath });
@@ -279,10 +287,11 @@ test('seen memory round-trips through the store and across visits', async (t) =>
   assert.equal(conn2.opened, true);
   await waitFor(() => conn2.msgs.some((m) => m.t === 'w'));
   const w = conn2.msgs.find((m) => m.t === 'w');
-  assert.deepEqual(w.tw, [[28, 30]], 'the welcome names the town hearts');
-  assert.deepEqual(w.rg, [[0, 64]], 'and the memory regions');
+  const town1 = second.handle.internals.world.towns[0];
+  assert.deepEqual(w.tw, [[town1.cx, town1.cy]], 'the welcome names the town hearts');
+  assert.deepEqual(w.rg, [[town1.tox, town1.tw]], 'and the memory regions');
   const mem = Buffer.from(w.sn['1'], 'base64');
-  assert.equal((mem[(50 * 64 + 10) >> 3] >> ((50 * 64 + 10) & 7)) & 1, 1, 'the memory survives the visit');
+  assert.equal((mem[(101 * 122 + 7) >> 3] >> ((101 * 122 + 7) & 7)) & 1, 1, 'the memory survives the visit');
   conn2.ws.close();
 });
 
@@ -304,10 +313,11 @@ test('the Stone of the Promise: words only, nothing attached', async (t) => {
   const { handle, base, wsBase } = await startTestServer(DARK_OFF);
   t.after(() => handle.close());
   const entry = handle.internals.objList.find((o) => o[0] === 7);
-  assert.deepEqual(entry, [7, 48, 14, 'The Stone of the Promise'], 'one stone, west of the fellowship stones');
+  const stonePos = handle.internals.STONE_POS;
+  assert.deepEqual(entry, [7, stonePos.x, stonePos.y, 'The Stone of the Promise'], 'one stone, west of the fellowship stones');
   freezeAll(handle);
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Reader', 'lorekeeper');
-  p.x = 47.5; p.y = 14.5;
+  p.x = stonePos.x - 0.5; p.y = stonePos.y + 0.5;
   await waitFor(() => { const s = lastState(conn); return s && s.me.prompt && s.me.prompt[0] === 'stone'; });
   assert.deepEqual(lastState(conn).me.prompt, ['stone', 'Read the Stone of the Promise']);
   const renown0 = p.renown, xp0 = p.xp;
@@ -335,7 +345,8 @@ test('the wire carries the new faces: class look, armor, and monster variants', 
   const mine = lastState(conn).ps.find((e) => e[0] === p.id);
   assert.equal(mine[11], 2, 'the wardrobe key on the wire is the class index (warden) — looks follow the class');
   assert.equal(mine[12], 0, 'armor index on the wire (cloth coat)');
-  p.x = 40.5; p.y = 7.5; // into the Warrens, where goblins stand in his light
+  const warrens = handle.internals.zones().find((z) => z.name === 'Goblin Warrens');
+  p.x = warrens.lair.x + 0.5; p.y = warrens.lair.y + 0.5; // into the Warrens, where goblins stand in his light
   await waitFor(() => { const s = lastState(conn); return s && s.ms.length > 0; });
   for (const e of lastState(conn).ms) assert.equal(e.length, 7, 'monster entries carry a variant');
   conn.ws.close();

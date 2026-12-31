@@ -82,6 +82,22 @@ body.touch #btns{display:flex}
 #boardCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
 #chest{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:9}
 #chestCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+#garden{position:fixed;inset:0;background:#141f10;display:none;z-index:9;overflow:auto}
+#gardenCard{max-width:640px;margin:0 auto;padding:18px 16px 26px;box-sizing:border-box}
+#gGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
+.gsq{aspect-ratio:1/1;border:1px solid #55663f;border-radius:8px;background:#3a2c1c;color:#e8e2c8;font-size:11px;line-height:1.25;padding:5px;box-sizing:border-box;cursor:pointer;text-align:left;overflow:hidden}
+.gsq svg{width:36px;height:36px;display:block;margin:0 auto 2px}
+.gsq .spk{animation:gtw 2.8s ease-in-out infinite}
+@keyframes gtw{0%,100%{opacity:.2}50%{opacity:.95}}
+.gsq small{display:block;color:#b9bfae;font-size:10px}
+.gsq.sel{outline:2px solid #ffd23e;outline-offset:1px}
+.gsq.wet{background:#2e4023}
+.gsq.elbow{box-shadow:inset 0 0 0 2px rgba(150,200,120,.45)}
+.gsq.bright{background:#4a3d1e;border-color:#a2861c}
+.gsq .wdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6db3e8;margin-right:4px}
+#death{position:fixed;inset:0;background:rgba(16,6,4,.82);display:none;align-items:center;justify-content:center;z-index:12}
+#deathCard{background:#2b1a12;border:1px solid #8a5a3a;border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
+#deathCard h3{color:#f0b429;margin:2px 0 10px}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #55663f;border-radius:8px;padding:7px 9px;margin:7px 0;background:#2b3d24}
 .crow .cb{display:flex;gap:6px}
 .ledger{font-size:12.5px;color:#b9bfae;margin-top:4px}
@@ -156,8 +172,10 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="small" style="margin-top:8px">The garden drinks, or it waits — it never dies. Water one square deeply with Use, or the whole garden at once:</div>
   <div class="row">
     <button id="waterAllBtn">Water whole garden</button>
+    <button id="gardenBtn">Tend the garden</button>
     <button id="releaseBtn">Release this wild planting</button>
   </div>
+  <div class="small">Tend the garden opens the plot you stand on, full-screen, square by square — plant in a chosen square, water one square or the whole garden, gather what is grown. It answers at any plot; planting is for your own.</div>
   <div class="small">The Release button answers when you stand on a wild planting of your own: the plant stays in the ground and grows free, no longer counted as yours. Wild plantings hold a little light while they are tended.</div>
   <div class="row">
     <input id="hname" placeholder="Name your home" maxlength="24" size="15">
@@ -207,6 +225,30 @@ You may also plant in the wild country itself, beyond the towns' hearts, whereve
   <h4 style="margin:12px 0 2px">The ledger of giving</h4>
   <div id="chestLedger" class="ledger"></div>
   <div class="row" style="margin-top:12px"><button id="chestClose">Close</button></div>
+</div></div>
+
+<div id="garden"><div id="gardenCard">
+  <div class="row" style="justify-content:space-between"><h3 id="gTitle" style="margin:2px 0">The garden</h3><button id="gClose">Back to the world ✕</button></div>
+  <div id="gSub" class="small"></div>
+  <div id="gGrid"></div>
+  <div class="row" id="gSeeds">
+    <button data-s="sapling">Plant a sapling</button>
+    <button data-s="garden">Plant a garden row</button>
+    <button data-s="flowers">Plant flowers</button>
+  </div>
+  <div class="row">
+    <button id="gWaterOne">Water this square deeply</button>
+    <button id="gWaterAll">Water the whole garden</button>
+    <button id="gHarvest">Gather the produce</button>
+  </div>
+  <div id="gMsg" class="small" style="margin-top:8px"></div>
+  <div class="small" style="margin-top:10px">A square with room around it grows a greater plant; flowers beside a garden row brighten it, and a brightened row yields double. A deep watering on one square lasts a day; the whole garden, half a day. Dry plants only wait — nothing here dies for want of you.</div>
+</div></div>
+
+<div id="death"><div id="deathCard">
+  <h3>You have fallen</h3>
+  <div id="deathText"></div>
+  <div class="row" style="justify-content:center;margin-top:14px"><button id="deathOk">Wake in the Vale</button></div>
 </div></div>
 </div>
 
@@ -309,7 +351,7 @@ function shadeAt(x,y){
   return seenC(x,y)?1:0;
 }
 const OBJ_SOLIDS=new Set();
-function buildObjSolids(){OBJ_SOLIDS.clear();for(const o of OBJL)OBJ_SOLIDS.add(o[1]+','+o[2])}
+function buildObjSolids(){OBJ_SOLIDS.clear();for(const o of OBJL)if(o[0]!==8)OBJ_SOLIDS.add(o[1]+','+o[2])} // kind 8 (a fallen bundle) is walked onto, never blocked by
 let myPos=null,myFace=[0,1],moveTarget=null,inputVec={x:0,y:0},mySwing=0;
 let ads=[],adIx=0,adTimer=null,boardAt=null,objOff=false,noteTimer=null,lastTown=null;
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
@@ -358,8 +400,10 @@ function connect(ticket){
     else if(m.t==='map'){grid=m.map;if(m.mw){MW=m.mw;MH=m.mh}if(m.pl)PL=m.pl;if(m.obj){OBJL=m.obj;buildObjSolids()}if(m.tw)TW=m.tw;if(m.rg)RG=m.rg;buildPermLit();buildSprites();buildMinimap()}
     else if(m.t==='s'){Sprev=S;SprevT=SpT;S=m;SpT=performance.now();if(m.lt)stampWin={x:m.lt[0],y:m.lt[1],w:m.lt[2],h:m.lt[3],b:b64ToBytes(m.lt[4])};onState()}
     else if(m.t==='note'){note(m.text)}
-    else if(m.t==='board'){openBoard(m.ads)}
+    else if(m.t==='board'){openBoard(m.ads,m.news)}
     else if(m.t==='chest'){openChest(m)}
+    else if(m.t==='garden'){openGarden(m)}
+    else if(m.t==='death'){showDeath(m)}
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
     else if(m.t==='deleted'){try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
@@ -623,8 +667,75 @@ function hideStart(){if($('start').style.display==='flex'){localStorage.setItem(
 $('objX').onclick=()=>{objOff=true;$('obj').style.display='none'};
 
 // ---------------- notice board ----------------
-function openBoard(list){ads=list||[];adIx=0;boardAt=myPos?{x:myPos.x,y:myPos.y}:null;$('board').style.display='flex';drawAds();clearInterval(adTimer);if(ads.length>3)adTimer=setInterval(()=>{adIx=(adIx+3)%ads.length;drawAds()},8000)}
-function drawAds(){$('ads').innerHTML=ads.length?ads.slice(adIx,adIx+3).map(a=>`<div class="ad"><b>SPONSORED</b><br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):'<div class="small">No notices pinned just now.</div>'}
+let boardNews=[];
+function openBoard(list,news){ads=list||[];boardNews=news||[];adIx=0;boardAt=myPos?{x:myPos.x,y:myPos.y}:null;$('board').style.display='flex';drawAds();clearInterval(adTimer);if(ads.length>3)adTimer=setInterval(()=>{adIx=(adIx+3)%ads.length;drawAds()},8000)}
+function escHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function drawAds(){const newsHtml=boardNews.length?boardNews.map(n=>`<div class="ad"><b style="color:#b9bfae">NEWS OF THE VALE</b><br>${escHtml(n)}</div>`).join(''):'';$('ads').innerHTML=newsHtml+(ads.length?ads.slice(adIx,adIx+3).map(a=>`<div class="ad"><b>SPONSORED</b><br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):(boardNews.length?'':'<div class="small">No notices pinned just now.</div>'))}
+
+// The full-screen garden view (Dec 31, 2026 rebuild round): the
+// plot under your feet, square by square. The server re-sends the
+// whole view after every garden deed, so what you see is the
+// ground truth; stepping off the plot closes it.
+let gView=null,gSel=-1,gSeedKind='sapling';
+const GKIND={sapling:'Sapling',garden:'Garden row',flowers:'Flowers'};
+const GSTAGE=['a seed in the earth','growing','grown'];
+function openGarden(m){
+  gView=m;
+  if(gSel<0||gSel>=m.cells.length)gSel=-1;
+  $('garden').style.display='block';
+  $('gTitle').textContent=m.home?('The garden of '+m.home):'The garden';
+  $('gSub').textContent=m.own?'Your own plot. Choose a square, then plant, water, or gather below.':('This is '+m.owner+'’s plot. You may water any square — the neighborly act — but planting and gathering are theirs.');
+  drawGarden();
+}
+function closeGarden(){gView=null;gSel=-1;$('garden').style.display='none'}
+// The garden square's portrait (Daniel, Dec 31, 2026): never mere
+// dots — a sprout first, then a growing plant, then the grown
+// thing in its glory, with a gentle sparkle over it (this is town
+// ground, so the sparkle keeps its voice down).
+function plantSvg(c){
+  const leaf=c.wet?'#46b042':'#799259',deep=c.wet?'#265a2d':'#425a36';
+  const spk=(cx,cy,r,d)=>'<path class="spk" style="animation-delay:'+d+'s" fill="#ffedb5" d="M'+cx+' '+(cy-r)+' L'+(cx+r*0.3)+' '+(cy-r*0.3)+' L'+(cx+r)+' '+cy+' L'+(cx+r*0.3)+' '+(cy+r*0.3)+' L'+cx+' '+(cy+r)+' L'+(cx-r*0.3)+' '+(cy+r*0.3)+' L'+(cx-r)+' '+cy+' L'+(cx-r*0.3)+' '+(cy-r*0.3)+' Z"/>';
+  let b='';
+  if(c.stage===0)b='<path d="M20 34 Q19 27 20 22" stroke="'+leaf+'" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="15.5" cy="21" rx="5" ry="2.4" fill="'+leaf+'" transform="rotate(-32 15.5 21)"/><ellipse cx="24.5" cy="20" rx="5" ry="2.4" fill="'+leaf+'" transform="rotate(32 24.5 20)"/><ellipse cx="20" cy="17.5" rx="2.2" ry="3.4" fill="'+(c.wet?'#57b34c':'#86a05e')+'"/>'+spk(31,10,3,0);
+  else if(c.stage===1)b='<path d="M14 35 L14.5 16 M21 35 L21 12 M28 35 L27.5 20" stroke="'+leaf+'" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="9.5" cy="16" rx="4.6" ry="2.2" fill="'+leaf+'" transform="rotate(-30 9.5 16)"/><ellipse cx="26" cy="11" rx="5" ry="2.4" fill="'+leaf+'" transform="rotate(-25 26 11)"/><ellipse cx="32" cy="19" rx="4.4" ry="2.1" fill="'+leaf+'" transform="rotate(30 32 19)"/>'+(c.type==='flowers'?'<circle cx="21" cy="8" r="3" fill="'+(c.wet?'#ff8fb3':'#c9a3b4')+'"/>':c.type==='sapling'?'<circle cx="21" cy="10" r="5" fill="'+deep+'"/>':'')+spk(8,7,2.6,0.7)+spk(33,26,2.6,1.6);
+  else if(c.type==='sapling')b='<rect x="18" y="20" width="4" height="14" fill="#563d26"/><circle cx="20" cy="14" r="11" fill="'+deep+'"/><circle cx="12" cy="17" r="7" fill="'+(c.wet?'#326f38':'#4d683d')+'"/><circle cx="28" cy="17" r="7" fill="'+(c.wet?'#326f38':'#4d683d')+'"/><circle cx="16" cy="10" r="4" fill="'+(c.wet?'#4c8a4f':'#5d7a4b')+'"/>'+spk(7,6,3,0.2)+spk(33,9,2.6,1.1)+spk(29,27,2.4,2);
+  else if(c.type==='flowers')b='<path d="M10 35 L10 16 M17 35 L17 11 M24 35 L24 14 M31 35 L31 18" stroke="'+(c.wet?'#326f33':'#546e3f')+'" stroke-width="1.8"/><circle cx="10" cy="14" r="3.6" fill="#ff8fb3"/><circle cx="17" cy="9" r="3.8" fill="#fff091"/><circle cx="24" cy="12" r="3.6" fill="#e2e5e9"/><circle cx="31" cy="16" r="3.4" fill="#c39bff"/><circle cx="14" cy="20" r="3" fill="#c39bff"/><circle cx="27" cy="22" r="3" fill="#ff8fb3"/>'+spk(5,5,2.8,0.4)+spk(35,7,2.6,1.4)+spk(20,30,2.4,2.2);
+  else b='<ellipse cx="20" cy="15" rx="15" ry="5.5" fill="'+(c.wet?'#326f33':'#546e3f')+'"/><ellipse cx="20" cy="28" rx="15" ry="5.5" fill="'+(c.wet?'#326f33':'#546e3f')+'"/><circle cx="12" cy="15" r="2.6" fill="#c26525"/><circle cx="24" cy="13" r="2.6" fill="#c26525"/><circle cx="17" cy="28" r="2.6" fill="#c26525"/><circle cx="29" cy="29" r="2.6" fill="#c26525"/>'+(c.bright?'<circle cx="22" cy="21" r="2.4" fill="#d9a441"/>':'')+spk(6,6,2.8,0.9)+spk(34,20,2.6,1.9);
+  return '<svg viewBox="0 0 40 40" aria-hidden="true">'+b+'<path d="M4 36 H36" stroke="#5a4630" stroke-width="2" stroke-linecap="round"/></svg>';
+}
+function drawGarden(){
+  if(!gView)return;
+  const grid=$('gGrid');grid.innerHTML='';
+  gView.cells.forEach((c,i)=>{
+    const d=document.createElement('button');d.className='gsq'+(i===gSel?' sel':'')+(c&&c.wet?' wet':'')+(c&&c.elbow?' elbow':'')+(c&&c.bright?' bright':'');
+    if(c){d.innerHTML=plantSvg(c)+(c.wet?'<span class="wdot"></span>':'')+escHtml(GKIND[c.type]||c.type)+'<small>'+GSTAGE[c.stage]+(c.stage>=2&&c.produce?' · produce waiting':'')+(c.elbow?' · room to grow great':'')+(c.bright?' · brightened by flowers':'')+(c.wet?' · watered':' · dry — waiting')+'</small>'}
+    else d.innerHTML='<span style="color:#8a7a5c">open earth</span>';
+    d.onclick=()=>{gSel=i;drawGarden()};
+    grid.appendChild(d);
+  });
+  const sel=gSel>=0?gView.cells[gSel]:undefined;
+  document.querySelectorAll('#gSeeds button').forEach(b=>{b.classList.toggle('on',b.dataset.s===gSeedKind);b.disabled=!(gView.own&&gSel>=0&&!sel)});
+  $('gWaterOne').disabled=!(gSel>=0&&sel);
+  $('gWaterAll').disabled=false;
+  $('gHarvest').disabled=!(gView.own&&sel&&sel.stage>=2);
+  $('gMsg').textContent=gSel<0?'Choose a square of the garden.':(sel?('That square holds '+(GKIND[sel.type]||sel.type)+', '+GSTAGE[sel.stage]+(sel.wet?', and it has drink.':', and it is dry — it waits, patient.')+(sel.stage>=2?' Its produce is ready to gather.':'')):'That square is open earth.'+(gView.own?' Plant a seed in it from your pouch.':' Only its keeper may plant here.'));
+}
+document.querySelectorAll('#gSeeds button').forEach(b=>b.onclick=()=>{gSeedKind=b.dataset.s;if(gView&&gSel>=0)send({t:'gplant',i:gSel,seed:gSeedKind})});
+$('gWaterOne').onclick=()=>{if(gView&&gSel>=0)send({t:'gwater',i:gSel})};
+$('gWaterAll').onclick=()=>send({t:'gwaterall'});
+$('gHarvest').onclick=()=>{if(gView&&gSel>=0)send({t:'gharvest',i:gSel})};
+$('gClose').onclick=closeGarden;
+$('gardenBtn').onclick=()=>send({t:'gopen'});
+
+// A death is announced, never a silent reset: the fallen hero's
+// own screen marks the moment before the wake.
+function showDeath(m){
+  $('deathText').innerHTML='You fell '+escHtml(m.place||'in the wild country')+'.<br><br>'+(m.bundle
+    ?'What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there until someone gathers it: you, or whoever finds it first.'
+    :'You carried nothing that could spill; your gear and arrows never leave you.');
+  $('death').style.display='flex';
+}
+$('deathOk').onclick=()=>{$('death').style.display='none'};
 function closeBoard(){if($('board').style.display==='flex'){$('board').style.display='none';clearInterval(adTimer)}}
 $('adsub').onclick=()=>{const t=$('adt').value.trim();if(t){send({t:'ad',text:t});$('adt').value=''}};
 $('adclose').onclick=()=>closeBoard();
@@ -1017,6 +1128,19 @@ function promiseSprite(){const c=mkC(TS,144),g=c.getContext('2d'),r=rng(7800);
   g.beginPath();g.moveTo(38,94);g.lineTo(58,94);g.moveTo(41,104);g.lineTo(55,104);g.stroke();
   g.fillStyle='#31622c';g.fillRect(24,134,48,8);
   return c}
+function bundleSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(8100);
+  // a fallen bundle: a traveller's sack, tied at the neck, resting
+  // where its keeper fell — cloth, a knot, and a spill of plenty
+  g.fillStyle='rgba(10,16,6,0.30)';g.beginPath();g.ellipse(TS/2,TS-10,30,6,0,0,7);g.fill();
+  g.fillStyle='#7a6748';g.beginPath();g.moveTo(30,86);g.quadraticCurveTo(20,52,38,38);g.lineTo(58,38);g.quadraticCurveTo(76,52,66,86);g.closePath();g.fill();
+  g.fillStyle='rgba(0,0,0,0.18)';g.beginPath();g.moveTo(52,40);g.quadraticCurveTo(66,54,62,86);g.lineTo(50,86);g.quadraticCurveTo(54,58,46,42);g.closePath();g.fill();
+  g.fillStyle='#8f795a';g.beginPath();g.moveTo(38,38);g.quadraticCurveTo(48,26,58,38);g.quadraticCurveTo(48,44,38,38);g.fill();
+  g.strokeStyle='#4b3a22';g.lineWidth=3;g.beginPath();g.moveTo(40,34);g.lineTo(56,30);g.stroke();
+  g.fillStyle='#e2c22b';g.beginPath();g.arc(70,84,3.4,0,7);g.fill(); // one golden acorn, spilled bright
+  g.fillStyle='#b6503f';g.beginPath();g.arc(24,86,3,0,7);g.fill();
+  g.fillStyle='#7fae56';g.beginPath();g.arc(29,90,2.6,0,7);g.fill();
+  speck(g,r,16,['#6b583d','#9a8262'],2);
+  return c}
 function lairSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(7500);
   // a den-mound of packed earth and stone, bones at its mouth
   g.fillStyle='#584b35';g.beginPath();g.ellipse(48,86,40,26,0,Math.PI,0);g.fill();
@@ -1039,6 +1163,7 @@ function buildSprites(){
   const wc=mkC(TS,TS);waterBase(wc.getContext('2d'),rng(5));spr.water=wc;
   spr.bridge=bridgeSprite();
   spr.chest=chestSprite();
+  spr.bundle=bundleSprite();
   spr.promise=promiseSprite();
   spr.tower=towerSprite();
   spr.ruin=ruinSprite();
@@ -1103,6 +1228,11 @@ function drawMinimap(){
 // ---------------- HUD, prompt, objective ----------------
 function onState(){
   const me=S.me;if(!me)return;
+  if(gView&&myPos){ // stepped off the plot: back to the world
+    const gx=Math.floor(myPos.x),gy=Math.floor(myPos.y);let on=-1;
+    for(let i=0;i<PL.length;i++){const a=PL[i];if(gx>=a[0]&&gx<a[0]+5&&gy>=a[1]&&gy<a[1]+4){on=i;break}}
+    if(on!==gView.plot)closeGarden();
+  }
   const n=Math.max(1,Math.ceil(me.max/10)),hearts='♥'.repeat(n);
   $('heartsBg').textContent=hearts;
   const fg=$('heartsFg');fg.textContent=hearts;fg.style.width=clamp(me.hp/me.max*100,0,100)+'%';
@@ -1281,7 +1411,10 @@ function drawFloor(x,y,now){
   else if(c==='=')s=spr.bridge;
   else if(c==='T'||c==='o')s=(x<24&&y>40)?spr.forest[(h*5)|0]:spr.grass[(h*10)|0];
   else s=spr.grass[(h*10)|0];
-  cx.drawImage(s,px,py,TILE,TILE);
+  if(c==='p'){ // a modest patch of worked earth on the map — the garden itself opens full-screen
+    cx.drawImage(spr.grass[(h*10)|0],px,py,TILE,TILE);
+    cx.drawImage(s,px+TILE*0.12,py+TILE*0.12,TILE*0.76,TILE*0.76);
+  } else cx.drawImage(s,px,py,TILE,TILE);
   // the large-scale mottle: one tone across a 4x4 patch of country
   const mf=famOf(c);
   if(MOTT[mf]){const mh=hash(x>>2,y>>2);cx.globalAlpha=0.05+((mh*7)%1)*0.05;cx.fillStyle=MOTT[mf][(mh*3)|0];cx.fillRect(px,py,TILE,TILE);cx.globalAlpha=1}
@@ -1404,7 +1537,27 @@ function drawObj(o,now){
   else if(kind===4)cx.drawImage(spr.rock,px-TILE*0.15,py-TILE*0.3,TILE*1.3,TILE*1.3);
   else if(kind===6)cx.drawImage(spr.lair,px,py,TILE,TILE);
   else if(kind===7)cx.drawImage(spr.promise,px,py-TILE*0.5,TILE,TILE*1.5);
+  else if(kind===8){cx.drawImage(spr.bundle,px,py,TILE,TILE);
+    if(o[3]){cx.font='600 11px system-ui';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(10,14,6,0.65)';const bt=o[3]+'’s bundle';cx.strokeText(bt,px+TILE/2,py+1);cx.fillStyle='#ffe9a8';cx.fillText(bt,px+TILE/2,py+1)}}
   else cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
+}
+// Sparkle (Daniel, Dec 31, 2026): a tended plant catches the
+// light — small four-point twinkles that breathe on their own
+// clocks, never two tiles in step. The count and strength are the
+// caller's to say: a whisper over a town garden, spoken aloud on a
+// wild planting, and more of it the more the plant has grown.
+function sparkles(px,py,x,y,n,a,now){
+  cx.fillStyle='#ffedb5';
+  for(let i=0;i<n;i++){
+    const hx=hash(x*7+i*31,y*3+i*17),hy=hash(x*5+i*13,y*11+i*7);
+    const sx=px+TILE*(0.16+hx*0.68),sy=py+TILE*(0.06+hy*0.42);
+    const tw=0.5+0.5*Math.sin(now*0.004+hx*40+i*2.1);
+    const r=TILE*0.06*(0.45+tw*0.75);
+    cx.globalAlpha=a*(0.2+0.8*tw);
+    cx.beginPath();
+    cx.moveTo(sx,sy-r);cx.lineTo(sx+r*0.3,sy-r*0.3);cx.lineTo(sx+r,sy);cx.lineTo(sx+r*0.3,sy+r*0.3);cx.lineTo(sx,sy+r);cx.lineTo(sx-r*0.3,sy+r*0.3);cx.lineTo(sx-r,sy);cx.lineTo(sx-r*0.3,sy-r*0.3);cx.closePath();cx.fill();
+  }
+  cx.globalAlpha=1;
 }
 function drawPlant(pl,now){
   const[x,y,type,stage]=pl,flags=pl[4]||0,px=(x-camX)*TILE,py=(y-camY)*TILE,u=TILE/48;
@@ -1412,14 +1565,30 @@ function drawPlant(pl,now){
   // one waits in muted straw colors — paused, never withered. A
   // great tree (grown, with elbow room) spreads wider than its
   // crowded kin; a brightened row, flowers beside it, fruits fuller.
+  // And a planting is never mere dots in the ground (Daniel, Dec
+  // 31, 2026): it begins as a little green sprout and grows
+  // through its stages toward glory, sparkling as it goes —
+  // subtly on a town plot, pronounced on a wild planting (the
+  // wild rows ride their own list and carry a sixth field).
   const wet=!!(flags&1),great=!!(flags&2),bright=!!(flags&16);
+  const wild=pl.length>5;
   const leaf=wet?'#429041':'#637c4d',leaf2=wet?'#46b042':'#799259';
-  if(stage===0){cx.fillStyle='#3b2a17';cx.beginPath();cx.arc(px+TILE*0.34,py+TILE*0.6,2*u,0,7);cx.arc(px+TILE*0.66,py+TILE*0.5,2*u,0,7);cx.fill()}
+  if(stage===0){
+    // a little green sprout: one eager stem, two first leaves
+    cx.strokeStyle=leaf;cx.lineWidth=2.2*u;cx.lineCap='round';
+    cx.beginPath();cx.moveTo(px+TILE*0.5,py+TILE*0.86);cx.quadraticCurveTo(px+TILE*0.48,py+TILE*0.7,px+TILE*0.5,py+TILE*0.58);cx.stroke();
+    cx.fillStyle=leaf2;
+    cx.beginPath();cx.ellipse(px+TILE*0.42,py+TILE*0.56,5*u,2.4*u,-0.55,0,7);cx.ellipse(px+TILE*0.58,py+TILE*0.54,5*u,2.4*u,0.55,0,7);cx.fill();
+    cx.fillStyle=wet?'#57b34c':'#86a05e';
+    cx.beginPath();cx.ellipse(px+TILE*0.5,py+TILE*0.5,2.2*u,3.4*u,0,0,7);cx.fill();
+  }
   else if(stage===1){
     cx.strokeStyle=leaf;cx.lineWidth=2*u;
-    cx.beginPath();cx.moveTo(px+TILE*0.4,py+TILE*0.85);cx.lineTo(px+TILE*0.4,py+TILE*0.45);cx.moveTo(px+TILE*0.62,py+TILE*0.88);cx.lineTo(px+TILE*0.62,py+TILE*0.52);cx.stroke();
+    cx.beginPath();cx.moveTo(px+TILE*0.36,py+TILE*0.87);cx.lineTo(px+TILE*0.37,py+TILE*0.42);cx.moveTo(px+TILE*0.52,py+TILE*0.88);cx.lineTo(px+TILE*0.52,py+TILE*0.34);cx.moveTo(px+TILE*0.66,py+TILE*0.87);cx.lineTo(px+TILE*0.65,py+TILE*0.5);cx.stroke();
     cx.fillStyle=leaf2;
-    cx.beginPath();cx.ellipse(px+TILE*0.34,py+TILE*0.44,4*u,2*u,-0.6,0,7);cx.ellipse(px+TILE*0.68,py+TILE*0.5,4*u,2*u,0.6,0,7);cx.fill();
+    cx.beginPath();cx.ellipse(px+TILE*0.3,py+TILE*0.42,4.6*u,2.2*u,-0.6,0,7);cx.ellipse(px+TILE*0.44,py+TILE*0.36,4.6*u,2.2*u,0.6,0,7);cx.ellipse(px+TILE*0.58,py+TILE*0.32,5*u,2.4*u,-0.5,0,7);cx.ellipse(px+TILE*0.71,py+TILE*0.48,4.4*u,2.1*u,0.6,0,7);cx.fill();
+    if(type===2){cx.fillStyle=wet?'#ff8fb3':'#c9a3b4';cx.beginPath();cx.arc(px+TILE*0.52,py+TILE*0.28,2.6*u,0,7);cx.fill()} // a bud, promising
+    if(type===0)dot(px+TILE*0.52,py+TILE*0.3,TILE*0.1,wet?'#326f38':'#4d683d'); // a young crown, gathering
   }
   else if(type===0){
     const cr=great?0.4:0.3,cr2=great?0.23:0.17;
@@ -1427,6 +1596,7 @@ function drawPlant(pl,now){
     dot(px+TILE*0.5,py+TILE*0.38,TILE*cr,wet?'#265a2d':'#425a36');
     dot(px+TILE*0.36,py+TILE*0.28,TILE*cr2,wet?'#326f38':'#4d683d');
     if(great)dot(px+TILE*0.64,py+TILE*0.3,TILE*0.15,wet?'#326f38':'#4d683d');
+    dot(px+TILE*0.42,py+TILE*0.3,TILE*cr*0.45,wet?'#4c8a4f':'#5d7a4b'); // the crown's lit side
   }
   else if(type===1){
     cx.fillStyle=wet?'#326f33':'#546e3f';
@@ -1434,13 +1604,18 @@ function drawPlant(pl,now){
     cx.fillStyle='#c26525';
     const dots=bright?[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76],[0.5,0.36],[0.34,0.74]]:[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76]];
     for(const[ox,oy]of dots){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.4*u,0,7);cx.fill()}
+    if(bright){cx.fillStyle='#d9a441';cx.beginPath();cx.arc(px+TILE*0.56,py+TILE*0.52,2.2*u,0,7);cx.fill()} // a golden glint in a brightened row
   }
   else{
     const cols=wet?['#ff8fb3','#fff091','#e2e5e9','#c39bff']:['#c9a3b4','#c2a968','#e0dcd0','#b3a3cc'];
-    for(let i=0;i<5;i++){const ox=0.22+hash(x*3+i,y)*0.56,oy=0.3+hash(x,y*3+i)*0.5;
+    for(let i=0;i<6;i++){const ox=0.2+hash(x*3+i,y)*0.6,oy=0.26+hash(x,y*3+i)*0.5;
       cx.strokeStyle=wet?'#326f33':'#546e3f';cx.lineWidth=1.4*u;cx.beginPath();cx.moveTo(px+TILE*ox,py+TILE*0.9);cx.lineTo(px+TILE*ox,py+TILE*oy);cx.stroke();
-      cx.fillStyle=cols[i%4];cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.6*u,0,7);cx.fill()}
+      cx.fillStyle=cols[i%4];cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,3*u,0,7);cx.fill();
+      cx.fillStyle='#f5e29a';cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,1.1*u,0,7);cx.fill()}
   }
+  // …and the sparkle over it all: a sprout whispers, a grown plant
+  // shines — faint on lit town ground, pronounced in the wilds.
+  sparkles(px,py,x,y,wild?[2,3,5][stage]:[1,2,3][stage],wild?0.9:0.45,now);
 }
 // The equipped thing, drawn in the hand: blades and staves rest at
 // an angle and SWING through a real arc when a strike lands (o.swing
@@ -2255,7 +2430,7 @@ function frame(now){
   for(const p of ps.values()){if(p.id!==myId)pool(p.x,p.y+0.2,TILE*4.4,0.13)}
   if(myPos)pool(myPos.x,myPos.y+0.2,TILE*4.4,0.14);
   for(const o of OBJL){
-    if(![0,1,2,3,4,7].includes(o[0]))continue;
+    if(![0,1,2,3,4,7,8].includes(o[0]))continue;
     if(o[1]<x0-2||o[1]>x1+2||o[2]<y0-2||o[2]>y1+2)continue;
     if(shadeAt(o[1],o[2])!==2)continue;
     pool(o[1]+0.5,o[2]+0.5,TILE*2.3,0.21);

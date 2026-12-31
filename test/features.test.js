@@ -94,8 +94,9 @@ test('a spot that no longer stands falls back to the green; newcomers are unchan
   await waitFor(() => handle.store.getPlayer(playerId).last_x != null);
   // The recorded spot is now inside a tree — no standing there.
   const { tileAt } = handle.internals;
+  const W = handle.internals.world;
   let tree = null;
-  outer: for (let y = 2; y < 62; y++) for (let x = 2; x < 62; x++) {
+  outer: for (let y = 2; y < W.h - 2; y++) for (let x = 2; x < W.w - 2; x++) {
     if (tileAt(x, y) === 'T') { tree = { x: x + 0.5, y: y + 0.5 }; break outer; }
   }
   assert.ok(tree);
@@ -104,7 +105,8 @@ test('a spot that no longer stands falls back to the green; newcomers are unchan
   const conn2 = await tryConnect(wsBase, ticket);
   await waitFor(() => handle.internals.players.has(playerId));
   const p2 = handle.internals.players.get(playerId);
-  assert.ok(Math.hypot(p2.x - 28.5, p2.y - 30.5) < 9, `fell back near the green, not into the tree (${p2.x},${p2.y})`);
+  const green = W.towns[0];
+  assert.ok(Math.hypot(p2.x - (green.cx + 0.5), p2.y - (green.cy + 0.5)) < 9, `fell back near the green, not into the tree (${p2.x},${p2.y})`);
   conn2.ws.close();
   // A newcomer still wakes on the newest town's green.
   const fresh = await joinPlayer(handle, base, wsBase, makeCredential(), 'Firststep');

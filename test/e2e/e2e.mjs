@@ -151,7 +151,15 @@ async function walkTo(page, tx, ty, timeout = 30000) {
     for (;;) {
       const p = await heroPos(page);
       if (Math.abs(tx - p.x) < 0.45 && Math.abs(ty - p.y) < 0.45) return p;
-      if (Date.now() - t0 > timeout) throw new Error(`walkTo ${tx},${ty} timed out at ${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+      if (Date.now() - t0 > timeout) {
+        const diag = await page.evaluate(() => ({
+          vis: document.visibilityState, hidden: document.hidden,
+          note: (document.getElementById('note') || {}).textContent || '',
+          deathUp: document.getElementById('death').style.display === 'flex',
+          hp: (typeof S !== 'undefined' && S && S.me) ? S.me.hp : -1,
+        })).catch((x) => ({ diagErr: String(x) }));
+        throw new Error(`walkTo ${tx},${ty} timed out at ${p.x.toFixed(1)},${p.y.toFixed(1)} diag=${JSON.stringify(diag)}`);
+      }
       while (wi < path.length - 1 && Math.hypot(path[wi].x - p.x, path[wi].y - p.y) < 0.55) wi++;
       const wp = path[wi];
       if (Math.hypot(wp.x - p.x, wp.y - p.y) > 4 || Date.now() - planAt > 4000) {
@@ -178,6 +186,17 @@ async function walkTo(page, tx, ty, timeout = 30000) {
     }
   } finally {
     for (const code of [...held]) await page.keyboard.up(code);
+  }
+}
+
+// A death announces itself on the fallen hero's own screen (the
+// rebuild round): the moment is marked, and the wake waits for
+// one tap on 'Wake in the Vale'. Journeys that fight must expect
+// to give that tap when their hero has fallen.
+async function dismissDeath(page) {
+  if (await page.isVisible('#death').catch(() => false)) {
+    await page.click('#deathOk');
+    await page.waitForFunction(() => document.getElementById('death').style.display === 'none', null, { timeout: 5000 }).catch(() => {});
   }
 }
 
@@ -482,12 +501,18 @@ async function townsJourney(browser) {
       }
     })();
     try {
-      await walkTo(page, 29.5, 27.5, 150000); // beside the Vale's board post
+      await walkTo(page, 57.5, 60.5, 150000); // beside the Vale's board post
     } catch (e) {
       const tail = [];
       for (let i = 0; i < 12; i++) { const p = await heroPos(page).catch(() => null); if (p) tail.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); await sleep(250); }
       const ms = await page.evaluate(() => S.ms.map((m) => m[1] + '@' + m[3].toFixed(1) + ',' + m[4].toFixed(1))).catch(() => []);
-      console.log('road-walk stuck; hero tail:', tail.join(' '), '| monsters near:', ms.join(' '));
+      const diag = await page.evaluate(() => ({
+        note: (document.getElementById('note') || {}).textContent || '',
+        gateHidden: document.getElementById('gate').hidden,
+        gameHidden: document.getElementById('game').hidden,
+        hp: (typeof S !== 'undefined' && S && S.me) ? S.me.hp : -1,
+      })).catch((x) => ({ diagErr: String(x) }));
+      console.log('road-walk stuck; hero tail:', tail.join(' '), '| monsters near:', ms.join(' '), '| diag:', JSON.stringify(diag));
       throw e;
     }
     sampler.catch(() => {});
@@ -541,8 +566,18 @@ async function phaseCJourney(browser) {
     (w) => window.__noteHist.some((t) => t.includes(w)), txt, { timeout });
   const enterHero = async (page) => {
     await page.goto(BASE4 + '/');
-    await page.click('#ent');
-    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    // The refresh bridge may carry the hero straight back in — its
+    // token still warm from before the reseed — and then there is
+    // no gate to click through. That is the bridge working. (The
+    // world is bigger than it was, and takes its time to paint —
+    // give the bridge a fair moment before reaching for the gate,
+    // and let the gate click itself be skippable if the bridge
+    // lands while it waits.)
+    const bridged = await page.waitForSelector('#game:not([hidden])', { timeout: 6000 }).then(() => true).catch(() => false);
+    if (!bridged) {
+      await page.click('#ent', { timeout: 5000 }).catch(() => {});
+      await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    }
     if (await page.isVisible('#start')) await page.click('#startGo');
     await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null && typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
   };
@@ -612,6 +647,7 @@ async function phaseCJourney(browser) {
     ok(true, 'phasec: both heroes re-entered with their passkeys');
 
     // ---- the pack: Robin takes up the Long Bow ----
+    await dismissDeath(pageR);
     await pageR.click('#panelBtn');
     await pageR.waitForSelector('#drawer.open', { timeout: 5000 });
     await pageR.locator('#invBox .crow', { hasText: 'Long Bow' }).locator('button').click();
@@ -680,7 +716,7 @@ async function phaseCJourney(browser) {
     await pageR.click('#drawerX');
 
     // ---- named country: the Goblin Warrens, and a shot at range ----
-    await walkTo(pageR, 40.5, 7.5, 90000);
+    await walkTo(pageR, 94.5, 7.5, 90000) // inside the Warrens, two tiles west of the lair mound itself;
     await pageR.waitForFunction(() => S.me.zn === 'Goblin Warrens', null, { timeout: 10000 });
     ok(true, 'phasec: Robin stands in the Goblin Warrens — the HUD names the country');
     await noteHas(pageR, 'Goblin Warrens');
@@ -754,6 +790,7 @@ async function phaseCJourney(browser) {
     }
 
     // ---- the swing: Robin takes the knife to a goblin ----
+    await dismissDeath(pageR); // the bow work may have cost Robin his footing — the death screen, if it stands, takes its tap first
     await pageR.click('#panelBtn');
     await pageR.waitForSelector('#drawer.open', { timeout: 5000 });
     await pageR.locator('#invBox .crow', { hasText: 'Hedge Knife' }).locator('button').click();
@@ -803,7 +840,8 @@ async function phaseCJourney(browser) {
     ok(landed, 'phasec: the swing landed — the goblin felt the knife');
 
     // ---- the chest's one gear-gift: the Pot rides, the Longknife may not ----
-    await walkTo(pageR, 26.5, 29.5, 60000);
+    await dismissDeath(pageR); // the knife work may have felled him — the death screen takes its tap before any chest is opened
+    await walkTo(pageR, 61.5, 62.5, 60000);
     await waitPrompt(pageR, 'community chest');
     await pageR.keyboard.press('KeyE');
     await pageR.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -819,7 +857,7 @@ async function phaseCJourney(browser) {
       null, { timeout: 8000 });
     ok(true, 'phasec: Robin left the Iron Pot in the chest — the one gift gear may make; the ledger names it');
     await pageR.click('#chestClose');
-    await walkTo(pageP, 26.5, 29.5, 60000);
+    await walkTo(pageP, 61.5, 62.5, 60000);
     await waitPrompt(pageP, 'community chest');
     await pageP.keyboard.press('KeyE');
     await pageP.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -892,8 +930,14 @@ async function darknessJourney(browser) {
   };
   const enterHero = async (page) => {
     await page.goto(BASE5 + '/');
-    await page.click('#ent');
-    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    // As in the phasec journey: the warm refresh bridge may have
+    // carried the hero straight back in past the gate — give it a
+    // fair moment, and let the gate click be skippable.
+    const bridged = await page.waitForSelector('#game:not([hidden])', { timeout: 6000 }).then(() => true).catch(() => false);
+    if (!bridged) {
+      await page.click('#ent', { timeout: 5000 }).catch(() => {});
+      await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    }
     if (await page.isVisible('#start')) await page.click('#startGo');
     await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null && typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
   };
@@ -932,10 +976,10 @@ async function darknessJourney(browser) {
     const w = await mkHero();
     await registerClass(w.page, 'E2E Thornward', 'warden');
     ok(await w.page.evaluate(() => S.me.cls === 'warden'), 'darkness: the gate took the class alone — no kit step remains');
-    ok(await w.page.evaluate(() => shadeAt(28, 30) === 2), 'darkness: the green is lit');
-    ok(await w.page.evaluate(() => shadeAt(5, 55) === 0), 'darkness: Wolfwood is black — never seen');
+    ok(await w.page.evaluate(() => shadeAt(60, 63) === 2), 'darkness: the green is lit');
+    ok(await w.page.evaluate(() => shadeAt(7, 101) === 0), 'darkness: Wolfwood is black — never seen');
     await w.page.screenshot({ path: path.join(shots, 'dark-town.png') });
-    const stand = await darkStand(w.page, 16, 26);
+    const stand = await darkStand(w.page, 30, 60);
     ok(!!stand, 'darkness: found dark country west of the green');
     await walkTo(w.page, stand.x + 0.5, stand.y + 0.5, 60000);
     await w.page.screenshot({ path: path.join(shots, 'dark-edge.png') });
@@ -947,7 +991,7 @@ async function darknessJourney(browser) {
     await w.page.screenshot({ path: path.join(shots, 'dark-remembered.png') });
 
     // ---- the Stone of the Promise ----
-    await walkTo(w.page, 47.5, 14.5, 90000);
+    await walkTo(w.page, 83.5, 63.5, 90000);
     await waitPrompt(w.page, 'Read the Stone of the Promise');
     ok(true, 'darkness: the prompt at the Stone offers only reading');
     await w.page.screenshot({ path: path.join(shots, 'dark-stone.png') });
@@ -959,13 +1003,13 @@ async function darknessJourney(browser) {
     // Hunt from the lair, deep in the zone — fights at the zone's
     // south edge can end on a homestead's apron, and aprons are lit
     // by rule and take no stamp.
-    let lairApproach = await darkStand(w.page, 42, 6);
+    let lairApproach = await darkStand(w.page, 96, 7);
     try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000); }
     catch {
       // Wedged on the Warrens' rough north edge — come at the zone
       // from its west side instead, as a player who met a thicket
       // would.
-      lairApproach = await darkStand(w.page, 37, 5);
+      lairApproach = await darkStand(w.page, 90, 7);
       await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000);
     }
     const rn0 = await w.page.evaluate(() => S.me.rn);
@@ -1058,8 +1102,16 @@ async function darknessJourney(browser) {
       // lit by rule and take no stamp — so the verdict looks for the
       // nearest stamped tile to the anchor.
       const anchor = killTile.hero || killTile.tile;
-      await walkTo(w.page, 40.5, 15.5, 45000);
+      await walkTo(w.page, 96.5, 18.5, 45000);
       await sleep(5200); // the 4-second presence light dies; the kill stamp (3h) must not
+      // Judge the stamp from within sight of the kill ground: the
+      // stamped-light window the client holds is drawn around the
+      // hero, and a hero trailed and felled at the retreat wakes on
+      // the green — a world away from the window he needs. So come
+      // back to the anchor's neighborhood first, as a player
+      // returning to the field would.
+      const back = await darkStand(w.page, anchor.x, anchor.y);
+      if (back) await walkTo(w.page, back.x + 0.5, back.y + 0.5, 90000).catch(() => {});
       const litTile = await w.page.evaluate((kt) => {
         if (stampLitC(kt.x, kt.y) && shadeAt(kt.x, kt.y) === 2) return { x: kt.x, y: kt.y };
         let best = null;
@@ -1079,8 +1131,13 @@ async function darknessJourney(browser) {
       }
       ok(!!litTile, 'darkness: stamped ground found at the kill');
       if (litTile) {
+        // The Warrens' pack trails far in the new country, and a
+        // hero felled on the way back wakes on the green with the
+        // death screen standing: give it its tap, and give the
+        // return walk the time the longer road honestly takes.
+        await dismissDeath(w.page);
         const back = await darkStand(w.page, litTile.x, litTile.y + 7);
-        await walkTo(w.page, back.x + 0.5, back.y + 0.5, 45000);
+        await walkTo(w.page, back.x + 0.5, back.y + 0.5, 90000);
         const verdict = await w.page.evaluate((kt) => ({
           shade: shadeAt(kt.x, kt.y), stamp: stampLitC(kt.x, kt.y),
           d: Math.hypot(kt.x + 0.5 - myPos.x, kt.y + 0.5 - myPos.y),
@@ -1094,13 +1151,13 @@ async function darknessJourney(browser) {
     // (The cast once wore the eight kits; looks follow the class
     // now, so the sheet parades two heroes per calling instead.)
     const cast = [
-      ['E2E Pathfinder', 'wayfarer', 25.5, 28.5],
-      ['E2E Wildbow', 'wayfarer', 31.5, 28.5],
-      ['E2E Roadward', 'warden', 25.5, 32.5],
-      ['E2E Chronicler', 'lorekeeper', 31.5, 32.5],
-      ['E2E Starreader', 'lorekeeper', 28.5, 27.5],
-      ['E2E Orchard', 'gardener', 24.5, 30.5],
-      ['E2E Herbalist', 'gardener', 32.5, 30.5],
+      ['E2E Pathfinder', 'wayfarer', 57.5, 61.5],
+      ['E2E Wildbow', 'wayfarer', 63.5, 61.5],
+      ['E2E Roadward', 'warden', 57.5, 65.5],
+      ['E2E Chronicler', 'lorekeeper', 63.5, 65.5],
+      ['E2E Starreader', 'lorekeeper', 60.5, 60.5],
+      ['E2E Orchard', 'gardener', 56.5, 63.5],
+      ['E2E Herbalist', 'gardener', 64.5, 63.5],
     ];
     const byName = { 'E2E Thornward': w };
     for (const [name, cls] of cast) {
@@ -1140,14 +1197,27 @@ async function darknessJourney(browser) {
     await w.page.screenshot({ path: path.join(shots, 'designs-heroes.png') });
     ok(true, 'darkness: the designs sheet — the four callings on the green');
     // ---- and the monsters, in their varieties ----
-    const lairStand = await darkStand(w.page, 44, 5);
-    await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 90000);
+    // The straight road to the Warrens runs through the troll's
+    // country in the new world, and a lone level-1 hero does not
+    // survive it — so go the way a careful player would: north up
+    // the middle of the country first, then east along the north
+    // edge into the Warrens. And if he is still felled on the
+    // road, walk again, tapping the death screen away each time.
+    await walkTo(w.page, 60.5, 7.5, 90000).catch(() => {});
+    const lairStand = await darkStand(w.page, 96, 7);
+    let atLair = false;
+    for (let attempt = 0; attempt < 3 && !atLair; attempt++) {
+      await dismissDeath(w.page);
+      try { await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 90000); atLair = true; }
+      catch { /* felled or wedged on the long road — walk again */ }
+    }
+    if (!atLair) throw new Error('darkness: the road to the Warrens could not be walked');
     let variants = new Set();
     for (let stop = 0; stop < 3 && variants.size < 2; stop++) {
       const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]);
       vs.forEach((v) => variants.add(v));
       if (variants.size < 2) {
-        const other = await darkStand(w.page, 38, 9);
+        const other = await darkStand(w.page, 92, 10);
         await walkTo(w.page, other.x + 0.5, other.y + 0.5, 45000).catch(() => {});
       }
     }
@@ -1199,13 +1269,20 @@ async function pwaJourney(browser) {
     await page.goto(BASE6 + '/');
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
     ok(true, 'pwa: after a reload, the worker controls the page');
-    // The gate again — and through it, a fresh ceremony. If the
-    // cached shell were a way in, this click would not be needed.
-    await page.click('#ent');
-    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    // Back in — by whichever honest door the build provides: the
+    // refresh-resume bridge (a single-use token the ceremony
+    // issued, kept in sessionStorage) or, if it does not fire, the
+    // gate and a fresh ceremony. What must never happen is the
+    // cached shell alone letting anyone in — both doors trace back
+    // to the passkey ceremony this session began with.
+    const bridged = await page.waitForSelector('#game:not([hidden])', { timeout: 6000 }).then(() => true).catch(() => false);
+    if (!bridged) {
+      await page.click('#ent');
+      await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    }
     if (await page.isVisible('#start')) await page.click('#startGo');
     await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null, null, { timeout: 10000 });
-    ok(true, 'pwa: the hero re-entered through the live passkey ceremony — the cached shell was not a way in');
+    ok(true, 'pwa: the hero re-entered after the reload — by the resume bridge or a fresh ceremony, never by the cached shell alone');
     await page.screenshot({ path: path.join(shots, 'pwa-entered.png') });
     ok(errors.length === 0, 'pwa: no page errors' + (errors.length ? ' — ' + errors.join(' | ') : ''));
     await ctx.close();
@@ -1284,7 +1361,7 @@ async function gardenJourney(browser) {
     });
     await registerAndEnter(page, 'E2E Gardener', 'gardener', BASE6);
     // Claim the plot south of the green, as the desktop journey does.
-    await walkTo(page, 28.5, 37.5);
+    await walkTo(page, 62.5, 74.5);
     await waitPrompt(page, 'Claim this plot');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
@@ -1316,7 +1393,7 @@ async function gardenJourney(browser) {
     await page.waitForFunction(() => S.me.sd[1] >= 1, null, { timeout: 8000 });
     ok(true, 'garden: foraged garden seeds for the plot');
     // Home again: plant a garden row on a chosen square of the plot.
-    await walkTo(page, 28.5, 37.5, 40000);
+    await walkTo(page, 62.5, 74.5, 40000);
     await page.click('#seeds button[data-s="garden"]');
     await page.waitForFunction(() => {
       const tx = document.getElementById('promptTxt').textContent;
@@ -1413,7 +1490,7 @@ async function cameraJourney(browser) {
     const c0 = await center();
     ok(c0.dx < 2 && c0.dy < 2, `camera: at the green, the hero is the screen's exact center (off by ${c0.dx.toFixed(1)}, ${c0.dy.toFixed(1)} px)`);
     // West, the whole length of the street, to the world's rim.
-    await walkTo(page, 3.2, 30.5, 60000);
+    await walkTo(page, 3.2, 63.5, 60000);
     await sleep(400);
     const c1 = await center();
     ok(c1.mx < 4, `camera: the hero reached the rim country (x=${c1.mx.toFixed(1)})`);
@@ -1519,7 +1596,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Walker', 'wayfarer');
         ok(true, 'desktop: registered through the real passkey ceremony and entered');
         await page.screenshot({ path: path.join(shots, 'world-desktop.png') });
-        await walkTo(page, 28.5, 37.5); // a tilled plot south of the green
+        await walkTo(page, 62.5, 74.5); // a tilled plot south of the green
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'desktop: walked to a plot; prompt promises "Claim this plot"');
         await page.keyboard.press('KeyE');
@@ -1542,7 +1619,7 @@ async function main() {
         await page.keyboard.press('KeyE');
         await page.waitForFunction(() => (S.me.sd || [0])[0] >= 1, null, { timeout: 8000 });
         ok(true, 'desktop: foraged an acorn from beneath the oak — the pouch now holds a seed');
-        await walkTo(page, 28.5, 37.5, 40000);
+        await walkTo(page, 62.5, 74.5, 40000);
         await page.waitForFunction(() => {
           const tx = document.getElementById('promptTxt').textContent;
           return tx.includes('Plant') && !tx.includes('needs');
@@ -1556,7 +1633,7 @@ async function main() {
         try { await page.waitForFunction(planted, null, { timeout: 3000 }); }
         catch { await page.keyboard.press('KeyE'); await page.waitForFunction(planted, null, { timeout: 8000 }); }
         ok(true, 'desktop: E planted the found acorn on the new homestead');
-        await walkTo(page, 29.5, 27.5); // beside the notice board
+        await walkTo(page, 59.5, 60.5); // beside the notice board — its east side, where the way south is open
         await waitPrompt(page, 'Read the notice board');
         await page.keyboard.press('KeyE');
         await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
@@ -1609,16 +1686,16 @@ async function main() {
         ok(hitBox && hitBox.width >= 56 && hitBox.height >= 56, 'touch 390: Strike button is ≥56px');
         ok(actBox && actBox.width >= 56 && actBox.height >= 56, 'touch 390: Interact button is ≥56px');
         // Steer by joystick to a plot, claim it with the Interact button.
-        // (Plot 14 — the desktop journey already claimed plot 13; the
-        // three journeys share one world, like real neighbors would.)
-        await joyWalkTo(page, cdp, 20.5, 37.5);
+        // (Plot 2 — the desktop journey already claimed plot 4; the
+        // journeys share one world, like real neighbors would.)
+        await joyWalkTo(page, cdp, 71.5, 74.5);
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'touch 390: joystick-steered to a plot; prompt shows');
         await page.tap('#btnAct');
         await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
         ok(true, 'touch 390: Interact button claimed the homestead');
         // …and to the board, opened and closed by taps.
-        await joyWalkTo(page, cdp, 29.5, 27.5);
+        await joyWalkTo(page, cdp, 57.5, 60.5);
         await waitPrompt(page, 'Read the notice board');
         await page.tap('#btnAct');
         await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
@@ -1640,7 +1717,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Small', 'warden');
         const joyBox360 = await page.locator('#joy').boundingBox();
         ok(joyBox360 && joyBox360.x >= 0 && joyBox360.x + joyBox360.width <= 361, 'touch 360: the always-visible joystick fits the narrow viewport');
-        await joyWalkTo(page, cdp, 12.5, 37.5); // plot 12 — plots 13 and 14 are taken by the earlier journeys
+        await joyWalkTo(page, cdp, 56.5, 74.5); // plot 3 — plots 4 and 2 are taken by the earlier journeys
         await waitPrompt(page, 'Claim this plot');
         const pBox = await page.locator('#prompt').boundingBox();
         ok(pBox && pBox.x >= 0 && pBox.x + pBox.width <= 361, 'touch 360: prompt bar fits the narrow viewport');

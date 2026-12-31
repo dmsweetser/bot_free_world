@@ -64,24 +64,27 @@ async function authorLogin(base, cred) {
 // Territories
 // ---------------------------------------------------------------------------
 
-test('territory: a founding appends a whole country — 134×140, banded, the Vale untouched', async (t) => {
+test('territory: a founding appends a whole country — 122×126, banded, the Vale untouched', async (t) => {
   const { handle } = await startTestServer();
   t.after(() => handle.close());
   const { world, tileAt } = handle.internals;
-  const valeRow = (str, w, y) => str.slice(y * w, y * w + 64);
+  const vale = world.towns[0];
+  const valeRow = (str, w, y) => str.slice(y * w, y * w + TERR_W);
   const before = [];
-  for (let y = 0; y < 64; y++) before.push(valeRow(handle.internals.terrain.str, 64, y));
+  for (let y = 0; y < TERR_H; y++) before.push(valeRow(handle.internals.terrain.str, TERR_W, y));
   const zonesBefore = handle.internals.zones().length;
+  const valeZonesBefore = handle.internals.zones().slice(0, zonesBefore).map((z) => [z.name, z.x0, z.y0, z.x1, z.y1]);
+  const valePlotsBefore = world.plots.filter((pl) => pl.town_id === 1).map((pl) => [pl.x, pl.y]);
 
   const town = handle.internals.foundTown(null);
   assert.ok(town, 'a town was founded');
-  assert.equal(TERR_W, 134); assert.equal(TERR_H, 140);
-  assert.equal(town.tox, 64, 'the new country begins where the Vale ends');
+  assert.equal(TERR_W, 122); assert.equal(TERR_H, 126);
+  assert.equal(town.tox, TERR_W, 'the new country begins where the Vale ends');
   assert.equal(town.toy, 0);
-  assert.equal(town.tw, 134); assert.equal(town.th, 140);
-  assert.equal(town.ox, 64 + 44, 'the canvas sits at the heart of its country');
+  assert.equal(town.tw, TERR_W); assert.equal(town.th, TERR_H);
+  assert.equal(town.ox, TERR_W + 44, 'the canvas sits at the heart of its country');
   assert.equal(town.oy, 44);
-  assert.equal(world.w, 198); assert.equal(world.h, 140);
+  assert.equal(world.w, 2 * TERR_W); assert.equal(world.h, TERR_H);
 
   // The Vale does not change: its country is never re-measured or
   // re-rolled. The one sanctioned touch is the road itself, which
@@ -90,22 +93,22 @@ test('territory: a founding appends a whole country — 134×140, banded, the Va
   // road surface ('d' or '='), on the road's own eastward path, and
   // nothing else in the Vale may move at all.
   let roadTiles = 0;
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const b = before[y][x], a = handle.internals.terrain.str[y * 198 + x];
+  for (let y = 0; y < TERR_H; y++) for (let x = 0; x < TERR_W; x++) {
+    const b = before[y][x], a = handle.internals.terrain.str[y * world.w + x];
     if (a === b) continue;
     assert.ok(a === 'd' || a === '=', `Vale tile ${x},${y} changed ${b}→${a}: only road paving is sanctioned`);
-    assert.ok(x >= 52, `Vale tile ${x},${y}: the road runs east from its road-end, never west into the Vale`);
+    assert.ok(x >= vale.road_x, `Vale tile ${x},${y}: the road runs east from its road-end, never west into the Vale`);
     roadTiles++;
   }
   assert.ok(roadTiles > 0, 'the road does cross out of the Vale');
   assert.deepEqual(
     handle.internals.zones().slice(0, zonesBefore).map((z) => [z.name, z.x0, z.y0, z.x1, z.y1]),
-    VALE_ZONES.map((z) => [z.name, z.x0, z.y0, z.x1, z.y1]),
+    valeZonesBefore,
     'the Vale’s zones stand exactly as founded'
   );
   assert.deepEqual(
     world.plots.filter((pl) => pl.town_id === 1).map((pl) => [pl.x, pl.y]),
-    PLOT_ANCHORS.map(([x, y]) => [x, y]),
+    valePlotsBefore,
     'the Vale’s plots stand exactly as founded'
   );
 
@@ -113,11 +116,11 @@ test('territory: a founding appends a whole country — 134×140, banded, the Va
   const { homeTownAt, bandOf, bandDistToCanvas } = handle.internals;
   assert.equal(homeTownAt(10, 10).name, 'The Vale');
   assert.equal(homeTownAt(150, 70).id, town.id);
-  assert.equal(homeTownAt(197, 139).id, town.id);
+  assert.equal(homeTownAt(2 * TERR_W - 1, TERR_H - 1).id, town.id);
   assert.equal(bandOf(town.cx, town.cy), 'town');
-  assert.equal(bandOf(98, 70), 'commons', '10 tiles out from the canvas: the Commons');
-  assert.equal(bandOf(86, 70), 'wilds', '22 tiles out: the Wilds');
-  assert.equal(bandOf(70, 70), 'marches', '38 tiles out: the Marches');
+  assert.equal(bandOf(town.ox - 10, 70), 'commons', '10 tiles out from the canvas: the Commons');
+  assert.equal(bandOf(town.ox - 22, 70), 'wilds', '22 tiles out: the Wilds');
+  assert.equal(bandOf(town.ox - 38, 70), 'marches', '38 tiles out: the Marches');
 
   // The town's zones lair ONLY in its Marches — every tile of them.
   const zones = handle.internals.zones();
@@ -127,14 +130,15 @@ test('territory: a founding appends a whole country — 134×140, banded, the Va
       assert.ok(bandDistToCanvas(town, x, y) >= 31, `zone tile ${x},${y} stands in the Marches`);
   }
   // Notables keep to the Commons.
-  assert.ok(world.notables.length >= 1, 'the new country holds a notable');
-  for (const n of world.notables) {
+  const townNotables = world.notables.filter((n) => n.town_id === town.id);
+  assert.ok(townNotables.length >= 1, 'the new country holds a notable');
+  for (const n of townNotables) {
     const d = bandDistToCanvas(town, n.x, n.y);
     assert.ok(d >= 2 && d <= 15, `notable at band distance ${d} — the Commons`);
   }
   // The road still joins green to green across both countries.
-  const seen = new Set(['28,30']);
-  const q = [[28, 30]];
+  const seen = new Set([vale.cx + ',' + vale.cy]);
+  const q = [[vale.cx, vale.cy]];
   while (q.length) {
     const [x, y] = q.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -163,16 +167,16 @@ test('territory: a founding appends a whole country — 134×140, banded, the Va
   // its road-end eastward is the only sanctioned touch.
   const mid = handle.internals.terrain.str;
   const town3 = handle.internals.foundTown(null);
-  assert.equal(town3.tox, 198);
-  assert.equal(world.w, 332);
-  for (let y = 0; y < 140; y++) for (let x = 64; x < 198; x++) {
-    const b = mid[y * 198 + x], a = handle.internals.terrain.str[y * 332 + x];
+  assert.equal(town3.tox, 2 * TERR_W);
+  assert.equal(world.w, 3 * TERR_W);
+  for (let y = 0; y < TERR_H; y++) for (let x = TERR_W; x < 2 * TERR_W; x++) {
+    const b = mid[y * 2 * TERR_W + x], a = handle.internals.terrain.str[y * 3 * TERR_W + x];
     if (a === b) continue;
     assert.ok(a === 'd' || a === '=', `town two tile ${x},${y} changed ${b}→${a}: only road paving is sanctioned`);
     assert.ok(x >= town.road_x, `town two tile ${x},${y}: the road runs east from its road-end`);
   }
   assert.equal(
-    handle.internals.terrain.str[town.cy * 332 + town.cx], mid[town.cy * 198 + town.cx],
+    handle.internals.terrain.str[town.cy * 3 * TERR_W + town.cx], mid[town.cy * 2 * TERR_W + town.cx],
     'town two’s green stands'
   );
   for (const pl of world.plots.filter((p) => p.town_id === 2))
