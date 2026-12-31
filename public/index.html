@@ -47,16 +47,16 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 #vig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(22,14,2,.48) 100%)}
 .panelbox{background:#14220e;border:2px solid #0d1409;border-radius:10px;box-shadow:4px 4px 0 rgba(6,10,4,.35)}
 #hud{position:absolute;top:10px;left:10px;z-index:5;padding:7px 10px;pointer-events:none;font-size:12.5px;max-width:47vw}
-.hearts{position:relative;font-size:15px;letter-spacing:2px;line-height:1.1;color:rgba(255,255,255,.22);white-space:nowrap}
-.hearts>i{position:absolute;left:0;top:0;color:#e5484d;overflow:hidden;white-space:nowrap;font-style:normal}
+.hearts{position:relative;font-size:15px;letter-spacing:2px;line-height:1.1;color:rgba(255,255,255,.22);white-space:nowrap;text-shadow:0 2px 0 rgba(6,10,4,.45)}
+.hearts>i{position:absolute;left:0;top:0;color:#e5484d;overflow:hidden;white-space:nowrap;font-style:normal;text-shadow:0 2px 0 rgba(6,10,4,.45)}
 #hudStats{margin-top:2px;color:#e8e4d8}
 #mapbox{position:absolute;top:10px;right:10px;z-index:5;text-align:right}
-#mm{width:112px;height:112px;border-radius:10px;border:2px solid #0d1409;box-shadow:3px 3px 0 rgba(6,10,4,.35);background:#22301f}
+#mm{width:112px;height:112px;border-radius:10px;border:2px solid #0d1409;box-shadow:0 0 0 3px #8a6d1f,3px 3px 0 rgba(6,10,4,.35);background:#14220e}
 #panelBtn{margin-top:6px;background:#14220e}
 #obj{position:absolute;top:158px;right:10px;z-index:5;max-width:236px;padding:7px 26px 7px 10px;font-size:12.5px}
 #objX{position:absolute;top:2px;right:4px;background:none;border:none;color:#b9bfae;font-size:15px;padding:2px 5px}
 #note{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:6;max-width:88vw;text-align:center;color:#ffe9a8;font-size:14.5px;text-shadow:0 1px 4px #000,0 0 2px #000;pointer-events:none;transition:opacity .6s}
-#prompt{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;background:rgba(14,22,12,.86);border:1px solid rgba(255,210,62,.5);color:#fff;padding:8px 16px;border-radius:999px;font-size:14.5px;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#prompt{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;background:#14220e;border:2px solid #0d1409;box-shadow:3px 3px 0 rgba(6,10,4,.35);color:#fff;padding:8px 16px;border-radius:999px;font-size:14.5px;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #promptKey{color:#ffd23e;font-weight:700;margin-left:8px}
 body.touch #prompt{bottom:152px}
 body.touch #note{bottom:208px}
@@ -72,21 +72,21 @@ body.touch #btns{display:flex}
 #btns button:active{background:rgba(96,128,62,.9)}
 #drawer{position:absolute;top:0;right:0;height:100%;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow-y:auto;padding:14px;box-sizing:border-box}
 #drawer.open{transform:none}
-#drawer h3{margin:4px 0 8px}
+#drawer h3{margin:4px 0 8px;font-family:Georgia,'Times New Roman',serif;border-bottom:2px solid #c9a227;padding-bottom:3px}
 #lb div{display:flex;justify-content:space-between}
 .bar{height:8px;background:#40282a;border-radius:4px;overflow:hidden;margin:3px 0}
 .bar>i{display:block;height:100%;background:#c9a227}
 #start{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,12,8,.55);z-index:10}
-#startCard{background:#22301f;border:1px solid #6b7d55;border-radius:12px;max-width:450px;width:92%;padding:18px;box-sizing:border-box}
+#startCard{border-radius:12px;max-width:450px;width:92%;padding:18px;box-sizing:border-box}
 #startCard li{margin:7px 0}
 #board{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:9}
-#boardCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+#boardCard{border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
 #chest{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:9}
-#chestCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+#chestCard{border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
 #garden{position:fixed;inset:0;background:#141f10;display:none;z-index:9;overflow:auto}
-#gardenCard{max-width:640px;margin:0 auto;padding:18px 16px 26px;box-sizing:border-box}
+#gardenCard{max-width:640px;margin:18px auto 26px;padding:18px 16px 26px;box-sizing:border-box}
 #gGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
-.gsq{aspect-ratio:1/1;border:1px solid #55663f;border-radius:8px;background:#3a2c1c;color:#e8e2c8;font-size:11px;line-height:1.25;padding:5px;box-sizing:border-box;cursor:pointer;text-align:left;overflow:hidden}
+.gsq{aspect-ratio:1/1;border:2px solid #0d1409;border-radius:8px;background:#3a2c1c;color:#e8e2c8;font-size:11px;line-height:1.25;padding:5px;box-sizing:border-box;cursor:pointer;text-align:left;overflow:hidden}
 .gsq svg{width:36px;height:36px;display:block;margin:0 auto 2px}
 .gsq .spk{animation:gtw 2.8s ease-in-out infinite}
 @keyframes gtw{0%,100%{opacity:.2}50%{opacity:.95}}
@@ -97,24 +97,39 @@ body.touch #btns{display:flex}
 .gsq.bright{background:#4a3d1e;border-color:#a2861c}
 .gsq .wdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6db3e8;margin-right:4px}
 #death{position:fixed;inset:0;background:rgba(16,6,4,.82);display:none;align-items:center;justify-content:center;z-index:12}
-#deathCard{background:#2b1a12;border:1px solid #8a5a3a;border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
-#deathCard h3{color:#f0b429;margin:2px 0 10px}
-/* paper-flat furniture: solid stock, dark cut edges, offset shadows */
-#startCard,#boardCard,#chestCard{border:2px solid #0d1409;box-shadow:6px 6px 0 rgba(6,10,4,.45)}
-#deathCard{border:2px solid #170c04;box-shadow:6px 6px 0 rgba(6,4,2,.5)}
-.crow,.ad{border:2px solid #0d1409}
+#deathCard{border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
+#deathCard h3{margin:2px 0 10px}
 #menu{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:11}
-#menuCard{background:#22301f;border:2px solid #0d1409;border-radius:10px;box-shadow:6px 6px 0 rgba(6,10,4,.45);max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
-#menuCard h4{margin:13px 0 3px;color:#ffd23e;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
-#menuCard p{margin:3px 0;font-size:13.5px;color:#ddd8c6}
-#menuCard a{color:#ffd23e}
-.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #55663f;border-radius:8px;padding:7px 9px;margin:7px 0;background:#2b3d24}
+#menuCard{border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+#menuCard h4{margin:13px 0 3px;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+#menuCard p{margin:3px 0;font-size:13.5px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;border:2px solid #0d1409;border-radius:8px;padding:7px 9px;margin:7px 0;background:#2b3d24}
 .crow .cb{display:flex;gap:6px}
-.ledger{font-size:12.5px;color:#b9bfae;margin-top:4px}
+.ledger{font-size:12.5px;margin-top:4px}
 .ledger div{margin:2px 0}
-.ad{border:1px solid #55663f;border-radius:8px;padding:8px;margin:8px 0;background:#2b3d24}
-.ad b{color:#ffd23e;font-size:11px;letter-spacing:.06em}
+.ad{border:2px solid #0d1409;border-radius:8px;padding:8px;margin:8px 0;background:#2b3d24}
+.ad b{font-size:11px;letter-spacing:.06em}
 @media (max-width:520px){#obj{top:150px;max-width:180px}#mm{width:92px;height:92px}#hud{font-size:11.5px}}
+/* ---- one paper family (final phase 9): the gate's parchment stock,
+   carried to every card a player opens. Ground stays ground and the
+   HUD keeps its dark overlay stock; everything that is paper in the
+   world — board, chest, guide, garden sheet, the welcome and the
+   fall — is THIS paper, with ink on it. ---- */
+#startCard,#boardCard,#chestCard,#menuCard,#gardenCard{background-color:#f3e9c8;background-image:radial-gradient(rgba(122,90,40,.06) 1px,transparent 1.4px),radial-gradient(rgba(255,255,255,.055) 1px,transparent 1.4px),linear-gradient(180deg,#f7f0da,#eee0ba);background-size:7px 7px,9px 9px,100% 100%;background-position:0 0,3px 4px,0 0;color:#33270f;border:2px solid #0d1409;box-shadow:6px 6px 0 rgba(6,10,4,.45)}
+#deathCard{background-color:#e0d2ae;background-image:radial-gradient(rgba(90,70,40,.07) 1px,transparent 1.4px),linear-gradient(180deg,#e6dab9,#d5c298);background-size:7px 7px,100% 100%;color:#33270f;border:2px solid #170c04;box-shadow:6px 6px 0 rgba(6,4,2,.5)}
+#deathCard h3{color:#7e4a12}
+#startCard h3,#boardCard h3,#chestCard h3,#chestCard h4,#menuCard h3,#gardenCard h3,#deathCard h3{font-family:Georgia,'Times New Roman',serif}
+#startCard .small,#boardCard .small,#chestCard .small,#menuCard .small,#gardenCard .small{color:#6d5c33}
+#startCard button,#boardCard button,#chestCard button,#menuCard button,#gardenCard .row button,#deathCard button{background:#37503a;color:#f3ecd9;border-color:#2c442e}
+#startCard button:hover,#boardCard button:hover,#chestCard button:hover,#menuCard button:hover,#gardenCard .row button:hover,#deathCard button:hover{background:#446549}
+#boardCard input{background:#fffdf4;color:#33270f;border-color:#a8873c}
+#boardCard a,#menuCard a{color:#8a6d1f}
+#menuCard h4{color:#8a6d1f}
+#menuCard p{color:#3d2f14}
+#chestCard .crow,#boardCard .ad{background:#fffdf4;color:#33270f}
+#chestCard .crow .small{color:#6d5c33}
+#boardCard .ad b{color:#8a6d1f}
+#chestCard .ledger{color:#6d5c33}
 </style>
 
 <div id="gate">
@@ -229,7 +244,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 
 <div id="board"><div id="boardCard">
   <h3 style="margin:2px 0">The Notice Board</h3>
-  <div class="small">One board for the whole world, whichever town's post you open it at. Sponsored notices, text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for 7 days. Anyone may offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#ffd23e">sponsor page</a> — no passkey needed to ask.</div>
+  <div class="small">One board for the whole world, whichever town's post you open it at. Sponsored notices, text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for 7 days. Anyone may offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
   <div id="ads"></div>
   <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
   <div id="admsg" class="small"></div>
