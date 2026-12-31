@@ -67,7 +67,7 @@ author's credential. Approved notices run for 7 days, labeled
 "Sponsored" with the sponsor's character name. **Payment is out-of-band
 in v1** — the author settles with sponsors directly; the natural next
 step is a Stripe hook in front of the approval queue. The author page
-is a separate tool page and is *not* part of the 32 KB client budget.
+is a separate tool page and is *not* part of the 128 KB client budget.
 
 ## Why no bot can get in (and none can stay)
 
@@ -112,16 +112,46 @@ check only rejects when an authenticator reports a nonzero count that
 fails to increase — clone detection where the hardware supports it,
 no false rejections where it doesn't.
 
-## The 32 KB client
+## The 128 KB client
 
 The entire browser client — gate, renderer, HUD, board panel, pulse
 answering — is **one self-contained HTML file** (`public/index.html`,
-inline CSS + JS, no assets, everything drawn with canvas), with a hard
-budget of **32,768 bytes**, enforced by an automated test. Its actual
-size at this commit: **16,027 bytes**. The stretch "say" feature from
-the original sketch was cut to protect the systems that matter
-(classes, gear, levels, homesteads, the board, and the auth flow were
-never on the table).
+inline CSS + JS, no assets, every sprite drawn in code with canvas),
+with a hard budget of **131,072 bytes (128 KB)**, enforced by an
+automated test. Its actual size at this commit: **55,662 bytes** —
+the room went into the art, not into weight. (The budget was 32 KB in
+the first build; Daniel raised it to 128 KB on Dec 31, 2026 so the
+Vale could look like a place instead of a diagram. Still one file,
+still no external art.)
+
+What the client draws and does:
+
+- **A scrolling, camera-follow world** rendered at ~48 px tiles,
+  devicePixelRatio-aware, static terrain pre-rendered to offscreen
+  sprites: varied grass with swaying tufts, dirt roads, animated
+  water with sandy shores, trees you can walk behind (everything is
+  y-sorted), round-door burrows, the notice board, standing stones,
+  the barn rising from foundation to roofed walls. Little multi-part
+  folk with class headgear, 8-way facing, walk cycles, nameplates,
+  and visible weapon tiers; goblins, wolves, spiders, and one big
+  troll. Warm late-afternoon light, a soft vignette, drifting leaves
+  and pollen, and a corner minimap.
+- **Smooth float movement.** Positions are floats; the client sends a
+  steering vector and the server integrates it at its 10 Hz tick with
+  per-class speeds and circle collision (wall sliding). Other folk
+  are interpolated between snapshots; your own hero is predicted
+  locally and reconciled gently. The server stays authoritative for
+  speed, collision, combat, and standing.
+- **Controls.** Desktop: WASD/arrows to walk, click the world to
+  walk there, Space to strike, E to use. Touch: a dynamic joystick
+  where your left thumb lands, plus two big round buttons — Strike,
+  and a Use button that names the current action. A touch that starts
+  on the controls is consumed by them for its whole life: it can
+  never poke the world underneath.
+- **Playability.** A getting-started card on first entry, a context
+  prompt bar naming the action in reach right now, a dismissible
+  "next step" hint written for your own situation, and a hearts HUD
+  with level, standing, gear, and acorns.
 
 ## Names
 
@@ -158,6 +188,16 @@ standing, the fellowship gate, one-plot-per-player, wall-clock growth
 stages, neighbor watering, orchard picking, the barn project, the
 pending→approved ad lifecycle, author-console gating, and the client
 byte budget.
+
+Browser E2E: `npm run test:e2e` (Playwright + a CDP virtual
+authenticator with user verification on) plays the real journeys
+against a **local instance only** — register through the actual entry
+screen, walk with keys to a plot and claim it through the prompt,
+open the notice board on foot; then the same on touch viewports
+(390×844 and 360×740) with the joystick and buttons. Per Daniel's
+standing rule, no bot ever enters the live world: the live site is
+never tested, by anything, ever. Screenshots land in
+`test/e2e/shots/`.
 
 ## Architecture
 

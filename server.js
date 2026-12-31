@@ -45,10 +45,10 @@ const VILLAGE = { x: 28, y: 30 }; // the green; where the fallen wake
 // and only lightly by driving off a nuisance monster. Levels raise HP and
 // attack a little; they are a record of belonging, not a treadmill.
 const CLASSES = {
-  wayfarer:   { hp: 26, atk: 7,  def: 2, step: 1, luck: 1 },   // balanced, quicker steps
-  lorekeeper: { hp: 18, atk: 11, def: 1, step: 2, luck: 1 },   // fragile, hardest-hitting
-  warden:     { hp: 40, atk: 6,  def: 5, step: 2, luck: 1 },   // tanky
-  gardener:   { hp: 24, atk: 6,  def: 2, step: 2, luck: 1.6 }, // modest, luckier drops
+  wayfarer:   { hp: 26, atk: 7,  def: 2, speed: 5.4, luck: 1 },   // balanced, quickest on foot
+  lorekeeper: { hp: 18, atk: 11, def: 1, speed: 4.6, luck: 1 },   // fragile, hardest-hitting
+  warden:     { hp: 40, atk: 6,  def: 5, speed: 4.3, luck: 1 },   // tanky
+  gardener:   { hp: 24, atk: 6,  def: 2, speed: 4.6, luck: 1.6 }, // modest, luckier drops
 };
 const CLASS_NAMES = Object.keys(CLASSES);
 const WEAPONS = [
@@ -64,11 +64,12 @@ const ARMOR = [
   { name: 'Star-silver Mail', bonus: 7 },
 ];
 // kind index is the wire order: 0 goblin, 1 great wolf, 2 forest spider, 3 cave troll
+// spd is tiles per second (actors now glide on float positions).
 const MONSTER_KINDS = [
-  { name: 'goblin',        hp: 20,  atk: 4,  def: 0, xp: 5,   speed: 3, aggro: 4, drop: 0.30, maxTier: 2, respawnMs: 90_000,  count: 5 },
-  { name: 'great wolf',    hp: 16,  atk: 6,  def: 0, xp: 6,   speed: 2, aggro: 5, drop: 0.30, maxTier: 2, respawnMs: 120_000, count: 3 },
-  { name: 'forest spider', hp: 26,  atk: 7,  def: 1, xp: 8,   speed: 3, aggro: 4, drop: 0.38, maxTier: 3, respawnMs: 120_000, count: 3 },
-  { name: 'cave troll',    hp: 130, atk: 14, def: 3, xp: 25,  speed: 4, aggro: 6, drop: 1.0,  maxTier: 3, respawnMs: 180_000, count: 1 },
+  { name: 'goblin',        hp: 20,  atk: 4,  def: 0, xp: 5,   spd: 3.2, aggro: 4, drop: 0.30, maxTier: 2, respawnMs: 90_000,  count: 5 },
+  { name: 'great wolf',    hp: 16,  atk: 6,  def: 0, xp: 6,   spd: 4.6, aggro: 5, drop: 0.30, maxTier: 2, respawnMs: 120_000, count: 3 },
+  { name: 'forest spider', hp: 26,  atk: 7,  def: 1, xp: 8,   spd: 3.2, aggro: 4, drop: 0.38, maxTier: 3, respawnMs: 120_000, count: 3 },
+  { name: 'cave troll',    hp: 130, atk: 14, def: 3, xp: 25,  spd: 2.5, aggro: 6, drop: 1.0,  maxTier: 3, respawnMs: 180_000, count: 1 },
 ];
 const PLANT_TYPES = ['sapling', 'garden', 'flowers'];
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
@@ -258,6 +259,57 @@ function createServer(overrides = {}) {
     return FLOOR.has(t);
   };
 
+  // -- smooth movement -----------------------------------------------------
+  // Positions are floats in tile units; an actor's position is its
+  // center, so tile (tx, ty) spans [tx, tx+1) and its center is
+  // (tx + 0.5, ty + 0.5). Movement integrates a velocity each tick and
+  // resolves collision as a circle against solid tiles, one axis at a
+  // time, so actors slide along walls instead of sticking to them.
+  const ACTOR_R = 0.32;
+  function tileSolidFor(tx, ty, isMonster, now) {
+    const t = tileAt(tx, ty);
+    if (t === 'G') return isMonster || now >= gate.openUntil;
+    return !FLOOR.has(t);
+  }
+  function canStand(x, y, r, isMonster, now) {
+    const x0 = Math.floor(x - r), x1 = Math.floor(x + r);
+    const y0 = Math.floor(y - r), y1 = Math.floor(y + r);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (!tileSolidFor(tx, ty, isMonster, now)) continue;
+      const cx = Math.max(tx, Math.min(x, tx + 1));
+      const cy = Math.max(ty, Math.min(y, ty + 1));
+      const dx = x - cx, dy = y - cy;
+      if (dx * dx + dy * dy < r * r) return false;
+    }
+    return true;
+  }
+  function slideMove(e, vx, vy, dt, r, isMonster, now) {
+    const nx = e.x + vx * dt;
+    if (canStand(nx, e.y, r, isMonster, now)) e.x = nx;
+    const ny = e.y + vy * dt;
+    if (canStand(e.x, ny, r, isMonster, now)) e.y = ny;
+  }
+  const distToTile = (p, tx, ty) => Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
+  // Nearest tile of a given type whose center is within `range` of the
+  // actor — interactions resolve by real distance from where collision
+  // actually stops the actor, not by an ideal tile.
+  function nearTileType(p, ch, range) {
+    let best = null, bd = range;
+    const x0 = Math.floor(p.x - range - 1), x1 = Math.floor(p.x + range + 1);
+    const y0 = Math.floor(p.y - range - 1), y1 = Math.floor(p.y + range + 1);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (tileAt(tx, ty) !== ch) continue;
+      const d = distToTile(p, tx, ty);
+      if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+    }
+    return best;
+  }
+  // 8-way facing index from a direction vector: 0 E, then clockwise.
+  function faceIdxOf(fx, fy) {
+    if (!fx && !fy) return 2;
+    return ((Math.round(Math.atan2(fy, fx) / (Math.PI / 4)) % 8) + 8) % 8;
+  }
+
   function spawnPoint() {
     for (let r = 0; r < 6; r++)
       for (let y = VILLAGE.y - r; y <= VILLAGE.y + r; y++)
@@ -286,8 +338,9 @@ function createServer(overrides = {}) {
     const pos = monsterSpawnPos(kindIdx);
     if (!pos) return;
     monsters.push({
-      kind: kindIdx, x: pos.x, y: pos.y, hp: spec.hp, maxHp: spec.hp,
+      kind: kindIdx, x: pos.x + 0.5, y: pos.y + 0.5, hp: spec.hp, maxHp: spec.hp,
       moveCdUntil: 0, biteCdUntil: 0, deadUntil: 0, home: pos,
+      fx: 0, fy: 1, wdx: 0, wdy: 0, wanderUntil: 0,
     });
   }
   MONSTER_KINDS.forEach((spec, i) => { for (let n = 0; n < spec.count; n++) spawnMonster(i); });
@@ -516,8 +569,9 @@ function createServer(overrides = {}) {
       id: playerId, name: row.name, color: row.color, cls: row.class,
       level: row.level, xp: row.xp, renown: row.renown,
       weaponTier: row.weapon_tier, armorTier: row.armor_tier, acorns: row.acorns,
-      x: pos.x, y: pos.y, face: { x: 0, y: 1 }, hp: 0,
-      moveCdUntil: 0, atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0,
+      x: pos.x + 0.5, y: pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
+      input: { x: 0, y: 0 }, lastMvAt: Date.now(),
+      atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0,
       seed: 'sapling', carry: false, plotId: hs ? hs.plot_id : -1, ws,
     };
     p.hp = maxHp(p);
@@ -533,14 +587,15 @@ function createServer(overrides = {}) {
     try { msg = JSON.parse(String(data)); } catch { return; }
     const now = Date.now();
     if (msg.t === 'mv') {
-      const dx = Math.sign(Number(msg.x) || 0), dy = Math.sign(Number(msg.y) || 0);
+      // An input vector: analog from a joystick, digital from keys.
+      // The server clamps its magnitude and integrates it each tick;
+      // the client re-sends on change and as a light heartbeat.
+      let dx = Number(msg.x) || 0, dy = Number(msg.y) || 0;
+      const m = Math.hypot(dx, dy);
+      if (m > 1) { dx /= m; dy /= m; }
+      p.input.x = dx; p.input.y = dy;
+      p.lastMvAt = now;
       if (dx || dy) p.face = { x: dx, y: dy };
-      if (now < p.moveCdUntil) return;
-      const nx = p.x + dx, ny = p.y + dy;
-      if ((dx || dy) && passable(nx, ny, false, now)) {
-        p.x = nx; p.y = ny;
-        p.moveCdUntil = now + CLASSES[p.cls].step * TICK_MS;
-      }
     } else if (msg.t === 'hit') {
       strike(p, now);
     } else if (msg.t === 'act') {
@@ -550,7 +605,7 @@ function createServer(overrides = {}) {
     } else if (msg.t === 'hname') {
       nameHome(p, msg.text);
     } else if (msg.t === 'board') {
-      if (cheb(p.x, p.y, BOARD_POS.x, BOARD_POS.y) <= 1) sendBoard(p);
+      if (distToTile(p, BOARD_POS.x, BOARD_POS.y) <= 1.75) sendBoard(p);
       else sendNote(p, 'The notice board stands at the village green.');
     } else if (msg.t === 'ad') {
       submitAd(p, msg.text);
@@ -563,12 +618,18 @@ function createServer(overrides = {}) {
   function strike(p, now) {
     if (now < p.atkCdUntil) return;
     p.atkCdUntil = now + 350;
-    const fx = p.x + p.face.x, fy = p.y + p.face.y;
-    let target = null;
+    // Reach is a real distance; the facing arc is preferred, but a
+    // monster at your elbow can be struck whichever way you face.
+    let target = null, bestScore = Infinity;
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
-      if (m.x === fx && m.y === fy) { target = m; break; }
-      if (!target && cheb(m.x, m.y, p.x, p.y) <= 1) target = m;
+      const dx = m.x - p.x, dy = m.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 1.55) continue;
+      const dot = d > 0.01 ? (dx * p.face.x + dy * p.face.y) / d : 1;
+      if (dot < 0.1 && d > 0.95) continue; // behind you, and not point-blank
+      const score = d - (dot > 0.5 ? 0.45 : 0);
+      if (score < bestScore) { bestScore = score; target = m; }
     }
     if (!target) return;
     const spec = MONSTER_KINDS[target.kind];
@@ -579,7 +640,7 @@ function createServer(overrides = {}) {
     // the respawn moment arrives (at the fresh position chosen here).
     target.deadUntil = now + spec.respawnMs;
     const pos = monsterSpawnPos(target.kind);
-    if (pos) { target.x = pos.x; target.y = pos.y; target.home = pos; }
+    if (pos) { target.x = pos.x + 0.5; target.y = pos.y + 0.5; target.home = pos; }
     awardStanding(p, spec.xp, now);
     const cls = CLASSES[p.cls];
     if (Math.random() < spec.drop * cls.luck) {
@@ -592,57 +653,107 @@ function createServer(overrides = {}) {
   }
 
   // -- interacting with the place ----------------------------------------------
-  function doAct(p, now) {
-    if (now < p.actCdUntil) return;
-    p.actCdUntil = now + 250;
-    if (cheb(p.x, p.y, BOARD_POS.x, BOARD_POS.y) <= 1) return sendBoard(p);
-    const plotId = plotIdAt(p.x, p.y);
-    if (plotId >= 0) return actOnPlot(p, plotId, now);
-    const faced = { x: p.x + p.face.x, y: p.y + p.face.y };
-    const spots = [faced, { x: p.x + 1, y: p.y }, { x: p.x - 1, y: p.y }, { x: p.x, y: p.y + 1 }, { x: p.x, y: p.y - 1 }];
-    for (const s of spots) {
-      const c = tileAt(s.x, s.y);
-      if (c === 'M') return actPile(p);
-      if (c === 'N') return actSite(p, now);
-    }
-    sendNote(p, 'Nothing asks for your hands here. Plots, the board, and the barn works answer to E.');
-  }
-
-  function actOnPlot(p, plotId, now) {
+  // One resolver answers both "what does Use do here?" (doAct) and
+  // "what should the prompt bar promise?" (the state feed), so the
+  // promise and the deed can never drift apart. Ranges are float
+  // distances from where collision actually stops the actor.
+  function plotAction(p, plotId, tx, ty, now) {
     const hs = store.homesteadByPlot(plotId);
-    const planting = store.plantingAt(p.x, p.y);
+    const planting = store.plantingAt(tx, ty);
     if (!hs) {
-      if (store.homesteadByOwner(p.id)) return sendNote(p, 'You already keep a homestead — one home per soul in the Vale.');
-      store.claimPlot(plotId, p.id);
-      p.plotId = plotId;
-      return sendNote(p, 'This plot is yours. Name it from the panel; plant with E; it grows while you are away.');
+      if (store.homesteadByOwner(p.id)) {
+        return { kind: 'note', label: 'Not your ground', note: 'You already keep a homestead — one home per soul in the Vale.' };
+      }
+      return { kind: 'claim', label: 'Claim this plot' };
     }
     if (hs.owner_id === p.id) {
       if (planting) {
         const stage = stageOf(planting, now);
-        if (stage >= 2) return harvest(p, planting, now);
-        if (now - planting.last_watered_at >= cfg.waterCooldownMs) {
-          store.waterPlanting(planting.id, cfg.waterBonusMs, now);
-          return sendNote(p, 'Watered. It will grow the faster for it.');
-        }
-        return sendNote(p, stage === 0 ? 'A seed, sleeping in the soil.' : 'A sprout, reaching up. Not ready yet.');
+        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + planting.type };
+        if (now - planting.last_watered_at >= cfg.waterCooldownMs) return { kind: 'water', label: 'Water your planting' };
+        return { kind: 'note', label: stage === 0 ? 'A seed, sleeping' : 'Still growing', note: stage === 0 ? 'A seed, sleeping in the soil.' : 'A sprout, reaching up. Not ready yet.' };
       }
-      if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This plot is full — harvest something first.');
-      store.addPlanting(plotId, p.x, p.y, p.seed, now);
-      awardStanding(p, 10, now);
-      return sendNote(p, 'Planted. It grows on real days, even while you are gone.');
+      if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) {
+        return { kind: 'note', label: 'This plot is full', note: 'This plot is full — harvest something first.' };
+      }
+      return { kind: 'plant', label: 'Plant a ' + p.seed };
     }
     // A neighbor's plot: watering is the kindness the Vale remembers.
     if (planting) {
-      if (now - planting.last_watered_at >= cfg.waterCooldownMs) {
-        store.waterPlanting(planting.id, cfg.waterBonusMs, now);
-        awardStanding(p, 8, now);
-        return sendNote(p, 'You water a neighbor’s planting. A small kindness, remembered.');
-      }
-      return sendNote(p, 'It was watered not long ago.');
+      if (now - planting.last_watered_at >= cfg.waterCooldownMs) return { kind: 'water', label: 'Water the garden' };
+      return { kind: 'note', label: 'Watered not long ago', note: 'It was watered not long ago.' };
     }
     const owner = store.getPlayer(hs.owner_id);
-    sendNote(p, `This is ${owner ? owner.name : 'a neighbor'}’s homestead${hs.home_name ? ` — “${hs.home_name}”` : ''}.`);
+    return {
+      kind: 'note', label: `${owner ? owner.name : 'A neighbor'}’s homestead`,
+      note: `This is ${owner ? owner.name : 'a neighbor'}’s homestead${hs.home_name ? ` — “${hs.home_name}”` : ''}.`,
+    };
+  }
+
+  function currentAction(p, now) {
+    const tx = Math.floor(p.x), ty = Math.floor(p.y);
+    if (distToTile(p, BOARD_POS.x, BOARD_POS.y) <= 1.75) return { kind: 'board', label: 'Read the notice board' };
+    const plotId = plotIdAt(tx, ty);
+    if (plotId >= 0) return plotAction(p, plotId, tx, ty, now);
+    if (p.carry && nearTileType(p, 'N', 1.8)) return { kind: 'site', label: 'Lay the bundle at the barn' };
+    if (p.carry && nearTileType(p, 'M', 1.8)) {
+      return { kind: 'note', label: 'Arms full', note: 'Your arms are full already — carry that bundle to the barn site.' };
+    }
+    if (!p.carry && nearTileType(p, 'M', 1.8)) return { kind: 'pile', label: 'Lift a bundle from the pile' };
+    if (nearTileType(p, 'N', 1.8)) {
+      return {
+        kind: 'note', label: 'The barn site',
+        note: project.done_at
+          ? 'The harvest barn stands complete. The plaque by the door names its builders.'
+          : 'The barn rises here, bundle by bundle — fetch one from the material pile.',
+      };
+    }
+    if (nearTileType(p, 'n', 1.8)) {
+      return { kind: 'note', label: 'The harvest barn', note: 'The harvest barn stands complete. The plaque by the door names its builders.' };
+    }
+    return null;
+  }
+
+  function doAct(p, now) {
+    if (now < p.actCdUntil) return;
+    p.actCdUntil = now + 250;
+    const a = currentAction(p, now);
+    if (!a) return sendNote(p, 'Nothing asks for your hands here. Plots, the board, and the barn works answer to Use.');
+    const tx = Math.floor(p.x), ty = Math.floor(p.y);
+    switch (a.kind) {
+      case 'board': return sendBoard(p);
+      case 'claim': {
+        const plotId = plotIdAt(tx, ty);
+        store.claimPlot(plotId, p.id);
+        p.plotId = plotId;
+        return sendNote(p, 'This plot is yours. Name it from the panel; plant with Use; it grows while you are away.');
+      }
+      case 'plant': {
+        const plotId = plotIdAt(tx, ty);
+        store.addPlanting(plotId, tx, ty, p.seed, now);
+        awardStanding(p, 10, now);
+        return sendNote(p, 'Planted. It grows on real days, even while you are gone.');
+      }
+      case 'harvest': {
+        const planting = store.plantingAt(tx, ty);
+        if (planting) return harvest(p, planting, now);
+        return;
+      }
+      case 'water': {
+        const planting = store.plantingAt(tx, ty);
+        if (!planting) return;
+        const hs = store.homesteadByPlot(plotIdAt(tx, ty));
+        store.waterPlanting(planting.id, cfg.waterBonusMs, now);
+        if (hs && hs.owner_id !== p.id) {
+          awardStanding(p, 8, now);
+          return sendNote(p, 'You water a neighbor’s planting. A small kindness, remembered.');
+        }
+        return sendNote(p, 'Watered. It will grow the faster for it.');
+      }
+      case 'pile': return actPile(p);
+      case 'site': return actSite(p, now);
+      default: return sendNote(p, a.note || 'Nothing asks for your hands here.');
+    }
   }
 
   function harvest(p, planting, now) {
@@ -680,8 +791,8 @@ function createServer(overrides = {}) {
 
   function nameHome(p, text) {
     const hs = store.homesteadByOwner(p.id);
-    if (!hs) return sendNote(p, 'Claim a plot first — stand on empty tilled soil and press E.');
-    if (plotIdAt(p.x, p.y) !== hs.plot_id) return sendNote(p, 'Stand on your own plot to name your home.');
+    if (!hs) return sendNote(p, 'Claim a plot first — stand on empty tilled soil and press Use.');
+    if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) !== hs.plot_id) return sendNote(p, 'Stand on your own plot to name your home.');
     const name = cleanText(text).slice(0, 24);
     if (!name) return sendNote(p, 'A home name needs at least a word or two.');
     store.setHomeName(hs.plot_id, name);
@@ -735,7 +846,16 @@ function createServer(overrides = {}) {
   }
 
   // -- simulation tick ------------------------------------------------------------------
+  function moveMonsterAxis(m, dx, dy, r, now) {
+    const nx = m.x + dx, ny = m.y + dy;
+    const tx = Math.floor(nx), ty = Math.floor(ny);
+    if (m.kind === 3 && !inNook(tx, ty)) return; // the troll keeps to its nook
+    if (m.kind !== 3 && inNook(tx, ty)) return; // …and nothing else enters it
+    if (canStand(nx, ny, r, true, now)) { m.x = nx; m.y = ny; }
+  }
+
   function tickMonsters(now) {
+    const dt = TICK_MS / 1000;
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
       if (m.hp <= 0) { m.hp = m.maxHp; m.deadUntil = 0; } // respawn restores
@@ -743,37 +863,65 @@ function createServer(overrides = {}) {
       // Contact damage, on a per-monster cooldown.
       if (now >= m.biteCdUntil) {
         for (const p of players.values()) {
-          if (cheb(m.x, m.y, p.x, p.y) <= 1) {
-            p.hp -= Math.max(1, spec.atk - effDef(p));
-            m.biteCdUntil = now + 1000;
-            if (p.hp <= 0) {
-              const s = spawnPoint();
-              p.x = s.x; p.y = s.y; p.hp = maxHp(p); p.carry = false;
-            }
-            break;
+          const dx = p.x - m.x, dy = p.y - m.y;
+          if (dx * dx + dy * dy > 1.3 * 1.3) continue;
+          p.hp -= Math.max(1, spec.atk - effDef(p));
+          m.biteCdUntil = now + 1000;
+          if (p.hp <= 0) {
+            const s = spawnPoint();
+            p.x = s.x + 0.5; p.y = s.y + 0.5; p.hp = maxHp(p); p.carry = false;
+            p.input.x = 0; p.input.y = 0;
           }
+          break;
         }
       }
-      if (now < m.moveCdUntil) continue;
-      m.moveCdUntil = now + spec.speed * TICK_MS;
-      // Chase a nearby player a little; otherwise wander. The troll never
-      // leaves its nook, and nothing but players may cross the gate.
-      let target = null;
-      for (const p of players.values()) if (cheb(m.x, m.y, p.x, p.y) <= spec.aggro) { target = p; break; }
-      let dx = 0, dy = 0;
-      if (target) { dx = Math.sign(target.x - m.x); dy = Math.sign(target.y - m.y); if (dx && dy && Math.random() < 0.5) dx = 0; }
-      else if (Math.random() < 0.3) { dx = Math.floor(Math.random() * 3) - 1; dy = Math.floor(Math.random() * 3) - 1; }
-      if (!dx && !dy) continue;
-      const nx = m.x + dx, ny = m.y + dy;
-      if (m.kind === 3 && !inNook(nx, ny)) continue;
-      if (m.kind !== 3 && inNook(nx, ny)) continue;
-      if (passable(nx, ny, true, now)) { m.x = nx; m.y = ny; }
+      if (now < m.moveCdUntil) continue; // a hold placed by tests or spawn
+      // Chase a nearby player a little; otherwise wander slowly. The
+      // troll never leaves its nook, and nothing but players may
+      // cross the fellowship gate (canStand enforces both).
+      let target = null, bestD = Infinity;
+      for (const p of players.values()) {
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d <= spec.aggro && d < bestD) { bestD = d; target = p; }
+      }
+      let vx = 0, vy = 0;
+      if (target) {
+        if (bestD > 0.85) { vx = (target.x - m.x) / bestD * spec.spd; vy = (target.y - m.y) / bestD * spec.spd; }
+      } else {
+        if (now >= m.wanderUntil) {
+          m.wanderUntil = now + 1500 + Math.random() * 2500;
+          if (Math.random() < 0.35) { m.wdx = 0; m.wdy = 0; }
+          else {
+            const a = Math.random() * Math.PI * 2;
+            m.wdx = Math.cos(a); m.wdy = Math.sin(a);
+          }
+        }
+        vx = m.wdx * spec.spd * 0.45;
+        vy = m.wdy * spec.spd * 0.45;
+      }
+      if (vx || vy) {
+        const r = m.kind === 3 ? 0.45 : 0.3;
+        moveMonsterAxis(m, vx * dt, 0, r, now);
+        moveMonsterAxis(m, 0, vy * dt, r, now);
+        m.fx = vx; m.fy = vy;
+      }
+    }
+  }
+
+  function tickPlayers(now) {
+    const dt = TICK_MS / 1000;
+    for (const p of players.values()) {
+      if (now - p.lastMvAt > 2500) { p.input.x = 0; p.input.y = 0; } // a lost client stops walking
+      const ix = p.input.x, iy = p.input.y;
+      if (!ix && !iy) continue;
+      const spd = CLASSES[p.cls].speed;
+      slideMove(p, ix * spd, iy * spd, dt, ACTOR_R, false, now);
     }
   }
 
   function tickGate(now) {
     const occ = STONES.map((s) => {
-      for (const p of players.values()) if (p.x === s.x && p.y === s.y) return p.id;
+      for (const p of players.values()) if (Math.floor(p.x) === s.x && Math.floor(p.y) === s.y) return p.id;
       return null;
     });
     gate.stones = occ.map((v) => (v ? 1 : 0));
@@ -788,15 +936,15 @@ function createServer(overrides = {}) {
   function tickOrchard(now) {
     for (const p of players.values()) {
       if (now < p.pickCdUntil) continue;
-      const spots = [[p.x, p.y], [p.x + 1, p.y], [p.x - 1, p.y], [p.x, p.y + 1], [p.x, p.y - 1]];
-      for (const [x, y] of spots) {
-        const key = x + ',' + y;
-        if (tileAt(x, y) === 'o' && (ripeAt.get(key) ?? Infinity) <= now) {
-          ripeAt.set(key, now + cfg.ripenMs);
-          p.acorns = store.addAcorn(p.id);
-          p.pickCdUntil = now + 800;
-          break;
-        }
+      for (const t of orchardTiles) {
+        const key = t.x + ',' + t.y;
+        if ((ripeAt.get(key) ?? Infinity) > now) continue;
+        const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
+        if (dx * dx + dy * dy > 1.7 * 1.7) continue;
+        ripeAt.set(key, now + cfg.ripenMs);
+        p.acorns = store.addAcorn(p.id);
+        p.pickCdUntil = now + 800;
+        break;
       }
     }
   }
@@ -817,9 +965,10 @@ function createServer(overrides = {}) {
     const hs = store.allHomesteads().map((h) => [h.plot_id, h.owner_name, h.home_name, byPlot.get(h.plot_id) || []]);
     const ripe = [];
     for (const t of orchardTiles) if ((ripeAt.get(t.x + ',' + t.y) ?? Infinity) <= now) ripe.push([t.x, t.y]);
+    const r2 = (v) => Math.round(v * 100) / 100;
     const ps = [], ms = [];
-    for (const p of players.values()) ps.push([p.id, p.name, p.color, p.x, p.y, p.level, Math.max(0, Math.ceil((p.hp / maxHp(p)) * 100))]);
-    for (const m of monsters) if (m.deadUntil <= now) ms.push([m.kind, m.x, m.y, Math.ceil((m.hp / m.maxHp) * 100)]);
+    for (const p of players.values()) ps.push([p.id, p.name, p.color, r2(p.x), r2(p.y), p.level, Math.max(0, Math.ceil((p.hp / maxHp(p)) * 100)), faceIdxOf(p.face.x, p.face.y)]);
+    monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100)]); });
     return {
       t: 's', ps, ms, or: ripe, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
       st: gate.stones || [0, 0], hs,
@@ -840,15 +989,18 @@ function createServer(overrides = {}) {
     tickMonsters(now);
     tickGate(now);
     tickOrchard(now);
+    tickPlayers(now);
     const base = buildState(now);
     for (const p of players.values()) {
       if (p.ws.readyState !== 1) continue;
+      const act = currentAction(p, now);
       p.ws.send(JSON.stringify({
         ...base,
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: xpNeed(p.level),
           rn: p.renown, ac: p.acorns, w: p.weaponTier, a: p.armorTier, cls: p.cls,
           plot: p.plotId, carry: p.carry ? 1 : 0,
+          prompt: act ? [act.kind, act.label] : null,
         },
       }));
     }

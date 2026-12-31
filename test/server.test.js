@@ -18,7 +18,7 @@ test('GET / serves the client within budget; world layout is as designed', async
   const res = await fetch(base + '/');
   assert.equal(res.status, 200);
   const buf = Buffer.from(await res.arrayBuffer());
-  assert.ok(buf.length <= 32768, `client served at ${buf.length} bytes`);
+  assert.ok(buf.length <= 131072, `client served at ${buf.length} bytes`);
   const { tileAt } = handle.internals;
   assert.equal(tileAt(GATE_TILE.x, GATE_TILE.y), 'G');
   for (const s of STONES) assert.equal(tileAt(s.x, s.y), 'S');
@@ -99,7 +99,7 @@ test('enter ceremony works, and a UV-less assertion is refused', async (t) => {
   conn.ws.close();
 });
 
-test('movement: grid steps at tick rate, seen in state', async (t) => {
+test('movement: a held input vector glides the player smoothly, seen in state', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const cred = makeCredential();
