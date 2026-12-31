@@ -354,7 +354,7 @@ $('ent').onclick=async()=>{$('err').textContent='';try{
 function connect(ticket){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?ticket='+encodeURIComponent(ticket));
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
-    if(m.t==='w'){myId=m.id;grid=m.map;MW=m.mw||64;MH=m.mh||64;PL=m.pl||[];OBJL=m.obj||[];buildObjSolids();TW=m.tw||[];RG=m.rg||[];SEEN=new Map();for(const[tid,b64]of Object.entries(m.sn||{}))SEEN.set(+tid,b64ToBytes(b64));buildPermLit();$('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
+    if(m.t==='w'){myId=m.id;grid=m.map;MW=m.mw||64;MH=m.mh||64;PL=m.pl||[];OBJL=m.obj||[];buildObjSolids();TW=m.tw||[];RG=m.rg||[];SEEN=new Map();for(const[tid,b64]of Object.entries(m.sn||{}))SEEN.set(+tid,b64ToBytes(b64));buildPermLit();if(m.rt)try{sessionStorage.setItem('bfwResume',m.rt)}catch(e){} $('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
     else if(m.t==='map'){grid=m.map;if(m.mw){MW=m.mw;MH=m.mh}if(m.pl)PL=m.pl;if(m.obj){OBJL=m.obj;buildObjSolids()}if(m.tw)TW=m.tw;if(m.rg)RG=m.rg;buildPermLit();buildSprites();buildMinimap()}
     else if(m.t==='s'){Sprev=S;SprevT=SpT;S=m;SpT=performance.now();if(m.lt)stampWin={x:m.lt[0],y:m.lt[1],w:m.lt[2],h:m.lt[3],b:b64ToBytes(m.lt[4])};onState()}
     else if(m.t==='note'){note(m.text)}
@@ -362,12 +362,26 @@ function connect(ticket){
     else if(m.t==='chest'){openChest(m)}
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
-    else if(m.t==='deleted'){try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen')}catch(e){} location.reload()}
-    else if(m.t==='restarted'){try{localStorage.removeItem('bfwSeen')}catch(e){} $('game').hidden=true;$('gate').hidden=false;enterRecreate()}
+    else if(m.t==='deleted'){try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
+    else if(m.t==='restarted'){try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('game').hidden=true;$('gate').hidden=false;enterRecreate()}
     else if(m.t==='pulse'){answerPulse(m)}
   };
   ws.onclose=()=>{note('You have left the Vale.')};
 }
+// The refresh bridge: this tab keeps the token the server handed
+// the session at entry, in session storage — it survives a
+// refresh and dies with the tab. On load, a living token rejoins
+// the session with no fresh ceremony; the five-minute presence
+// check still falls due exactly when it always would have. A
+// token that is missing, spent, or lapsed is simply forgotten,
+// and the gate — and the full ceremony — are there as ever.
+(async()=>{let tok=null;try{tok=sessionStorage.getItem('bfwResume')}catch(e){}
+  if(!tok)return;
+  try{const fin=await post('/auth/resume',{token:tok});
+    try{sessionStorage.setItem('bfwResume',fin.rt)}catch(e){}
+    connect(fin.ticket);
+  }catch(e){try{sessionStorage.removeItem('bfwResume')}catch(_){}}
+})();
 async function answerPulse(m){
   note('The Vale asks: are you still here? Touch your passkey…');
   try{

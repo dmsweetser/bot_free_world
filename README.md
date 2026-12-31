@@ -388,7 +388,12 @@ plantings (growth gathered and water state; growth is computed at
 read), seed pouches, project progress and contributors, ad
 submissions — live in SQLite. Sessions,
 tickets, challenges, and pulse state are in-memory only and die with
-the process, which is fine: presence must be re-proven anyway. Each
+the process, which is fine: presence must be re-proven anyway. The
+one written exception is the refresh bridge (`resume_tokens`): a
+SHA-256 hash of each session's resume token, so a refreshed page can
+rejoin its own session — it inherits the moment its next pulse was
+already due, so the cadence never moves; the token itself is never
+stored, and the keeping is disclosed on `/privacy`. Each
 player's per-tick state is filtered to an area of interest (~24
 tiles) — folk, monsters, and forage beyond it are not sent — while
 the world's shared facts (standings, homesteads, the village work)

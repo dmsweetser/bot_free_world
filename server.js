@@ -5,7 +5,9 @@
 // endpoints live under /auth/*, and the game runs over one WebSocket,
 // server-authoritative at 10 Hz. State that must survive restarts lives
 // in SQLite (better-sqlite3); sessions, tickets and challenges are
-// in-memory only.
+// in-memory only. The one written exception is the refresh bridge:
+// a hash of each hero's resume token, kept in SQLite and disclosed
+// on /privacy — the token itself is never stored anywhere.
 //
 // The point of the design: entry and continued presence are gated on
 // WebAuthn user verification (a passkey + biometric/PIN check). There is
@@ -50,6 +52,17 @@ const PULSE_TIMEOUT_MS = 30_000; // answer the pulse within 30 s or leave
 const PULSE_DANGER_MS = 20_000; // combat this recent means "in danger"
 const PULSE_RECHECK_MS = 15_000; // how often a held-back pulse is reconsidered
 const PULSE_DEFER_CAP_MS = 3 * 60_000; // the longest a pulse may be held back
+// The refresh bridge (Daniel, Dec 31, 2026): a refreshed page should
+// keep its hero in the game. After the entry ceremony the server
+// issues a resume token; the client keeps it in sessionStorage (it
+// dies with the tab) and the server keeps only its SHA-256 hash,
+// bound to the hero and their passkey. The bridge's whole life is
+// the pulse cycle it spans: it expires at the next pulse's answer
+// deadline plus this much grace. It can never extend trust past
+// the pulse cadence — a resumed session inherits the ORIGINAL
+// moment its next proof falls due, and if that moment has passed,
+// the asking happens the moment it rejoins.
+const RESUME_GRACE_MS = 60_000; // grace past the pulse deadline before the bridge lapses
 const GATE_HOLD_MS = 3_000; // both stones held this long…
 const GATE_OPEN_MS = 15_000; // …opens the way this long
 const AD_RUN_MS = 7 * 24 * 3600_000; // approved notices run 7 days
@@ -887,6 +900,7 @@ function createServer(overrides = {}) {
     pulseDangerMs: overrides.pulseDangerMs ?? PULSE_DANGER_MS,
     pulseRecheckMs: overrides.pulseRecheckMs ?? PULSE_RECHECK_MS,
     pulseDeferCapMs: overrides.pulseDeferCapMs ?? PULSE_DEFER_CAP_MS,
+    resumeGraceMs: overrides.resumeGraceMs ?? RESUME_GRACE_MS,
     gateHoldMs: overrides.gateHoldMs ?? GATE_HOLD_MS,
     gateOpenMs: overrides.gateOpenMs ?? GATE_OPEN_MS,
     ticketTtlMs: overrides.ticketTtlMs ?? TICKET_TTL_MS,
@@ -2039,10 +2053,42 @@ function createServer(overrides = {}) {
       return null;
     }
   }
-  function mintTicket(playerId) {
+  function mintTicket(playerId, pulseAt = null) {
     const ticket = b64uEncode(crypto.randomBytes(24));
-    tickets.set(ticket, { playerId, exp: Date.now() + cfg.ticketTtlMs });
+    tickets.set(ticket, { playerId, exp: Date.now() + cfg.ticketTtlMs, pulseAt });
     return ticket;
+  }
+  // -- The refresh bridge -----------------------------------------------------
+  // The token itself is a secret the client holds; the server keeps
+  // only its hash, so the database alone can never speak it. A
+  // bridge is born at every entry and reborn — rotated — at every
+  // resume: issuing replaces the stored row, and the old token dies
+  // in that moment. Its expiry is the pulse cycle's own edge: the
+  // moment the next proof falls due, plus the time allowed to
+  // answer it, plus a small grace for the refresh itself.
+  const hashResumeToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+  const resumeExpiry = (nextPulseAt) => nextPulseAt + cfg.pulseTimeoutMs + cfg.resumeGraceMs;
+  function issueResumeToken(playerId, nextPulseAt) {
+    const credId = store.credIdForPlayer(playerId);
+    if (!credId) return null;
+    const token = b64uEncode(crypto.randomBytes(32));
+    store.setResume(playerId, credId, hashResumeToken(token), nextPulseAt, resumeExpiry(nextPulseAt));
+    return token;
+  }
+  // A presented token, judged: the row it hashes to must exist, be
+  // in its life, and still belong to the same hero and the same
+  // passkey that hero answers with today. Anything doubtful is
+  // refused and swept — the gate, and the full ceremony, wait there.
+  function judgeResumeToken(token) {
+    if (!token || typeof token !== 'string') return null;
+    const rec = store.resumeByHash(hashResumeToken(token));
+    if (!rec) return null;
+    if (Date.now() > rec.expires_at || !store.getPlayer(rec.player_id)
+      || store.credIdForPlayer(rec.player_id) !== rec.cred_id) {
+      store.delResume(rec.player_id);
+      return null;
+    }
+    return rec;
   }
   const getOptions = (s, credId) => ({
     challenge: s.challenge,
@@ -2153,6 +2199,23 @@ function createServer(overrides = {}) {
     // ticket to an empty chair.
     if (!store.getPlayer(who.playerId)) return res.json({ needsHero: true, credId: who.credId });
     res.json({ ticket: mintTicket(who.playerId) });
+  });
+
+  // Resume: a refreshed page presents the bridge token its tab kept,
+  // and — if the bridge stands — rejoins its own session with no
+  // fresh ceremony. The ticket it receives carries the ORIGINAL
+  // pulse anchor, so the next proof of presence falls due exactly
+  // when it always would have; the bridge is rotated in the same
+  // breath, and the presented token can never be spent twice. This
+  // door mints nothing: a token exists only because a passkey
+  // ceremony already happened, and it cannot be renewed except by
+  // answering the pulse, in the world, with the passkey itself.
+  app.post('/auth/resume', (req, res) => {
+    const rec = judgeResumeToken(req.body?.token);
+    if (!rec) return res.status(401).json({ error: 'That session has lapsed — enter with your passkey.' });
+    const rt = issueResumeToken(rec.player_id, rec.next_pulse_at);
+    if (!rt) return res.status(401).json({ error: 'That session has lapsed — enter with your passkey.' });
+    res.json({ ticket: mintTicket(rec.player_id, rec.next_pulse_at), rt });
   });
 
   // Recreate: a heroless passkey (the restart state) binds itself to
@@ -2337,7 +2400,7 @@ function createServer(overrides = {}) {
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => attachPlayer(ws, rec.playerId));
+    wss.handleUpgrade(req, socket, head, (ws) => attachPlayer(ws, rec.playerId, rec));
   });
 
   // Remember where a hero stands, so leaving is only ever a pause:
@@ -2388,7 +2451,7 @@ function createServer(overrides = {}) {
     try { p.ws.close(); } catch { /* already gone */ }
   }
 
-  function attachPlayer(ws, playerId) {
+  function attachPlayer(ws, playerId, ticketRec = null) {
     const row = store.getPlayer(playerId);
     if (!row) { ws.close(); return; }
     const old = players.get(playerId);
@@ -2435,7 +2498,14 @@ function createServer(overrides = {}) {
       x: lastSpot ? lastSpot.x : pos.x + 0.5, y: lastSpot ? lastSpot.y : pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
       input: { x: 0, y: 0 }, lastMvAt: Date.now(),
       atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0, swingAt: 0,
-      lastCombatAt: 0, nextPulseAt: Date.now() + cfg.pulseIntervalMs, pulseDeferredSince: 0,
+      // A hero arriving through the refresh bridge inherits the
+      // pulse anchor their session already carried — the cadence
+      // is anchored to the last proof of presence, never to the
+      // refresh. A ceremony's ticket carries no anchor: a fresh
+      // interval runs from this entry, as it always has.
+      lastCombatAt: 0,
+      nextPulseAt: ticketRec && Number.isFinite(ticketRec.pulseAt) ? ticketRec.pulseAt : Date.now() + cfg.pulseIntervalMs,
+      pulseDeferredSince: 0,
       seed: 'sapling', seeds: store.seedsOf(playerId), arrows: store.stackCount(playerId, 'arrow'),
       plotId: hs ? hs.plot_id : -1, ws,
     };
@@ -2443,12 +2513,25 @@ function createServer(overrides = {}) {
     p.hp = maxHp(p);
     loadSeen(playerId);
     players.set(playerId, p);
+    // Every entry is handed the refresh bridge for its own session:
+    // the token rides the welcome, the server keeps only its hash.
+    const rt = issueResumeToken(playerId, p.nextPulseAt);
     ws.send(JSON.stringify({
       t: 'w', id: playerId, map: terrain.str, mw: world.w, mh: world.h,
       pl: world.plots.map((pl) => [pl.x, pl.y]), obj: objList,
       tw: townWire(), rg: regionWire(), sn: seenWire(playerId),
+      rt,
     }));
     sendInv(p);
+    // A bridge crossed late: if the proof already fell due while
+    // the page was away, the asking happens now, on rejoining —
+    // the cadence does not bend for a refresh. Danger still
+    // defers it, under the same law as always, with the deferral
+    // clock running from the original due moment.
+    if (p.nextPulseAt <= Date.now()) {
+      if (inDanger(p, Date.now())) p.pulseDeferredSince = p.nextPulseAt;
+      else firePulse(p, Date.now());
+    }
     ws.on('message', (data) => onMessage(p, data));
     ws.on('close', () => { if (players.get(playerId) === p) { players.delete(playerId); savePos(p); } pulses.delete(playerId); zoneNotes.delete(playerId); try { saveSeen(playerId); } catch { /* the world is closing; the periodic flush has it */ } });
     ws.on('error', () => { /* close follows */ });
@@ -3252,6 +3335,9 @@ function createServer(overrides = {}) {
     pulses.delete(p.id);
     p.nextPulseAt = Date.now() + cfg.pulseIntervalMs;
     p.pulseDeferredSince = 0;
+    // The bridge's anchor advances with the proof: a refresh after
+    // this moment bridges to the NEW due time, with a fresh expiry.
+    store.touchResume(p.id, p.nextPulseAt, resumeExpiry(p.nextPulseAt));
     savePos(p); // a proven presence is a natural moment to remember the spot
   }
 
@@ -3487,6 +3573,9 @@ function createServer(overrides = {}) {
       if (now > rec.deadline) {
         const p = players.get(pid);
         pulses.delete(pid);
+        // The bridge dies with the lapsed proof: a token must
+        // never resurrect a session whose presence went unproven.
+        store.delResume(pid);
         if (p) { players.delete(pid); try { p.ws.close(); } catch { /* gone */ } }
       }
     }
@@ -3631,6 +3720,7 @@ if (require.main === module) {
     origins: (process.env.ORIGIN || `http://localhost:${port},http://127.0.0.1:${port}`).split(',').map((s) => s.trim()).filter(Boolean),
     pulseIntervalMs: Number(process.env.PULSE_INTERVAL_MS || PULSE_INTERVAL_MS),
     pulseTimeoutMs: Number(process.env.PULSE_TIMEOUT_MS || PULSE_TIMEOUT_MS),
+    resumeGraceMs: Number(process.env.RESUME_GRACE_MS || RESUME_GRACE_MS),
     growMs: Number(process.env.GROW_MS || 30 * 3600_000),
     ripenMs: Number(process.env.ORCHARD_RIPEN_MS || 15 * 60_000),
     darkTickMs: Number(process.env.DARK_TICK_MS || DARK_TICK_MS),
@@ -3662,4 +3752,5 @@ module.exports = {
   ARC_DOT,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
   PULSE_DANGER_MS, PULSE_RECHECK_MS, PULSE_DEFER_CAP_MS,
+  RESUME_GRACE_MS,
 };

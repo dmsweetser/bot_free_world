@@ -34,7 +34,7 @@ a{color:#8a6d1f;font-weight:600}
 <li>a <b>sign counter</b> — a number your authenticator increases with each use, which helps spot a cloned key;</li>
 <li>the date you registered it.</li>
 </ul>
-<p>Your browser keeps two small notes in its own local storage, <b>on your device, not our server</b>: your credential ID (a note called <code>bfw</code>, so the Enter button knows which passkey to ask for) and a note (<code>bfwSeen</code>) remembering you've seen the getting-started card. Clearing your browser storage clears them. The game sets <b>no cookies</b> at all. If you install the Vale as an app, your browser also keeps a copy of the game's own page on your device so it can open offline — the page itself, nothing about you; it is refreshed from the server on every opening and clears with the site's data.</p>
+<p>Your browser keeps two small notes in its own local storage, <b>on your device, not our server</b>: your credential ID (a note called <code>bfw</code>, so the Enter button knows which passkey to ask for) and a note (<code>bfwSeen</code>) remembering you've seen the getting-started card. Clearing your browser storage clears them. A third note lives in your browser's <b>session storage</b> — a shorter-lived pocket that is wiped when the tab closes: the refresh token described under “Coming back after a refresh”, below. The game sets <b>no cookies</b> at all. If you install the Vale as an app, your browser also keeps a copy of the game's own page on your device so it can open offline — the page itself, nothing about you; it is refreshed from the server on every opening and clears with the site's data.</p>
 
 <h2>The world database</h2>
 <p>Everything in this section lives in <b>one SQLite database file</b> on the game's server. It is the game's memory — the Vale remembers you so your home and garden are still there when you return.</p>
@@ -78,6 +78,16 @@ a{color:#8a6d1f;font-weight:600}
 <h3>The author's key</h3>
 <p>The author console is unlocked by the author's own passkey. Its credential ID sits in the server's private configuration file on the host machine — <b>not</b> in the database, and <b>not</b> in the public code.</p>
 
+<h3>Coming back after a refresh (<code>resume_tokens</code>)</h3>
+<p>Refreshing the page used to mean proving yourself at the gate all over again. Now, when you enter, the server hands your session a random <b>refresh token</b>: your browser keeps the token itself in its session storage (it survives a refresh and is wiped when the tab closes), and the server keeps one row per hero in a table called <code>resume_tokens</code>:</p>
+<ul>
+<li>a <b>SHA-256 hash of the token</b> — a scrambled fingerprint. The token itself is never stored on the server, so the database alone cannot speak it;</li>
+<li><b>which passkey and which hero</b> the token belongs to;</li>
+<li><b>when your next presence check falls due</b> — kept so that a refresh can never move it (see below);</li>
+<li><b>when the token expires</b>.</li>
+</ul>
+<p>The token is a bridge across a refresh, nothing more. It is <b>replaced — rotated — every time it is used</b>, so a spent token is worthless. Its whole life is the one presence-check cycle it spans: it <b>expires at that check's answer deadline plus one minute's grace</b>, and it is erased early if a presence check ever lapses unanswered, and when your hero is deleted or started over. Above all: <b>the five-minute passkey check is unchanged.</b> The token never extends it — a session rejoined after a refresh inherits the exact moment its next check was already due, and if that moment passed while the page was away, the check is asked the moment you return. A token that is missing, expired, or wrong simply ends at the gate, where the full passkey ceremony runs as it always has. Nothing about you is in the token: it is random noise, tied to your hero only by the row above.</p>
+
 <h2>Kept only in memory — never written down</h2>
 <ul>
 <li><b>The presence check.</b> Every five minutes, the Vale asks your passkey to prove you're still here — though never mid-fight: if you are in danger when an asking falls due, it waits until you are safe, a few minutes at most. The challenge for that check exists only in the server's memory and is erased the moment you answer, the moment it times out, or the moment you leave. Nothing about the checks is stored — not even the waiting, which is forgotten the moment it ends.</li>
@@ -102,7 +112,7 @@ a{color:#8a6d1f;font-weight:600}
 </ul>
 
 <h2>Deleting your hero</h2>
-<p>Your hero is yours to erase, yourself, in the moment — no asking anyone. In the game, open the panel (<b>☰ The Vale</b>) and choose <b>Delete my hero</b>; one clear warning later, it is done. Deleting removes your passkeys, your hero's record, your homestead (the plot returns to the pool for the next newcomer) and its plantings, your pack and gear and seed counts, your entries in the chest ledgers and the standing they earned, your notice submissions, your cache claims, and your hero's remembered map of the world. Plantings you made in the wild country stay in the ground as wild growth, with your planter's mark removed — the wild keeps the plant, but not your name on it. The world keeps its shape — towns and roads stay, and a town your arrival founded keeps standing — but your name comes out of it: even the founder's mark on such a town is removed. The same passkey can afterwards begin again with a fresh hero.</p>
+<p>Your hero is yours to erase, yourself, in the moment — no asking anyone. In the game, open the panel (<b>☰ The Vale</b>) and choose <b>Delete my hero</b>; one clear warning later, it is done. Deleting removes your passkeys, your refresh bridge, your hero's record, your homestead (the plot returns to the pool for the next newcomer) and its plantings, your pack and gear and seed counts, your entries in the chest ledgers and the standing they earned, your notice submissions, your cache claims, and your hero's remembered map of the world. Plantings you made in the wild country stay in the ground as wild growth, with your planter's mark removed — the wild keeps the plant, but not your name on it. The world keeps its shape — towns and roads stay, and a town your arrival founded keeps standing — but your name comes out of it: even the founder's mark on such a town is removed. The same passkey can afterwards begin again with a fresh hero.</p>
 
 <h2>Read the code yourself</h2>
 <p>Every line of this game — client and server — is public at <a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">github.com/dmsweetser/bot_free_world</a>. It is published so anyone can check this page's claims. <b>No license is granted with it:</b> reading is welcome; copying and reuse are not permitted. The game itself lives at <b>botfreeworld.com</b> — the domain is the game; the code is just how it works.</p>
