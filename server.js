@@ -118,13 +118,6 @@ function xpNeed(level) { return 40 + (level - 1) * 60; }
 function maxHp(p) { return CLASSES[p.cls].hp + (p.level - 1) * 6; }
 function effAtk(p) { return CLASSES[p.cls].atk + (p.level - 1) * 2 + WEAPONS[p.weaponTier].bonus; }
 function effDef(p) { return CLASSES[p.cls].def + ARMOR[p.armorTier].bonus; }
-function plotIdAt(x, y) {
-  for (let i = 0; i < PLOT_ANCHORS.length; i++) {
-    const [ax, ay] = PLOT_ANCHORS[i];
-    if (x >= ax && x < ax + PLOT_W && y >= ay && y < ay + PLOT_H) return i;
-  }
-  return -1;
-}
 const inNook = (x, y) => x >= NOOK.x0 && x <= NOOK.x1 && y >= NOOK.y0 && y <= NOOK.y1;
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -255,6 +248,264 @@ function generateTerrain() {
 }
 
 // ---------------------------------------------------------------------------
+// The growing world — towns beyond the Vale
+// ---------------------------------------------------------------------------
+// When every plot in every town is claimed and a newcomer arrives, a
+// new town is generated eastward: the Vale's grammar (green, board,
+// chest, a ring of 24 plots, burrows, an orchard corner) with a
+// character of its own, joined to its nearest neighbor by a road.
+// Names are Daniel's, drawn in order, never reused. Everything
+// generated is persisted and permanent — see TOWNS-DESIGN.md.
+const TOWN_W = 46;
+const TOWN_H = 52;
+const TOWN_GAP = 24; // tiles of wilds between one town's edge and the next
+const TOWN_NAMES = [
+  "Miller's Hollow", 'Brambleford', 'Eastmere', 'Thistledown', 'Alderwick',
+  'Willowmere', 'Barrowfield', 'Copse End', 'Fenwick Hollow', "Rook's Perch",
+];
+const TOWN_CHARACTERS = ['river', 'hill', 'forest', 'lake'];
+const NOTABLE_DEFS = [
+  { kind: 'tower', name: "Widow's Tower", plaque: 'From this height, every roof in the valley looks small and dear.' },
+  { kind: 'ruin', name: 'The Broken Stair', plaque: 'It climbed to a door that is no longer there.' },
+  { kind: 'chapel', name: 'The Sunken Chapel', plaque: 'The roof is gone. The quiet stayed.' },
+  { kind: 'quarry', name: 'The Old Quarry', plaque: 'Stone was taken here for walls that still stand in the towns.' },
+  { kind: 'tower', name: 'Rook Tower', plaque: 'The rooks nest here still, and keep their own counsel.' },
+  { kind: 'watch', name: 'The Fallen Watch', plaque: 'Someone once kept watch from here, so others could sleep.' },
+];
+const CHEST_STANDING_PER = 2;  // standing per item given to a chest…
+const CHEST_STANDING_CAP = 10; // …capped per day, so giving is never farmed
+
+// One town's canvas, in local tiles. The Vale's grammar at a slightly
+// smaller footprint: a green at the heart, a main street through it, a
+// lane crossing, the board post and the chest on the green, burrows
+// nearby, an orchard in one corner, and 24 plots ringed around — while
+// the rolled character (a river through the east, a lake in the
+// north-east, a hill in the north-west, deep woods in the south-west)
+// claims a zone of its own. Mirrored by coin-flip for variety.
+function generateTownCanvas(rng, character) {
+  const W = TOWN_W, H = TOWN_H;
+  const g = [];
+  for (let y = 0; y < H; y++) g.push(new Array(W).fill('.'));
+  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = c; };
+  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 'H' : g[y][x]);
+  const cx = 23, cy = 26;
+  const streetY = cy, laneX = cx;
+  const zones = {
+    NW: { x0: 2, y0: 2, x1: 16, y1: 16 },
+    NE: { x0: 30, y0: 2, x1: 43, y1: 16 },
+    SW: { x0: 2, y0: 36, x1: 16, y1: 49 },
+    SE: { x0: 30, y0: 36, x1: 43, y1: 49 },
+  };
+  const featureZone = { river: 'NE', lake: 'NE', hill: 'NW', forest: 'SW' }[character] || 'NE';
+  if (character === 'river') {
+    for (let y = 2; y <= H - 3; y++) { set(35, y, '~'); set(36, y, '~'); }
+  } else if (character === 'lake') {
+    const z = zones.NE;
+    for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) {
+      const d = ((x - 36) / 6.5) ** 2 + ((y - 9) / 4.2) ** 2;
+      if (d < 1 && rng() > 0.12) set(x, y, '~');
+    }
+  } else if (character === 'hill') {
+    const z = zones.NW;
+    for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) {
+      const d = Math.hypot(x - 9, y - 9);
+      if (d < 4.2) set(x, y, 'H'); else if (d < 6.4) set(x, y, rng() < 0.55 ? 'h' : 'H');
+    }
+    for (let n = 0; n < 5; n++) set(z.x0 + Math.floor(rng() * 14), z.y0 + Math.floor(rng() * 14), 'r');
+  } else if (character === 'forest') {
+    const z = zones.SW;
+    for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) { set(x, y, 'f'); if (rng() < 0.55) set(x, y, 'T'); }
+  }
+  // Streets: the main street through the green's row, a lane crossing
+  // it — bridges where they meet water, as in the Vale.
+  for (let x = 0; x < W; x++) set(x, streetY, at(x, streetY) === '~' ? '=' : 'd');
+  for (let y = 2; y <= H - 3; y++) set(laneX, y, at(laneX, y) === '~' ? '=' : 'd');
+  // The green itself, kept clear.
+  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 3; x <= cx + 3; x++) {
+    if (['T', 'o', 'f', 'H', 'h', '~'].includes(at(x, y))) set(x, y, '.');
+  }
+  let board = { x: cx + 2, y: cy - 3 };
+  let chest = { x: cx - 2, y: cy - 2 };
+  let green = { x: cx, y: cy };
+  set(board.x, board.y, 'P');
+  // Round-door burrow homes near the green.
+  for (const [bx, by] of [[cx - 6, cy - 4], [cx + 4, cy - 5], [cx - 5, cy + 3], [cx + 5, cy + 4], [cx - 1, cy - 6]]) {
+    if (at(bx, by) === '.') set(bx, by, 'B');
+  }
+  // The orchard takes a corner the character did not claim.
+  const oz = zones[['SE', 'SW', 'NE', 'NW'].find((z) => z !== featureZone)];
+  for (let x = oz.x0 + 2; x <= oz.x1 - 2; x += 2) for (let y = oz.y0 + 2; y <= oz.y1 - 2; y += 2) {
+    if (at(x, y) === '.' || at(x, y) === 'f') set(x, y, 'o');
+  }
+  // The ring of homesteads: candidate anchors on rectangular rings
+  // around the green, kept where the ground can be tilled and the
+  // green left in peace — shuffled, so every town's ring differs.
+  const plots = [];
+  const plotFree = (ax, ay) => {
+    if (ax < 2 || ay < 2 || ax + PLOT_W > W - 2 || ay + PLOT_H > H - 2) return false;
+    for (let y = ay; y < ay + PLOT_H; y++) for (let x = ax; x < ax + PLOT_W; x++) {
+      if (!['.', 'd', 'f', 'T', 'H', 'h'].includes(at(x, y))) return false;
+    }
+    if (ax < cx + 5 && ax + PLOT_W > cx - 5 && ay < cy + 5 && ay + PLOT_H > cy - 5) return false;
+    for (const q of plots) {
+      if (ax < q.x + PLOT_W + 1 && ax + PLOT_W + 1 > q.x && ay < q.y + PLOT_H + 1 && ay + PLOT_H + 1 > q.y) return false;
+    }
+    return true;
+  };
+  const shuffled = (list) => {
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    return list;
+  };
+  const tryRing = (hx, hy) => {
+    const cands = [];
+    for (let x = cx - hx; x <= cx + hx - PLOT_W; x += 3) { cands.push([x, cy - hy]); cands.push([x, cy + hy - PLOT_H]); }
+    for (let y = cy - hy + 3; y <= cy + hy - PLOT_H - 2; y += 3) { cands.push([cx - hx, y]); cands.push([cx + hx - PLOT_W, y]); }
+    for (const [ax, ay] of shuffled(cands)) { if (plots.length >= 24) break; if (plotFree(ax, ay)) plots.push({ x: ax, y: ay }); }
+  };
+  tryRing(17, 15);
+  if (plots.length < 24) tryRing(14, 12);
+  if (plots.length < 24) tryRing(19, 17);
+  if (plots.length < 24) {
+    const all = [];
+    for (let y = 2; y <= H - PLOT_H - 2; y++) for (let x = 2; x <= W - PLOT_W - 2; x++) all.push([x, y]);
+    for (const [ax, ay] of shuffled(all)) { if (plots.length >= 24) break; if (plotFree(ax, ay)) plots.push({ x: ax, y: ay }); }
+  }
+  for (const pl of plots) {
+    for (let y = pl.y; y < pl.y + PLOT_H; y++) for (let x = pl.x; x < pl.x + PLOT_W; x++) set(x, y, 'p');
+  }
+  // Dressing and forage, in the Vale's proportions: a fuller ground,
+  // berry bushes and wildflowers in the near wilds, great oaks chosen
+  // from the town's own trees.
+  const chebC = (x, y) => Math.max(Math.abs(x - cx), Math.abs(y - cy));
+  const openGround = (x, y) => at(x, y) === '.' && chebC(x, y) > 4;
+  const scatter = (n, ch, okFn) => {
+    let placed = 0, tries = 0;
+    while (placed < n && tries++ < n * 60) {
+      const x = 2 + Math.floor(rng() * (W - 4)), y = 2 + Math.floor(rng() * (H - 4));
+      if (okFn(x, y)) { set(x, y, ch); placed++; }
+    }
+  };
+  scatter(48, 'T', openGround);
+  scatter(6, 'r', openGround);
+  scatter(7, 'b', (x, y) => openGround(x, y) && chebC(x, y) >= 6);
+  scatter(8, 'w', (x, y) => at(x, y) === '.' && chebC(x, y) > 3);
+  for (const [hx, hy] of [[cx - 4, cy - 5], [cx - 3, cy - 5], [cx + 3, cy + 5], [cx + 4, cy + 5]]) {
+    if (at(hx, hy) === '.') set(hx, hy, 'e');
+  }
+  if (at(board.x + 1, board.y + 1) === '.') set(board.x + 1, board.y + 1, 'c');
+  let oaks = 0, oakTries = 0;
+  while (oaks < 6 && oakTries++ < 2000) {
+    const x = 2 + Math.floor(rng() * (W - 4)), y = 2 + Math.floor(rng() * (H - 4));
+    if (at(x, y) === 'T' && chebC(x, y) >= 5) { set(x, y, 'O'); oaks++; }
+  }
+  // A coin-flip mirror: same grammar, different handedness.
+  if (rng() < 0.5) {
+    for (const row of g) row.reverse();
+    const flipX = (x) => W - 1 - x;
+    green = { x: flipX(cx), y: cy };
+    board = { x: flipX(board.x), y: board.y };
+    chest = { x: flipX(chest.x), y: chest.y };
+    for (const pl of plots) pl.x = W - (pl.x + PLOT_W);
+  }
+  return { grid: g, green, board, chest, plots, streetY };
+}
+
+// The wilds between towns: open grass, a forest patch, a pond, and
+// forage — dangerous country the road runs through.
+function generateWilds(rng, w) {
+  const H = WORLD_H;
+  const g = [];
+  for (let y = 0; y < H; y++) g.push(new Array(w).fill('.'));
+  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < H) g[y][x] = c; };
+  for (let x = 0; x < w; x++) { set(x, 0, 'H'); set(x, 1, 'H'); set(x, H - 1, 'H'); set(x, H - 2, 'H'); }
+  const fx = 3 + Math.floor(rng() * Math.max(1, w - 12)), fy = 8 + Math.floor(rng() * 40);
+  for (let y = fy; y < fy + 10; y++) for (let x = fx; x < fx + 9; x++) { set(x, y, 'f'); if (rng() < 0.5) set(x, y, 'T'); }
+  const px = 4 + Math.floor(rng() * Math.max(1, w - 8)), py = 6 + Math.floor(rng() * 50);
+  for (let y = py; y < py + 3; y++) for (let x = px; x < px + 5; x++) if (rng() > 0.15) set(x, y, '~');
+  const scatter = (n, ch) => {
+    let placed = 0, tries = 0;
+    while (placed < n && tries++ < n * 60) {
+      const x = 1 + Math.floor(rng() * (w - 2)), y = 3 + Math.floor(rng() * (H - 6));
+      if (g[y][x] === '.') { set(x, y, ch); placed++; }
+    }
+  };
+  scatter(Math.floor(w * 0.9), 'T');
+  scatter(3, 'r'); scatter(3, 'b'); scatter(4, 'w');
+  let oaks = 0, tries = 0;
+  while (oaks < 2 && tries++ < 500) {
+    const x = 1 + Math.floor(rng() * (w - 2)), y = 3 + Math.floor(rng() * (H - 6));
+    if (g[y][x] === 'T') { set(x, y, 'O'); oaks++; }
+  }
+  return g;
+}
+
+// Carve a road across a composed grid: least-cost path (Dijkstra over
+// tile costs — open ground is cheap, trees are cleared, water is
+// bridged, hills are cut through) from `from` to `to`. Plots, the
+// orchard, buildings, the stones, the gate, and the troll's nook are
+// never carved. Mutates the grid; returns true when a road was laid.
+function carveRoad(grid, w, h, from, to) {
+  const cost = (t) => {
+    if (t === 'd' || t === '=') return 1;
+    if (t === '.' || t === 'w') return 2;
+    if (t === 'f' || t === 'h') return 3;
+    if (t === 'T' || t === 'O' || t === 'b' || t === 'e' || t === 'r' || t === 'c') return 5;
+    if (t === 'H') return 7;
+    if (t === '~') return 9;
+    return Infinity;
+  };
+  const key = (x, y) => y * w + x;
+  const dist = new Map([[key(from.x, from.y), 0]]);
+  const prev = new Map();
+  const heap = [[0, from.x, from.y]];
+  const push = (e) => {
+    heap.push(e);
+    let i = heap.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]]; i = m;
+      }
+    }
+    return top;
+  };
+  while (heap.length) {
+    const [d, x, y] = pop();
+    if (d > (dist.get(key(x, y)) ?? Infinity)) continue;
+    if (x === to.x && y === to.y) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      if (nx >= NOOK.x0 && nx <= NOOK.x1 && ny >= NOOK.y0 && ny <= NOOK.y1) continue;
+      const c = cost(grid[ny][nx]);
+      if (!Number.isFinite(c)) continue;
+      const nd = d + c, k = key(nx, ny);
+      if (nd < (dist.get(k) ?? Infinity)) { dist.set(k, nd); prev.set(k, [x, y]); push([nd, nx, ny]); }
+    }
+  }
+  if (!prev.has(key(to.x, to.y))) return false;
+  let cur = [to.x, to.y];
+  while (cur) {
+    const [x, y] = cur;
+    const t = grid[y][x];
+    if (t === '~') grid[y][x] = '=';
+    else if (t !== 'd' && t !== '=') grid[y][x] = 'd';
+    cur = prev.get(key(x, y));
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Server factory (tests inject a temp DB, fast pulses, tiny growth times)
 // ---------------------------------------------------------------------------
 function createServer(overrides = {}) {
@@ -277,41 +528,132 @@ function createServer(overrides = {}) {
   };
 
   const store = new Store(cfg.dbPath);
-  let terrain = generateTerrain();
-  const tileAt = (x, y) => (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? 'H' : terrain.grid[y][x]);
-
-  // The village project persists; a finished barn stands in the terrain.
+  // The barn project's record persists (its plaque still names the
+  // builders), though the raising itself is retired — see the chest.
   let project = store.project(PROJECT.key, cfg.projectGoal);
-  if (project.done_at) applyBarn();
-  function applyBarn() {
+
+  // -- the world: stored, permanent, growing -------------------------------
+  // The world is data now. At first boot the Vale is founded exactly
+  // as it has always been generated — same seed, same layout, a
+  // finished barn included — and persisted; from then on the composed
+  // grid, the towns, their plots, and the notables are read back from
+  // the database. Generated once, never re-rolled.
+  const world = { w: WORLD_W, h: WORLD_H, towns: [], plots: [], notables: [] };
+  let terrain = { grid: [], str: '' };
+  const tileAt = (x, y) => (x < 0 || y < 0 || x >= world.w || y >= world.h ? 'H' : terrain.grid[y][x]);
+  function rebuildTerrainStr() { terrain.str = terrain.grid.map((r) => r.join('')).join(''); }
+  function applyBarnTo(grid) {
     for (let y = BARN_RECT.y0; y <= BARN_RECT.y1; y++)
-      for (let x = BARN_RECT.x0; x <= BARN_RECT.x1; x++) terrain.grid[y][x] = 'n';
-    terrain = { grid: terrain.grid, str: terrain.grid.map((r) => r.join('')).join('') };
+      for (let x = BARN_RECT.x0; x <= BARN_RECT.x1; x++) grid[y][x] = 'n';
+  }
+  function persistWorld() {
+    store.setWorldMeta('grid', terrain.str);
+    store.setWorldMeta('w', world.w);
+    store.setWorldMeta('h', world.h);
+  }
+  function foundVale() {
+    const { grid } = generateTerrain();
+    if (project.done_at) applyBarnTo(grid);
+    terrain = { grid, str: '' };
+    rebuildTerrainStr();
+    world.w = WORLD_W; world.h = WORLD_H;
+    const town = {
+      id: 1, name: 'The Vale', cx: VILLAGE.x, cy: VILLAGE.y, ox: 0, oy: 0, w: WORLD_W, h: WORLD_H,
+      character: 'vale', seed: 20261230, chest_x: 26, chest_y: 28,
+      board_x: BOARD_POS.x, board_y: BOARD_POS.y, road_x: 52, road_y: 30,
+      created_at: Date.now(), created_for: null,
+    };
+    store.transaction(() => {
+      persistWorld();
+      store.addTown(town);
+      PLOT_ANCHORS.forEach(([x, y], i) => store.addPlot(i, 1, x, y));
+    });
+    world.towns = store.allTowns();
+    world.plots = store.allPlots();
+    world.notables = [];
+  }
+  function loadWorld() {
+    const gridStr = store.worldMeta('grid');
+    if (!gridStr) { foundVale(); return; }
+    world.w = Number(store.worldMeta('w')) || WORLD_W;
+    world.h = Number(store.worldMeta('h')) || WORLD_H;
+    const grid = [];
+    for (let y = 0; y < world.h; y++) grid.push(gridStr.slice(y * world.w, (y + 1) * world.w).split(''));
+    terrain = { grid, str: gridStr };
+    world.towns = store.allTowns();
+    world.plots = store.allPlots();
+    world.notables = store.allNotables();
+  }
+  loadWorld();
+
+  // Plot lookup over the whole growing world (the Vale's plots are
+  // ids 0..23; each new town adds its own ring of 24).
+  function plotIdAt(x, y) {
+    for (const pl of world.plots) {
+      if (x >= pl.x && x < pl.x + PLOT_W && y >= pl.y && y < pl.y + PLOT_H) return pl.plot_id;
+    }
+    return -1;
+  }
+  // The town a point stands in (canvas plus a small margin), or '' for
+  // the wilds between towns.
+  function townNameAt(x, y) {
+    for (const t of world.towns) {
+      if (x >= t.ox - 2 && x < t.ox + t.w + 2 && y >= t.oy - 2 && y < t.oy + t.h + 2) return t.name;
+    }
+    return '';
   }
 
-  // Orchard ripening: each orchard tree bears a ripe acorn on a real-time
-  // timer. Golden acorns come only from growing things in the Vale.
+  // World objects that stand ON the land rather than in the terrain:
+  // every town's community chest, and the notables of the wilds. They
+  // are solid to walk into, and the client draws them from the
+  // welcome payload — so the Vale's own terrain string never changes.
+  const objSolids = new Set();
+  const objList = []; // [kindCode, x, y, name] — kindCode per OBJ_KIND
+  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5 };
+  function rebuildObjects() {
+    objSolids.clear();
+    objList.length = 0;
+    for (const t of world.towns) {
+      objSolids.add(t.chest_x + ',' + t.chest_y);
+      objList.push([OBJ_KIND.chest, t.chest_x, t.chest_y, '']);
+    }
+    for (const n of world.notables) {
+      objSolids.add(n.x + ',' + n.y);
+      objList.push([OBJ_KIND[n.kind] ?? OBJ_KIND.ruin, n.x, n.y, n.name]);
+    }
+  }
+  rebuildObjects();
+  const objSolidAt = (x, y) => objSolids.has(x + ',' + y);
+  const boardNear = (p) => world.towns.find((t) => distToTile(p, t.board_x, t.board_y) <= 1.75) || null;
+  const chestNear = (p) => world.towns.find((t) => distToTile(p, t.chest_x, t.chest_y) <= 1.9) || null;
+  const notableNear = (p) => world.notables.find((n) => distToTile(p, n.x, n.y) <= 1.9) || null;
+
+  // Orchard ripening and forage readiness, derived from the composed
+  // grid. Rebuilt (as a merge — existing timers survive) whenever the
+  // world grows, so a new town's trees and bushes join the old ones.
   const orchardTiles = [];
-  for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) if (terrain.grid[y][x] === 'o') orchardTiles.push({ x, y });
   const ripeAt = new Map();
-  {
-    const t0 = Date.now();
-    for (const t of orchardTiles) ripeAt.set(t.x + ',' + t.y, t0 + Math.random() * cfg.ripenMs);
-  }
-
-  // Forage nodes: every berry bush, wildflower patch, and great oak in
-  // the terrain is a seed source. Readiness is a wall-clock timestamp
-  // per node; a gathered source rests until its regrow moment.
   const forageNodes = [];
-  for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
-    const t = terrain.grid[y][x];
-    for (const type of FORAGE_TYPES) if (FORAGE[type].tile === t) forageNodes.push({ x, y, type });
-  }
   const forageReady = new Map();
-  {
+  function rebuildDerived() {
     const t0 = Date.now();
-    for (const n of forageNodes) forageReady.set(n.x + ',' + n.y, t0 + Math.random() * 20_000);
+    orchardTiles.length = 0;
+    forageNodes.length = 0;
+    for (let y = 0; y < world.h; y++) for (let x = 0; x < world.w; x++) {
+      const t = terrain.grid[y][x];
+      if (t === 'o') {
+        orchardTiles.push({ x, y });
+        const k = x + ',' + y;
+        if (!ripeAt.has(k)) ripeAt.set(k, t0 + Math.random() * cfg.ripenMs);
+      }
+      for (const type of FORAGE_TYPES) if (FORAGE[type].tile === t) {
+        forageNodes.push({ x, y, type });
+        const k = x + ',' + y;
+        if (!forageReady.has(k)) forageReady.set(k, t0 + Math.random() * 20_000);
+      }
+    }
   }
+  rebuildDerived();
   // The nearest ready forage source within its gather range, if any.
   function forageNodeNear(p, now) {
     let best = null, bd = Infinity;
@@ -338,8 +680,10 @@ function createServer(overrides = {}) {
   const authorTokens = new Map(); // token -> {credId, exp}
 
   // passable(x, y, isMonster, now): the gate tile opens only for
-  // players, and only while the fellowship gate stands open.
+  // players, and only while the fellowship gate stands open. World
+  // objects (chests, notables) stand in the way wherever they stand.
   const passable = (x, y, isMonster, now) => {
+    if (objSolidAt(x, y)) return false;
     const t = tileAt(x, y);
     if (t === 'G') return !isMonster && now < gate.openUntil;
     return FLOOR.has(t);
@@ -353,6 +697,7 @@ function createServer(overrides = {}) {
   // time, so actors slide along walls instead of sticking to them.
   const ACTOR_R = 0.32;
   function tileSolidFor(tx, ty, isMonster, now) {
+    if (objSolidAt(tx, ty)) return true;
     const t = tileAt(tx, ty);
     if (t === 'G') return isMonster || now >= gate.openUntil;
     return !FLOOR.has(t);
@@ -396,40 +741,38 @@ function createServer(overrides = {}) {
     return ((Math.round(Math.atan2(fy, fx) / (Math.PI / 4)) % 8) + 8) % 8;
   }
 
-  function spawnPoint() {
-    for (let r = 0; r < 6; r++)
-      for (let y = VILLAGE.y - r; y <= VILLAGE.y + r; y++)
-        for (let x = VILLAGE.x - r; x <= VILLAGE.x + r; x++)
-          if (FLOOR.has(tileAt(x, y))) return { x, y };
-    return { ...VILLAGE };
+  function spawnPoint(center = VILLAGE) {
+    for (let r = 0; r < 8; r++)
+      for (let y = center.y - r; y <= center.y + r; y++)
+        for (let x = center.x - r; x <= center.x + r; x++)
+          if (FLOOR.has(tileAt(x, y)) && !objSolidAt(x, y)) return { x, y };
+    return { ...center };
   }
 
-  // The village and the homestead ring are a spawn-safe zone: nothing
-  // hostile appears within reach of the green, nor on a homestead or
-  // its apron. The wilds beyond are well stocked — the Vale outside
-  // the town is not a safe place, and was never meant to be.
-  const SAFE_R = 6;
-  const nearPlot = (x, y) => PLOT_ANCHORS.some(([ax, ay]) =>
-    x >= ax - 1 && x < ax + PLOT_W + 1 && y >= ay - 1 && y < ay + PLOT_H + 1);
+  // Every town is a spawn-safe zone: nothing hostile appears within
+  // reach of any green, nor on a homestead or its apron. The wilds
+  // between towns are well stocked — outside the towns is not a safe
+  // place, and was never meant to be.
+  const nearPlot = (x, y) => world.plots.some((pl) =>
+    x >= pl.x - 1 && x < pl.x + PLOT_W + 1 && y >= pl.y - 1 && y < pl.y + PLOT_H + 1);
+  const townCheb = (x, y) => Math.min(...world.towns.map((t) => Math.max(Math.abs(x - t.cx), Math.abs(y - t.cy))));
   let trollFlip = 0;
   function monsterSpawnPos(kindIdx) {
-    for (let tries = 0; tries < 400; tries++) {
+    for (let tries = 0; tries < 500; tries++) {
       let x, y;
       if (kindIdx === 3) { const h = [[56, 12], [58, 16]][trollFlip++ % 2]; x = h[0]; y = h[1]; } // the trolls keep to their nook
-      else if (kindIdx === 2) { // spiders: the dark forest, and the east woods
-        if (Math.random() < 0.6) { x = 4 + Math.floor(Math.random() * 16); y = 43 + Math.floor(Math.random() * 17); }
-        else { x = 48 + Math.floor(Math.random() * 13); y = 4 + Math.floor(Math.random() * 56); }
-      } else if (kindIdx === 1) { // wolves: the outer wilds — edges and far fields only
-        x = 3 + Math.floor(Math.random() * 58); y = 3 + Math.floor(Math.random() * 58);
-        if (cheb(x, y, VILLAGE.x, VILLAGE.y) < 13) continue;
-      } else { // goblins: the wilds at large, kept off the village's doorstep
-        x = 3 + Math.floor(Math.random() * 58); y = 3 + Math.floor(Math.random() * 58);
-        if (cheb(x, y, VILLAGE.x, VILLAGE.y) < 9) continue;
+      else {
+        x = 2 + Math.floor(Math.random() * (world.w - 4));
+        y = 2 + Math.floor(Math.random() * (world.h - 4));
       }
-      if (!FLOOR.has(tileAt(x, y))) continue;
+      const t = tileAt(x, y);
+      if (!FLOOR.has(t)) continue;
       if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue; // homesteads stay safe
-      if (cheb(x, y, VILLAGE.x, VILLAGE.y) <= SAFE_R) continue;
       if (kindIdx !== 3 && inNook(x, y)) continue;
+      const d = townCheb(x, y);
+      if (kindIdx === 2 && (t !== 'f' || d < 8)) continue; // spiders haunt the forest floors, clear of the towns
+      if (kindIdx === 1 && d < 13) continue;               // wolves keep to the outer wilds
+      if (kindIdx === 0 && d < 9) continue;                // goblins keep off every town's doorstep
       return { x, y };
     }
     return null;
@@ -446,6 +789,22 @@ function createServer(overrides = {}) {
     });
   }
   MONSTER_KINDS.forEach((spec, i) => { for (let n = 0; n < spec.count; n++) spawnMonster(i); });
+  // A world of more towns has more wilds, and the wilds keep their
+  // Phase A densities: each town beyond the first stocks its region.
+  function topUpMonsters() {
+    const extra = Math.max(0, world.towns.length - 1);
+    const bonus = [8 * extra, 5 * extra, 4 * extra, 0];
+    MONSTER_KINDS.forEach((spec, i) => {
+      let have = monsters.reduce((n, m) => n + (m.kind === i ? 1 : 0), 0);
+      while (have < spec.count + bonus[i]) {
+        const before = monsters.length;
+        spawnMonster(i);
+        if (monsters.length === before) break;
+        have++;
+      }
+    });
+  }
+  topUpMonsters();
 
   // -- standing / persistence helpers --------------------------------------
   function persist(p) {
@@ -462,6 +821,95 @@ function createServer(overrides = {}) {
     persist(p);
   }
   const sendNote = (p, text) => { if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'note', text })); };
+
+  // -- founding a town -------------------------------------------------------
+  // Daniel's ruling: when a newcomer arrives and finds no unclaimed
+  // plot in ANY town, a new town is generated at that moment — and
+  // because generation here is synchronous and single-threaded, the
+  // check-and-generate can never interleave with another arrival:
+  // two newcomers at the same instant found exactly one town.
+  function maybeFoundTown(newcomerId) {
+    if (store.allHomesteads().length < world.plots.length) return null;
+    return foundTown(newcomerId);
+  }
+
+  function foundTown(newcomerId) {
+    const id = world.towns.length + 1;
+    const nameIdx = id - 2;
+    const name = nameIdx < TOWN_NAMES.length
+      ? TOWN_NAMES[nameIdx]
+      : 'New ' + TOWN_NAMES[nameIdx % TOWN_NAMES.length];
+    const seed = crypto.randomInt(1, 2 ** 30);
+    const rng = mulberry32(seed);
+    const character = TOWN_CHARACTERS[Math.floor(rng() * TOWN_CHARACTERS.length)];
+    const cv = generateTownCanvas(rng, character);
+    const ox = world.w + TOWN_GAP;
+    const oy = 4 + Math.floor(rng() * 5);
+    const newW = ox + TOWN_W;
+    // Compose the new cloth: the old world, a wilds strip, and the
+    // town canvas stamped over the strip's east — then the road.
+    const strip = generateWilds(rng, TOWN_GAP + TOWN_W);
+    const grid = terrain.grid.map((row, y) => {
+      const out = row.slice();
+      for (let x = 0; x < TOWN_GAP + TOWN_W; x++) out.push(strip[y][x]);
+      return out;
+    });
+    for (let ly = 0; ly < TOWN_H; ly++) for (let lx = 0; lx < TOWN_W; lx++) {
+      grid[oy + ly][ox + lx] = cv.grid[ly][lx];
+    }
+    const prev = world.towns[world.towns.length - 1];
+    carveRoad(grid, newW, world.h, { x: prev.road_x, y: prev.road_y }, { x: ox, y: oy + cv.streetY });
+    const town = {
+      id, name, cx: ox + cv.green.x, cy: oy + cv.green.y, ox, oy, w: TOWN_W, h: TOWN_H,
+      character, seed, chest_x: ox + cv.chest.x, chest_y: oy + cv.chest.y,
+      board_x: ox + cv.board.x, board_y: oy + cv.board.y, road_x: ox + TOWN_W - 1, road_y: oy + cv.streetY,
+      created_at: Date.now(), created_for: newcomerId ?? null,
+    };
+    const newPlots = cv.plots.map((pl, j) => ({ plot_id: (id - 1) * 24 + j, town_id: id, x: ox + pl.x, y: oy + pl.y }));
+    // Notables of the new lands: one or two, on open ground — never
+    // on a road, a plot, or a green, and a real walk from anywhere.
+    const notables = [];
+    const wantNotables = 1 + (rng() < 0.6 ? 1 : 0);
+    const usedNames = new Set(world.notables.map((n) => n.name));
+    for (let tries = 0; tries < 600 && notables.length < wantNotables; tries++) {
+      const x = world.w + 2 + Math.floor(rng() * (TOWN_GAP + TOWN_W - 4));
+      const y = 3 + Math.floor(rng() * (world.h - 6));
+      const t = grid[y][x];
+      if (!FLOOR.has(t) || t === 'd') continue;
+      if (newPlots.some((pl) => x >= pl.x - 1 && x < pl.x + PLOT_W + 1 && y >= pl.y - 1 && y < pl.y + PLOT_H + 1)) continue;
+      if (Math.max(Math.abs(x - town.cx), Math.abs(y - town.cy)) < 7) continue;
+      if (notables.some((n) => Math.abs(n.x - x) + Math.abs(n.y - y) < 10)) continue;
+      const def = NOTABLE_DEFS.find((d) => !usedNames.has(d.name)) || NOTABLE_DEFS[Math.floor(rng() * NOTABLE_DEFS.length)];
+      usedNames.add(def.name);
+      notables.push({ town_id: id, kind: def.kind, name: def.name, x, y });
+    }
+    store.transaction(() => {
+      terrain.grid = grid;
+      world.w = newW;
+      rebuildTerrainStr();
+      persistWorld();
+      store.addTown(town);
+      for (const pl of newPlots) store.addPlot(pl.plot_id, pl.town_id, pl.x, pl.y);
+      for (const nb of notables) store.addNotable(nb.town_id, nb.kind, nb.name, nb.x, nb.y);
+    });
+    world.towns = store.allTowns();
+    world.plots = store.allPlots();
+    world.notables = store.allNotables();
+    rebuildObjects();
+    rebuildDerived();
+    topUpMonsters();
+    // Everyone online hears of it, and their maps grow with the world.
+    const mapMsg = JSON.stringify({
+      t: 'map', map: terrain.str, mw: world.w, mh: world.h,
+      pl: world.plots.map((pl) => [pl.x, pl.y]), obj: objList,
+    });
+    for (const q of players.values()) {
+      if (q.ws.readyState !== 1) continue;
+      q.ws.send(mapMsg);
+      sendNote(q, `A new town has been founded: ${name}. The road east runs to it now.`);
+    }
+    return world.towns[world.towns.length - 1];
+  }
 
   // -- HTTP layer -----------------------------------------------------------
   const app = express();
@@ -572,6 +1020,10 @@ function createServer(overrides = {}) {
     const credId = b64uEncode(parsed.credId);
     if (store.getCredential(credId)) return res.status(409).json({ error: 'That passkey is already registered.' });
     store.addCredential({ id: credId, playerId: s.playerId, jwk: parsed.jwk, signCount: parsed.signCount });
+    // The arrival itself: if this newcomer finds no unclaimed plot
+    // anywhere in the world, the world grows a town for them — here,
+    // before their first step, so their welcome already holds it.
+    maybeFoundTown(s.playerId);
     // A fresh registration walks straight into the Vale on a ticket.
     res.json({ credId, playerId: s.playerId, ticket: mintTicket(s.playerId) });
   });
@@ -665,21 +1117,30 @@ function createServer(overrides = {}) {
     if (!row) { ws.close(); return; }
     const old = players.get(playerId);
     if (old) { try { old.ws.terminate(); } catch { /* already gone */ } }
-    const pos = spawnPoint();
+    // Newcomers always spawn in the most recently created town — the
+    // frontier, where the unclaimed land is. Returning players wake
+    // at the Vale's green, as they always have.
+    const fresh = !row.spawned;
+    const homeTown = fresh ? world.towns[world.towns.length - 1] : null;
+    const pos = spawnPoint(homeTown ? { x: homeTown.cx, y: homeTown.cy } : VILLAGE);
+    if (fresh) store.markSpawned(playerId);
     const hs = store.homesteadByOwner(playerId);
     const p = {
       id: playerId, name: row.name, color: row.color, cls: row.class,
       level: row.level, xp: row.xp, renown: row.renown,
-      weaponTier: row.weapon_tier, armorTier: row.armor_tier, acorns: row.acorns,
+      weaponTier: row.weapon_tier, armorTier: row.armor_tier, pouch: row.acorn_pouch ?? row.acorns,
       x: pos.x + 0.5, y: pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
       input: { x: 0, y: 0 }, lastMvAt: Date.now(),
       atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0,
       seed: 'sapling', seeds: store.seedsOf(playerId),
-      carry: false, plotId: hs ? hs.plot_id : -1, ws,
+      plotId: hs ? hs.plot_id : -1, ws,
     };
     p.hp = maxHp(p);
     players.set(playerId, p);
-    ws.send(JSON.stringify({ t: 'w', id: playerId, map: terrain.str, pl: PLOT_ANCHORS }));
+    ws.send(JSON.stringify({
+      t: 'w', id: playerId, map: terrain.str, mw: world.w, mh: world.h,
+      pl: world.plots.map((pl) => [pl.x, pl.y]), obj: objList,
+    }));
     ws.on('message', (data) => onMessage(p, data));
     ws.on('close', () => { if (players.get(playerId) === p) players.delete(playerId); pulses.delete(playerId); });
     ws.on('error', () => { /* close follows */ });
@@ -708,8 +1169,13 @@ function createServer(overrides = {}) {
     } else if (msg.t === 'hname') {
       nameHome(p, msg.text);
     } else if (msg.t === 'board') {
-      if (distToTile(p, BOARD_POS.x, BOARD_POS.y) <= 1.75) sendBoard(p);
-      else sendNote(p, 'The notice board stands at the village green.');
+      // One shared board for the whole world: every town's post opens it.
+      if (boardNear(p)) sendBoard(p);
+      else sendNote(p, 'The notice board stands at the green, in every town.');
+    } else if (msg.t === 'chestgive') {
+      chestGive(p, String(msg.item || ''));
+    } else if (msg.t === 'chesttake') {
+      chestTake(p, String(msg.item || ''));
     } else if (msg.t === 'ad') {
       submitAd(p, msg.text);
     } else if (msg.t === 'pulse') {
@@ -807,28 +1273,36 @@ function createServer(overrides = {}) {
     };
   }
 
+  // The barn's plaque still names its builders — the raising is
+  // retired, but what the Vale built together is not forgotten.
+  let plaqueCache = { at: 0, names: [] };
+  function barnNote() {
+    const now = Date.now();
+    if (now - plaqueCache.at > 2000) {
+      plaqueCache = { at: now, names: store.contributors(project.id).map((c) => c.name).slice(0, 12) };
+    }
+    const who = plaqueCache.names.length ? ` The plaque by the door names its builders: ${plaqueCache.names.join(', ')}.` : '';
+    return project.done_at
+      ? 'The harvest barn stands complete — raised bundle by bundle, back when the Vale was the whole world.' + who
+      : 'The barn site. The raising was set aside when the Vale’s heart moved to the chest on the green.' + who;
+  }
+
   function currentAction(p, now) {
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
-    if (distToTile(p, BOARD_POS.x, BOARD_POS.y) <= 1.75) return { kind: 'board', label: 'Read the notice board' };
+    if (boardNear(p)) return { kind: 'board', label: 'Read the notice board' };
+    const town = chestNear(p);
+    if (town) return { kind: 'chest', label: `Open ${town.name}’s community chest`, town };
+    const nb = notableNear(p);
+    if (nb) return { kind: 'notable', label: `Read the plaque — ${nb.name}`, notable: nb };
     const fn = forageNodeNear(p, now);
     if (fn) return { kind: 'forage', label: FORAGE[fn.type].verb, node: fn };
     const plotId = plotIdAt(tx, ty);
     if (plotId >= 0) return plotAction(p, plotId, tx, ty, now);
-    if (p.carry && nearTileType(p, 'N', 1.8)) return { kind: 'site', label: 'Lay the bundle at the barn' };
-    if (p.carry && nearTileType(p, 'M', 1.8)) {
-      return { kind: 'note', label: 'Arms full', note: 'Your arms are full already — carry that bundle to the barn site.' };
+    if (nearTileType(p, 'N', 1.8) || nearTileType(p, 'n', 1.8)) {
+      return { kind: 'note', label: 'The harvest barn', note: barnNote() };
     }
-    if (!p.carry && nearTileType(p, 'M', 1.8)) return { kind: 'pile', label: 'Lift a bundle from the pile' };
-    if (nearTileType(p, 'N', 1.8)) {
-      return {
-        kind: 'note', label: 'The barn site',
-        note: project.done_at
-          ? 'The harvest barn stands complete. The plaque by the door names its builders.'
-          : 'The barn rises here, bundle by bundle — fetch one from the material pile.',
-      };
-    }
-    if (nearTileType(p, 'n', 1.8)) {
-      return { kind: 'note', label: 'The harvest barn', note: 'The harvest barn stands complete. The plaque by the door names its builders.' };
+    if (nearTileType(p, 'M', 1.8)) {
+      return { kind: 'note', label: 'The material pile', note: 'Timber and stone, left from the raising. The Vale’s heart is the chest on the green now.' };
     }
     return null;
   }
@@ -837,10 +1311,12 @@ function createServer(overrides = {}) {
     if (now < p.actCdUntil) return;
     p.actCdUntil = now + 250;
     const a = currentAction(p, now);
-    if (!a) return sendNote(p, 'Nothing asks for your hands here. Plots, the board, and the barn works answer to Use.');
+    if (!a) return sendNote(p, 'Nothing asks for your hands here. Plots, the board, and the chest answer to Use.');
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
     switch (a.kind) {
       case 'board': return sendBoard(p);
+      case 'chest': return sendChest(p, a.town);
+      case 'notable': return readNotable(p, a.notable, now);
       case 'forage': {
         const node = a.node;
         if (!node || (forageReady.get(node.x + ',' + node.y) ?? 0) > now) return;
@@ -882,8 +1358,6 @@ function createServer(overrides = {}) {
         }
         return sendNote(p, 'Watered. It will grow the faster for it.');
       }
-      case 'pile': return actPile(p);
-      case 'site': return actSite(p, now);
       default: return sendNote(p, a.note || 'Nothing asks for your hands here.');
     }
   }
@@ -891,34 +1365,92 @@ function createServer(overrides = {}) {
   function harvest(p, planting, now) {
     const y = HARVEST[planting.type] || HARVEST.garden;
     store.removePlanting(planting.id);
-    for (let i = 0; i < y.acorns; i++) store.addAcorn(p.id);
-    p.acorns += y.acorns;
+    let row = null;
+    for (let i = 0; i < y.acorns; i++) row = store.gatherAcorn(p.id);
+    if (row) p.pouch = row.acorn_pouch ?? row.acorns;
     awardStanding(p, y.standing, now);
     sendNote(p, y.acorns > 0 ? `Harvested, and gathered ${y.acorns} golden acorns for the storehouse.` : 'Harvested. Some yield is measured in standing, not acorns.');
   }
 
-  function actPile(p) {
-    if (p.carry) return sendNote(p, 'Your arms are full already — carry that bundle to the barn site.');
-    p.carry = true;
-    sendNote(p, 'You heft a bundle of timber and stone. Carry it to the barn site, just east.');
+  // -- the community chest -----------------------------------------------------
+  // The gift economy is the economy: what a town grows beyond its own
+  // need goes in the chest on its green, for whoever needs it. Giving
+  // earns a whisper of standing (daily-capped); taking earns nothing
+  // and can never exceed what the chest actually holds.
+  const CHEST_ITEMS = ['sapling', 'garden', 'flowers', 'acorn'];
+  const itemNoun = (item, n) => (item === 'acorn'
+    ? (n === 1 ? 'golden acorn' : 'golden acorns')
+    : SEED_NOUN[item][n === 1 ? 0 : 1]);
+
+  function sendChest(p, town) {
+    if (!town || p.ws.readyState !== 1) return;
+    const ledger = store.chestLedgerRecent(town.id, 8).map((e) =>
+      `${e.qty} ${itemNoun(e.item, e.qty)} — ${e.kind === 'gave' ? 'given by' : 'taken by'} ${e.player_name}`);
+    p.ws.send(JSON.stringify({
+      t: 'chest', town: town.name, items: store.chestContents(town.id),
+      pouch: { ...store.seedsOf(p.id), acorn: p.pouch }, ledger,
+    }));
   }
 
-  function actSite(p, now) {
-    if (project.done_at) return sendNote(p, 'The harvest barn stands complete. The plaque by the door names its builders.');
-    if (!p.carry) return sendNote(p, 'The barn rises here, bundle by bundle — fetch one from the material pile.');
-    p.carry = false;
-    project = store.addProjectTrip(project.id, p.id);
-    awardStanding(p, 10, now);
-    if (project.progress >= project.goal) {
-      store.completeProject(project.id, now);
-      project = store.project(PROJECT.key, cfg.projectGoal);
-      applyBarn();
-      const mapMsg = JSON.stringify({ t: 'map', map: terrain.str });
-      for (const q of players.values()) if (q.ws.readyState === 1) q.ws.send(mapMsg);
-      sendNote(p, 'The last bundle is in — the harvest barn stands!');
+  function chestGive(p, item) {
+    const town = chestNear(p);
+    if (!town) return sendNote(p, 'The community chest stands on the green.');
+    if (!CHEST_ITEMS.includes(item)) return;
+    if (item === 'acorn') {
+      if (!store.takePouchAcorn(p.id)) return sendNote(p, 'No golden acorns in your pouch to give.');
+      p.pouch = store.pouchAcorns(p.id);
     } else {
-      sendNote(p, `Bundle laid. The barn is ${project.progress} of ${project.goal} bundles along.`);
+      if (!store.takeSeed(p.id, item)) return sendNote(p, `No ${SEED_NOUN[item][1]} in your pouch to give.`);
+      p.seeds = store.seedsOf(p.id);
     }
+    store.chestGive(town.id, item, 1);
+    store.chestLedgerAdd(town.id, p.id, p.name, item, 1, 'gave', Date.now());
+    const day = new Date().toISOString().slice(0, 10);
+    const earned = store.chestStandingToday(p.id, day);
+    if (earned < CHEST_STANDING_CAP) {
+      const n = Math.min(CHEST_STANDING_PER, CHEST_STANDING_CAP - earned);
+      store.addChestStanding(p.id, day, n);
+      awardStanding(p, n, Date.now());
+    }
+    sendNote(p, `You leave ${itemNoun(item, 1)} in ${town.name}’s chest, for whoever needs it.`);
+    sendChest(p, town);
+  }
+
+  function chestTake(p, item) {
+    const town = chestNear(p);
+    if (!town) return sendNote(p, 'The community chest stands on the green.');
+    if (!CHEST_ITEMS.includes(item)) return;
+    if (!store.chestTake(town.id, item)) return sendNote(p, `The chest holds no ${itemNoun(item, 2)} just now.`);
+    if (item === 'acorn') {
+      store.givePouchAcorn(p.id);
+      p.pouch = store.pouchAcorns(p.id);
+    } else {
+      store.addSeed(p.id, item, 1);
+      p.seeds = store.seedsOf(p.id);
+    }
+    store.chestLedgerAdd(town.id, p.id, p.name, item, 1, 'took', Date.now());
+    sendNote(p, `You take ${itemNoun(item, 1)} from ${town.name}’s chest. Take what you need; leave what you can.`);
+    sendChest(p, town);
+  }
+
+  // -- notables ------------------------------------------------------------------
+  // A tower, a ruin, a sunken chapel in the wilds: a name, a plaque,
+  // and a small cache left for whoever finds the place — once per
+  // soul. The place itself is permanent; only the cache is spent.
+  function readNotable(p, nb, now) {
+    if (!nb) return;
+    const def = NOTABLE_DEFS.find((d) => d.name === nb.name) || NOTABLE_DEFS[0];
+    if (store.hasClaimedNotable(nb.id, p.id)) {
+      return sendNote(p, `${nb.name}. ${def.plaque} The loose stone at its base is empty now — you have been here before.`);
+    }
+    store.claimNotable(nb.id, p.id);
+    const type = PLANT_TYPES[Math.floor(Math.random() * PLANT_TYPES.length)];
+    store.addSeed(p.id, type, 2);
+    p.seeds = store.seedsOf(p.id);
+    const row = store.gatherAcorn(p.id);
+    p.pouch = row.acorn_pouch ?? row.acorns;
+    awardStanding(p, 5, now);
+    return sendNote(p, `${nb.name}. ${def.plaque} Beneath a loose stone: 2 ${SEED_NOUN[type][1]} and a golden acorn, left for whoever found this place.`);
   }
 
   function nameHome(p, text) {
@@ -1001,7 +1533,7 @@ function createServer(overrides = {}) {
           m.biteCdUntil = now + 1000;
           if (p.hp <= 0) {
             const s = spawnPoint();
-            p.x = s.x + 0.5; p.y = s.y + 0.5; p.hp = maxHp(p); p.carry = false;
+            p.x = s.x + 0.5; p.y = s.y + 0.5; p.hp = maxHp(p);
             p.input.x = 0; p.input.y = 0;
           }
           break;
@@ -1030,11 +1562,15 @@ function createServer(overrides = {}) {
         }
         vx = m.wdx * spec.spd * 0.45;
         vy = m.wdy * spec.spd * 0.45;
-        // A wanderer that has drifted to the green's edge turns back:
-        // nothing camps the place where the fallen wake.
-        const away = Math.max(Math.abs(m.x - (VILLAGE.x + 0.5)), Math.abs(m.y - (VILLAGE.y + 0.5)));
-        if (away <= 3.5) {
-          const dx = m.x - (VILLAGE.x + 0.5), dy = m.y - (VILLAGE.y + 0.5);
+        // A wanderer that has drifted to a town's edge turns back:
+        // nothing camps the places where the fallen wake.
+        let nc = null, nd = Infinity;
+        for (const t of world.towns) {
+          const d = Math.max(Math.abs(m.x - (t.cx + 0.5)), Math.abs(m.y - (t.cy + 0.5)));
+          if (d < nd) { nd = d; nc = t; }
+        }
+        if (nc && nd <= 3.5) {
+          const dx = m.x - (nc.cx + 0.5), dy = m.y - (nc.cy + 0.5);
           const L = Math.hypot(dx, dy) || 1;
           vx = (dx / L) * spec.spd * 0.45; vy = (dy / L) * spec.spd * 0.45;
         }
@@ -1082,7 +1618,8 @@ function createServer(overrides = {}) {
         const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
         if (dx * dx + dy * dy > 1.7 * 1.7) continue;
         ripeAt.set(key, now + cfg.ripenMs);
-        p.acorns = store.addAcorn(p.id);
+        const row = store.gatherAcorn(p.id);
+        p.pouch = row.acorn_pouch ?? row.acorns;
         p.pickCdUntil = now + 800;
         break;
       }
@@ -1090,12 +1627,8 @@ function createServer(overrides = {}) {
   }
 
   let lbCache = { at: 0, rows: [] };
-  let contribCache = { at: 0, names: [] };
   function buildState(now) {
     if (now - lbCache.at > 2000) lbCache = { at: now, rows: store.top(8).map((r) => [r.name, r.renown]) };
-    if (now - contribCache.at > 2000) {
-      contribCache = { at: now, names: store.contributors(project.id).map((c) => c.name).slice(0, 12) };
-    }
     const plantings = store.allPlantings();
     const byPlot = new Map();
     for (const pl of plantings) {
@@ -1113,7 +1646,6 @@ function createServer(overrides = {}) {
     return {
       t: 's', ps, ms, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
       st: gate.stones || [0, 0], hs,
-      pr: { p: project.progress, g: project.goal, d: project.done_at ? 1 : 0, by: contribCache.names },
     };
   }
 
@@ -1151,8 +1683,8 @@ function createServer(overrides = {}) {
         fg: near(base.fg, 0, 1, 0.5),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: xpNeed(p.level),
-          rn: p.renown, ac: p.acorns, w: p.weaponTier, a: p.armorTier, cls: p.cls,
-          plot: p.plotId, carry: p.carry ? 1 : 0,
+          rn: p.renown, ac: p.pouch, w: p.weaponTier, a: p.armorTier, cls: p.cls,
+          plot: p.plotId, tn: townNameAt(p.x, p.y),
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers],
           prompt: act ? [act.kind, act.label] : null,
         },
@@ -1180,6 +1712,7 @@ function createServer(overrides = {}) {
       players, monsters, gate, pulses, tickets, pending, terrain, tileAt, passable,
       maxHp, effAtk, effDef, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
+      world, townNameAt, foundTown, maybeFoundTown, objList,
       project: () => project,
     },
   };
@@ -1203,8 +1736,9 @@ if (require.main === module) {
 }
 
 module.exports = {
-  createServer, generateTerrain, CLASSES, WEAPONS, ARMOR, MONSTER_KINDS,
+  createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, WEAPONS, ARMOR, MONSTER_KINDS,
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
+  TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
 };

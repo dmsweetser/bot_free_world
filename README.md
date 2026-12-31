@@ -55,7 +55,28 @@ body, no entry.
   from the material pile (E), carry it to the site (E), repeat —
   thirty bundles across however many visits, by however many hands.
   When the last bundle lands, the barn visibly stands finished, and a
-  plaque names its contributors.
+  plaque names its contributors. *(Retired as a living project when
+  the world grew — see below. The barn stands as a landmark, its
+  plaque still readable; the pile is scenery now.)*
+- **The world grows.** The Vale holds 24 homestead plots, and land is
+  meant to be scarce. The moment a newcomer registers and finds no
+  unclaimed plot in any town, a **new town is founded on the spot** —
+  generated once, persisted in SQLite, and never re-rolled: a green
+  with its own ring of 24 plots, its own character (river, hill,
+  forest, or lake country), a road walked back to the nearest town,
+  and one or two named **notables** in its wilds (a widow's tower, a
+  sunken chapel…) whose plaques keep a small cache for whoever finds
+  them first. Everyone online hears the founding; the newcomer wakes
+  on the new town's green, as every newcomer wakes in the newest
+  town. Names are drawn in order and never reused: Miller's Hollow,
+  Brambleford, Eastmere, Thistledown, Alderwick, Willowmere,
+  Barrowfield, Copse End, Fenwick Hollow, Rook's Perch.
+- **Every town keeps a community chest** on its green — the barn
+  project's successor. It holds that town's own store of seeds and
+  golden acorns: take what you need, leave what you can. There are no
+  prices and nothing is sold; a ledger at the chest names recent
+  givers, and giving earns a whisper of standing (capped per day).
+  One notice board serves the whole world — any town's post opens it.
 - **The fellowship gate.** Two standing stones guard the way into the
   troll hollow's treasure nook. The way opens only while **two
   distinct connected players stand on both stones at once** for a few

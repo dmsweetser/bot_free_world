@@ -210,7 +210,7 @@ test('area of interest: distant folk are not sent; the shared world still flows'
     return s && s.ps.length === 1 && s.ps[0][0] === pa.id;
   });
   const far = latest(connA);
-  assert.ok(Array.isArray(far.lb) && Array.isArray(far.hs) && far.pr, 'standings, homesteads, and the village work still arrive whole');
+  assert.ok(Array.isArray(far.lb) && Array.isArray(far.hs) && typeof far.me.tn === 'string', 'standings, homesteads, and your place in the world still arrive whole');
   // A monster held far away is likewise absent; brought near, it appears.
   const mon = handle.internals.monsters[0];
   Object.assign(mon, { x: 58.5, y: 6.5, deadUntil: 0, hp: mon.maxHp });

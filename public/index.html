@@ -76,6 +76,12 @@ body.touch #btns{display:flex}
 #startCard li{margin:7px 0}
 #board{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:9}
 #boardCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+#chest{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:9}
+#chestCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #55663f;border-radius:8px;padding:7px 9px;margin:7px 0;background:#2b3d24}
+.crow .cb{display:flex;gap:6px}
+.ledger{font-size:12.5px;color:#b9bfae;margin-top:4px}
+.ledger div{margin:2px 0}
 .ad{border:1px solid #55663f;border-radius:8px;padding:8px;margin:8px 0;background:#2b3d24}
 .ad b{color:#ffd23e;font-size:11px;letter-spacing:.06em}
 @media (max-width:520px){#obj{top:150px;max-width:180px}#mm{width:92px;height:92px}#hud{font-size:11.5px}}
@@ -144,12 +150,12 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
     <button id="hbtn">Set name</button>
   </div>
   <div class="row"><button id="boardBtn">Notice board</button><button id="helpBtn">How to play</button></div>
-  <div id="proj" class="small" style="margin:8px 0"></div>
+  <div id="townLine" class="small" style="margin:8px 0"></div>
   <h3 style="margin:10px 0 4px">Standing in the Vale</h3>
   <div id="lb"></div>
   <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
   Strike: Space · Use: E · Seeds: 1–3.<br><br>
-  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. The notice board stands at the green. Two standing stones east, past the bridge, open the troll's nook only for two together.</div>
+  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.</div>
 </div>
 
 <div id="start"><div id="startCard">
@@ -158,7 +164,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   <ol style="margin:8px 0;padding-left:20px">
     <li><b>Claim a homestead.</b> Tilled plots ring the village — stand on one and use your hands (E, or the gold button).</li>
     <li><b>Find seeds, then plant.</b> Nothing grows from nothing: berry bushes, wildflower patches, and fallen acorns under the great oaks. What you plant grows on real days, even while you're away.</li>
-    <li><b>Visit the notice board</b> at the green — and lend the barn-raising a bundle when you pass the pile.</li>
+    <li><b>Visit the community chest</b> on the green — take what you need, leave what you can — and read the notice board beside it.</li>
   </ol>
   <div class="small">Five minutes a visit is the whole rhythm. The Vale remembers you — and every few minutes it will ask your passkey to prove you're still here. That's the deal: no body, no entry.</div>
   <div class="row" style="margin-top:12px"><button id="startGo">Into the Vale</button></div>
@@ -166,11 +172,20 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
 
 <div id="board"><div id="boardCard">
   <h3 style="margin:2px 0">The Notice Board</h3>
-  <div class="small">Sponsored notices, text only. The game's author approves each one by hand before it appears here; sponsors settle with the author directly.</div>
+  <div class="small">One board for the whole world, whichever town's post you open it at. Sponsored notices, text only — the game's author approves each one by hand; sponsors settle with the author directly.</div>
   <div id="ads"></div>
   <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
   <div id="admsg" class="small"></div>
   <div class="row"><button id="adclose">Close</button></div>
+</div></div>
+
+<div id="chest"><div id="chestCard">
+  <h3 style="margin:2px 0" id="chestTitle">The Community Chest</h3>
+  <div class="small">This town's own store, kept by its neighbors. Take what you need; leave what you can. There are no prices here — the gift is the economy.</div>
+  <div id="chestRows"></div>
+  <h4 style="margin:12px 0 2px">The ledger of giving</h4>
+  <div id="chestLedger" class="ledger"></div>
+  <div class="row" style="margin-top:12px"><button id="chestClose">Close</button></div>
 </div></div>
 </div>
 
@@ -189,11 +204,14 @@ const ST=[[50,11],[50,17]], BOARD={x:30,y:27};
 const WN=['Hedge Knife',"Huntsman's Blade",'Bright Sword','Star-forged Blade'];
 const AN=['Cloth Coat','Leather Jerkin','Ring-mail','Star-silver Mail'];
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
-const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',pile:'Carry',site:'Build',note:'Look',forage:'Gather'};
+const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read'};
 
 let ws=null,myId=0,grid='',PL=[],S=null,Sprev=null,SpT=0,SprevT=0,seed='sapling';
+let MW=64,MH=64,OBJL=[]; // the world's true size, and its standing objects (chests, notables)
+const OBJ_SOLIDS=new Set();
+function buildObjSolids(){OBJ_SOLIDS.clear();for(const o of OBJL)OBJ_SOLIDS.add(o[1]+','+o[2])}
 let myPos=null,myFace={x:0,y:1},moveTarget=null,inputVec={x:0,y:0},mySwing=0;
-let ads=[],adIx=0,adTimer=null,boardAt=null,objOff=false,noteTimer=null;
+let ads=[],adIx=0,adTimer=null,boardAt=null,objOff=false,noteTimer=null,lastTown=null;
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 function note(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteTimer);noteTimer=setTimeout(()=>n.style.opacity=0,4200)}
 
@@ -217,11 +235,12 @@ $('ent').onclick=async()=>{$('err').textContent='';try{
 function connect(ticket){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?ticket='+encodeURIComponent(ticket));
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
-    if(m.t==='w'){myId=m.id;grid=m.map;PL=m.pl||[];$('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
-    else if(m.t==='map'){grid=m.map;buildSprites();buildMinimap()}
+    if(m.t==='w'){myId=m.id;grid=m.map;MW=m.mw||64;MH=m.mh||64;PL=m.pl||[];OBJL=m.obj||[];buildObjSolids();$('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
+    else if(m.t==='map'){grid=m.map;if(m.mw){MW=m.mw;MH=m.mh}if(m.pl)PL=m.pl;if(m.obj){OBJL=m.obj;buildObjSolids()}buildSprites();buildMinimap()}
     else if(m.t==='s'){Sprev=S;SprevT=SpT;S=m;SpT=performance.now();onState()}
     else if(m.t==='note'){note(m.text)}
     else if(m.t==='board'){openBoard(m.ads)}
+    else if(m.t==='chest'){openChest(m)}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
     else if(m.t==='pulse'){answerPulse(m)}
   };
@@ -307,7 +326,7 @@ function setInput(x,y){
 setInterval(()=>{if(!document.hidden&&ws&&ws.readyState===1)send({t:'mv',x:+srvVec.x.toFixed(3),y:+srvVec.y.toFixed(3)})},1500); // input heartbeat
 addEventListener('keydown',ev=>{
   if(ev.target.tagName==='INPUT'||ev.target.tagName==='SELECT'||ev.target.tagName==='TEXTAREA')return;
-  if(ev.code==='Escape'){closeBoard();closeDrawer();hideStart();return}
+  if(ev.code==='Escape'){closeBoard();closeChest();closeDrawer();hideStart();return}
   if(DIRS[ev.code]){keys[ev.code]=1;const v=keyVec();setInput(v.x,v.y);ev.preventDefault()}
   else if(ev.code==='Space'){doStrike();ev.preventDefault()}
   else if(ev.code==='KeyE'){send({t:'act'})}
@@ -396,6 +415,28 @@ function drawAds(){$('ads').innerHTML=ads.length?ads.slice(adIx,adIx+3).map(a=>`
 function closeBoard(){if($('board').style.display==='flex'){$('board').style.display='none';clearInterval(adTimer)}}
 $('adsub').onclick=()=>{const t=$('adt').value.trim();if(t){send({t:'ad',text:t});$('adt').value=''}};
 $('adclose').onclick=()=>closeBoard();
+
+// ---------------- community chest ----------------
+let chestAt=null;
+const CHEST_ROWS=[['sapling','Acorns (sapling seed)'],['garden','Garden seeds'],['flowers','Flower seeds'],['acorn','Golden acorns']];
+function openChest(m){
+  chestAt=myPos?{x:myPos.x,y:myPos.y}:null;
+  $('chestTitle').textContent=m.town+' — the community chest';
+  $('chestRows').innerHTML=CHEST_ROWS.map(([item,label])=>{
+    const inChest=m.items[item]||0,inPouch=m.pouch[item]||0;
+    return `<div class="crow"><span>${label}<br><span class="small">chest holds ${inChest} · you hold ${inPouch}</span></span>`+
+      `<span class="cb"><button data-give="${item}" ${inPouch>0?'':'disabled'}>Give 1</button>`+
+      `<button data-take="${item}" ${inChest>0?'':'disabled'}>Take 1</button></span></div>`;
+  }).join('');
+  $('chestLedger').innerHTML=(m.ledger&&m.ledger.length)
+    ? m.ledger.map(l=>`<div>${l}</div>`).join('')
+    : '<div>Nothing yet. The first gift is waiting to be given.</div>';
+  $('chestRows').querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>send({t:'chestgive',item:b.dataset.give}));
+  $('chestRows').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'chesttake',item:b.dataset.take}));
+  $('chest').style.display='flex';
+}
+function closeChest(){if($('chest').style.display==='flex')$('chest').style.display='none'}
+$('chestClose').onclick=()=>closeChest();
 </script>
 
 <script>
@@ -442,7 +483,7 @@ function waterBase(g,r){
 function waterTileSprite(x,y){
   const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(x*131+y*17+5);
   waterBase(g,r);
-  const isW=(tx,ty)=>{const t=grid[ty*64+tx];return t==='~'||t==='='};
+  const isW=(tx,ty)=>{if(tx<0||ty<0||tx>=MW||ty>=MH)return false;const t=grid[ty*MW+tx];return t==='~'||t==='='};
   g.fillStyle='#c9b183';
   if(!isW(x,y-1)){g.globalAlpha=.95;g.fillRect(0,0,TS,10);g.globalAlpha=.5;g.fillRect(0,10,TS,7)}
   if(!isW(x,y+1)){g.globalAlpha=.95;g.fillRect(0,TS-10,TS,10);g.globalAlpha=.5;g.fillRect(0,TS-17,TS,7)}
@@ -572,6 +613,44 @@ function cratesSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(5100);
   g.strokeStyle='#54381e';g.lineWidth=2;g.beginPath();g.moveTo(67,36);g.lineTo(89,36);g.moveTo(67,50);g.lineTo(89,50);g.stroke();
   speck(g,r,30,['#8a6a3e','#c2a06b'],2);
   return c}
+function chestSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(5400);
+  g.fillStyle='rgba(10,16,6,0.28)';g.beginPath();g.ellipse(TS/2,TS-8,34,7,0,0,7);g.fill();
+  g.fillStyle='#7d5c39';g.fillRect(14,44,68,38);
+  g.fillStyle='#8f6d45';g.beginPath();g.moveTo(10,48);g.quadraticCurveTo(TS/2,22,TS-10,48);g.lineTo(TS-10,56);g.lineTo(10,56);g.closePath();g.fill();
+  g.fillStyle='rgba(0,0,0,0.22)';g.fillRect(14,58,68,3);
+  g.fillStyle='#5d4326';g.fillRect(28,44,4,38);g.fillRect(64,44,4,38);
+  g.fillStyle='#c9a227';g.fillRect(42,52,12,14);g.fillStyle='#8a6d1f';g.beginPath();g.arc(48,59,3,0,7);g.fill();
+  speck(g,r,24,['#6e5136','#a8834f'],2);
+  return c}
+function towerSprite(){const c=mkC(TS,168),g=c.getContext('2d'),r=rng(5700);
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(TS/2,166,36,6,0,0,7);g.fill();
+  g.fillStyle='#8f8f88';g.fillRect(24,58,48,108);
+  for(let y=66;y<166;y+=14){g.fillStyle='rgba(0,0,0,0.14)';g.fillRect(24,y,48,2)}
+  speck(g,r,120,['#7c7c74','#a5a59c','#6d6d66'],2.4);
+  g.fillStyle='#9b9b93';g.beginPath();g.moveTo(16,62);g.lineTo(32,34);g.lineTo(48,52);g.lineTo(64,34);g.lineTo(80,62);g.closePath();g.fill();
+  g.fillStyle='#5d2f24';g.beginPath();g.moveTo(38,34);g.lineTo(48,12);g.lineTo(58,34);g.closePath();g.fill();
+  g.fillStyle='#3a2a16';g.beginPath();g.arc(48,96,6,0,7);g.fill();g.fillStyle='#ffe9a8';g.beginPath();g.arc(48,96,4,0,7);g.fill();
+  g.fillStyle='#3a2a16';g.fillRect(43,132,10,34);
+  return c}
+function ruinSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(6000);
+  g.fillStyle='rgba(10,16,6,0.22)';g.beginPath();g.ellipse(TS/2,TS-8,38,7,0,0,7);g.fill();
+  g.fillStyle='#8f8f88';
+  g.fillRect(8,38,16,54);g.fillRect(8,38,44,12);g.fillRect(66,52,14,40);g.fillRect(52,52,28,9);
+  speck(g,r,110,['#7c7c74','#a5a59c','#6d6d66'],2.4);
+  g.fillStyle='#83837b';g.beginPath();g.ellipse(30,90,12,6,0,0,7);g.ellipse(74,92,9,5,0,0,7);g.ellipse(52,86,7,4,0,0,7);g.fill();
+  g.fillStyle='#4c7a33';g.fillRect(6,86,26,7);g.fillRect(60,88,30,6);
+  return c}
+function chapelSprite(){const c=mkC(120,132),g=c.getContext('2d'),r=rng(6300);
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(60,128,46,7,0,0,7);g.fill();
+  g.fillStyle='#9a958a';g.fillRect(22,58,76,68);
+  speck(g,r,130,['#857f73','#aba499','#767165'],2.4);
+  g.fillStyle='#6e675c';g.beginPath();g.moveTo(14,62);g.lineTo(60,30);g.lineTo(106,62);g.closePath();g.fill();
+  g.fillStyle='#5d574e';g.fillRect(52,8,7,22);g.fillRect(48,14,15,4);
+  g.fillStyle='#3a2a16';g.beginPath();g.arc(60,88,9,0,7);g.fill();
+  g.fillStyle='rgba(255,233,168,0.85)';g.beginPath();g.arc(60,88,6,0,7);g.fill();
+  g.fillStyle='#3a2a16';g.fillRect(28,96,9,30);
+  g.fillStyle='#4c7a33';g.beginPath();g.ellipse(16,120,12,8,0,0,7);g.ellipse(104,120,12,8,0,0,7);g.fill();
+  return c}
 function buildSprites(){
   spr.grass=[0,1,2,3,4,5].map(grassSprite);
   spr.dirt=[0,1,2].map(dirtSprite);
@@ -580,6 +659,10 @@ function buildSprites(){
   spr.plot=[plotSprite(0),plotSprite(1)];
   const wc=mkC(TS,TS);waterBase(wc.getContext('2d'),rng(5));spr.water=wc;
   spr.bridge=bridgeSprite();
+  spr.chest=chestSprite();
+  spr.tower=towerSprite();
+  spr.ruin=ruinSprite();
+  spr.chapel=chapelSprite();
   spr.tree=[treeSprite(0),treeSprite(1)];
   spr.bush=bushSprite();
   spr.oak=oakSprite();
@@ -596,7 +679,7 @@ function buildSprites(){
   spr.bwall=barnWallSprite();
   spr.broof=barnRoofSprite();
   waterTiles=new Map();
-  for(let y=0;y<64;y++)for(let x=0;x<64;x++)if(grid[y*64+x]==='~')waterTiles.set(x+','+y,waterTileSprite(x,y));
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(grid[y*MW+x]==='~')waterTiles.set(x+','+y,waterTileSprite(x,y));
 }
 </script>
 
@@ -604,22 +687,28 @@ function buildSprites(){
 'use strict';
 if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h);return this}}
 // ---------------- minimap ----------------
+// The world grows; the minimap does not squeeze it. It shows a
+// window of the country around the hero — a local map, the way a
+// traveler would carry one.
 const mmc=$('mm').getContext('2d');
-const mmBase=mkC(128,128);
+let mmBase=mkC(64,64);
 const MMC={'.':'#59853a','d':'#a8834f','f':'#2c4a24','h':'#7d7466','p':'#6e5136','o':'#35702c','T':'#2c5a27','H':'#8f979e','~':'#3a6ea5','=':'#9b9b93','B':'#7a5c36','S':'#c9c9c0','G':'#ffd23e','M':'#7d6a4d','N':'#b09a72','n':'#8a4436','P':'#efe8d2','O':'#2f6129','b':'#577a2e','w':'#7fae56','e':'#3c6429','r':'#8f979e','c':'#a8834f'};
-function buildMinimap(){const g=mmBase.getContext('2d');for(let y=0;y<64;y++)for(let x=0;x<64;x++){g.fillStyle=MMC[grid[y*64+x]]||'#59853a';g.fillRect(x*2,y*2,2,2)}}
+function buildMinimap(){mmBase=mkC(Math.max(1,MW),Math.max(1,MH));const g=mmBase.getContext('2d');for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){g.fillStyle=MMC[grid[y*MW+x]]||'#59853a';g.fillRect(x,y,1,1)}}
 let mmT=0;
 function drawMinimap(){
   const now=performance.now();if(now-mmT<240)return;mmT=now;
-  mmc.drawImage(mmBase,0,0);
+  const me=S?S.ps.find(p=>p[0]===myId):null;
+  const hx=me?me[3]:MW/2,hy=me?me[4]:MH/2,WIN=64;
+  const sx=Math.round(clamp(hx-WIN/2,0,Math.max(0,MW-WIN))),sy=Math.round(clamp(hy-WIN/2,0,Math.max(0,MH-WIN)));
+  mmc.clearRect(0,0,128,128);
+  mmc.drawImage(mmBase,sx,sy,Math.min(WIN,MW),Math.min(WIN,MH),0,0,128,128);
   if(!S)return;
   mmc.fillStyle='rgba(255,210,62,0.85)';
-  for(const h of S.hs){const a=PL[h[0]];if(a)mmc.fillRect(a[0]*2,a[1]*2,10,8)}
-  mmc.fillStyle='#8a4436';mmc.fillRect(67,49,7,5);
-  mmc.fillStyle='#fff';mmc.fillRect(BOARD.x*2,BOARD.y*2,2,2);
-  for(const p of S.ps){if(p[0]===myId)continue;mmc.fillStyle='rgba(255,255,255,0.55)';mmc.fillRect(p[3]*2-1,p[4]*2-1,2,2)}
-  const me=S.ps.find(p=>p[0]===myId);
-  if(me){mmc.fillStyle='#fff';mmc.beginPath();mmc.arc(me[3]*2,me[4]*2,2.6,0,7);mmc.fill();mmc.strokeStyle='#101408';mmc.lineWidth=1;mmc.stroke()}
+  for(const h of S.hs){const a=PL[h[0]];if(a)mmc.fillRect((a[0]-sx)*2,(a[1]-sy)*2,10,8)}
+  mmc.fillStyle='#ffd23e';
+  for(const o of OBJL){if(o[0]===0)continue;mmc.fillRect((o[1]-sx)*2-1,(o[2]-sy)*2-1,3,3)}
+  for(const p of S.ps){if(p[0]===myId)continue;mmc.fillStyle='rgba(255,255,255,0.55)';mmc.fillRect((p[3]-sx)*2-1,(p[4]-sy)*2-1,2,2)}
+  if(me){mmc.fillStyle='#fff';mmc.beginPath();mmc.arc((me[3]-sx)*2,(me[4]-sy)*2,2.6,0,7);mmc.fill();mmc.strokeStyle='#101408';mmc.lineWidth=1;mmc.stroke()}
 }
 // ---------------- HUD, prompt, objective ----------------
 function onState(){
@@ -632,13 +721,15 @@ function onState(){
   $('hudStats').innerHTML=`Lv ${me.lv} ${CN[me.cls]||me.cls} · Standing ${me.xp}/${me.xn}<br>`+
     `Renown ${me.rn} · Golden acorns ${me.ac}<br>${WN[me.w]} · ${AN[me.a]}<br>`+
     `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]}<br>`+
-    (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet')+
-    (me.carry?'<br>Carrying a bundle to the barn site':'');
+    (me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
+    (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet');
   document.querySelectorAll('#seeds button').forEach((b,i)=>{b.textContent=`${i+1} ${['Sapling','Garden row','Flowers'][i]} (×${sd[i]})`});
   $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
   $('xpf').style.width=clamp(me.xp/me.xn*100,0,100)+'%';
-  const pr=S.pr;
-  $('proj').textContent=pr.d?(`Harvest barn raised by: ${pr.by.join(', ')||'the Vale'}`):(`Village work — raise the harvest barn: ${pr.p} of ${pr.g} bundles`);
+  $('townLine').textContent=me.tn?`You stand in ${me.tn}. Its chest is on the green.`:'You stand in the wilds between towns. Mind the wolves.';
+  if(lastTown===null)lastTown=me.tn||'';
+  else if(me.tn&&me.tn!==lastTown){note('You have come to '+me.tn+'.');lastTown=me.tn}
+  else if(!me.tn)lastTown='';
   $('lb').innerHTML=S.lb.map(r=>`<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   const p=me.prompt;
   if(p){$('prompt').style.display='block';$('promptTxt').textContent=p[1];$('promptKey').textContent=document.body.classList.contains('touch')?'':'E';$('btnAct').textContent=SHORT[p[0]]||'Use'}
@@ -653,11 +744,11 @@ function onState(){
           ?'Next: find seeds — nothing grows from nothing. Berry bushes, wildflower patches, and the great oaks provide; monsters sometimes drop them.'
           :'Next: plant something on your plot. It grows on real days, even while you are away.';
       }
-      else if(!pr.d)txt='Next: help raise the barn — lift a bundle at the pile and carry it to the site, just east of the green.';
-      else txt='The Vale is yours to wander: water a neighbor’s garden, gather ripe acorns, greet whoever you meet.'}
+      else txt='Next: visit your town’s community chest on the green — take what you need, leave what you can. Then wander: water a neighbor’s garden, gather ripe acorns, greet whoever you meet.'}
     if(txt){$('obj').style.display='block';$('objTxt').textContent=txt}
   }
   if(boardAt&&myPos&&Math.hypot(myPos.x-boardAt.x,myPos.y-boardAt.y)>2.6)closeBoard();
+  if(chestAt&&myPos&&Math.hypot(myPos.x-chestAt.x,myPos.y-chestAt.y)>2.6)closeChest();
   drawMinimap();
 }
 // ---------------- prediction (own hero) + sampling (everyone else) ----------------
@@ -665,8 +756,8 @@ function canStandC(x,y,r){
   const gateOpen=S&&S.gt===1;
   const x0=Math.floor(x-r),x1=Math.floor(x+r),y0=Math.floor(y-r),y1=Math.floor(y+r);
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
-    const t=(tx<0||ty<0||tx>=64||ty>=64)?'H':grid[ty*64+tx];
-    const solid=t==='G'?!gateOpen:!FLOOR.has(t);
+    const t=(tx<0||ty<0||tx>=MW||ty>=MH)?'H':grid[ty*MW+tx];
+    const solid=OBJ_SOLIDS.has(tx+','+ty)?true:(t==='G'?!gateOpen:!FLOOR.has(t));
     if(!solid)continue;
     const cx=Math.max(tx,Math.min(x,tx+1)),cy=Math.max(ty,Math.min(y,ty+1));
     const dx=x-cx,dy=y-cy;
@@ -730,7 +821,7 @@ function animFor(key,x,y){
 }
 function shadow(sx,sy,rx,ry){cx.fillStyle='rgba(10,16,6,0.30)';cx.beginPath();cx.ellipse(sx,sy,rx,ry,0,0,7);cx.fill()}
 function drawFloor(x,y,now){
-  const c=grid[y*64+x],px=(x-camX)*TILE,py=(y-camY)*TILE,h=hash(x,y);
+  const c=grid[y*MW+x],px=(x-camX)*TILE,py=(y-camY)*TILE,h=hash(x,y);
   let s;
   if(c==='d')s=spr.dirt[(h*3)|0];
   else if(c==='f')s=spr.forest[(h*3)|0];
@@ -821,15 +912,26 @@ function drawTall(c,x,y,now){
     cx.drawImage(spr.site,px,py,TILE,TILE);
     // corner posts only where the foundation itself corners
     const post=(cxp,cyp)=>{cx.fillStyle='#6b4a2a';cx.fillRect(cxp-3,cyp-9,6,11);cx.fillStyle='#54381e';cx.fillRect(cxp+1,cyp-9,2,11)};
-    if(grid[y*64+x-1]!=='N'&&grid[(y-1)*64+x]!=='N')post(px+3,py+9);
-    if(grid[y*64+x+1]!=='N'&&grid[(y-1)*64+x]!=='N')post(px+TILE-3,py+9);
-    if(grid[y*64+x-1]!=='N'&&grid[(y+1)*64+x]!=='N')post(px+3,py+TILE-2);
-    if(grid[y*64+x+1]!=='N'&&grid[(y+1)*64+x]!=='N')post(px+TILE-3,py+TILE-2);
+    if(grid[y*MW+x-1]!=='N'&&grid[(y-1)*MW+x]!=='N')post(px+3,py+9);
+    if(grid[y*MW+x+1]!=='N'&&grid[(y-1)*MW+x]!=='N')post(px+TILE-3,py+9);
+    if(grid[y*MW+x-1]!=='N'&&grid[(y+1)*MW+x]!=='N')post(px+3,py+TILE-2);
+    if(grid[y*MW+x+1]!=='N'&&grid[(y+1)*MW+x]!=='N')post(px+TILE-3,py+TILE-2);
   }
   else if(c==='n'){
     cx.drawImage(spr.bwall,px,py,TILE,TILE);
-    if(grid[(y-1)*64+x]!=='n')cx.drawImage(spr.broof,px,py-TILE*0.55,TILE,TILE*0.95);
+    if(grid[(y-1)*MW+x]!=='n')cx.drawImage(spr.broof,px,py-TILE*0.55,TILE,TILE*0.95);
   }
+}
+// Standing objects — the towns' chests and the wilds' notables —
+// drawn in the same y-sorted pass as trees and folk.
+function drawObj(o,now){
+  const kind=o[0],x=o[1],y=o[2],px=(x-camX)*TILE,py=(y-camY)*TILE,h=hash(x,y),sw=Math.sin(now*0.0009+h*30)*1.1;
+  if(kind===0)cx.drawImage(spr.chest,px,py,TILE,TILE);
+  else if(kind===1)cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
+  else if(kind===2)cx.drawImage(spr.ruin,px,py,TILE,TILE);
+  else if(kind===3)cx.drawImage(spr.chapel,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
+  else if(kind===4)cx.drawImage(spr.rock,px-TILE*0.15,py-TILE*0.3,TILE*1.3,TILE*1.3);
+  else cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
 }
 function drawPlant(pl,now){
   const[x,y,type,stage]=pl,px=(x-camX)*TILE,py=(y-camY)*TILE,u=TILE/48;
@@ -967,7 +1069,7 @@ function drawMonster(m,now){
   }
 }
 let particles=[];
-function initParticles(){particles=[];for(let i=0;i<30;i++)particles.push({x:Math.random()*64,y:Math.random()*64,ph:Math.random()*7,s:0.6+Math.random()*0.8,leaf:i%3===0})}
+function initParticles(){particles=[];for(let i=0;i<30;i++)particles.push({x:Math.random()*MW,y:Math.random()*MH,ph:Math.random()*7,s:0.6+Math.random()*0.8,leaf:i%3===0})}
 initParticles();
 let lastFrame=0;
 function frame(now){
@@ -979,10 +1081,10 @@ function frame(now){
   cx.setTransform(DPR,0,0,DPR,0,0);
   cx.fillStyle='#3f7a34';cx.fillRect(0,0,VW,VH);
   const vwT=VW/TILE,vhT=VH/TILE;
-  camX=vwT>=64?(64-vwT)/2:clamp(myPos.x-vwT/2,0,64-vwT);
-  camY=vhT>=64?(64-vhT)/2:clamp(myPos.y-vhT/2,0,64-vhT);
-  const x0=Math.max(0,Math.floor(camX)),x1=Math.min(63,Math.ceil(camX+vwT));
-  const y0=Math.max(0,Math.floor(camY)),y1=Math.min(63,Math.ceil(camY+vhT));
+  camX=vwT>=MW?(MW-vwT)/2:clamp(myPos.x-vwT/2,0,MW-vwT);
+  camY=vhT>=MH?(MH-vhT)/2:clamp(myPos.y-vhT/2,0,MH-vhT);
+  const x0=Math.max(0,Math.floor(camX)),x1=Math.min(MW-1,Math.ceil(camX+vwT));
+  const y0=Math.max(0,Math.floor(camY)),y1=Math.min(MH-1,Math.ceil(camY+vhT));
   ripeSet=new Set(S.or.map(a=>a[0]+','+a[1]));
   fgReady=new Set((S.fg||[]).filter(f=>f[3]).map(f=>f[0]+','+f[1]));
   ownedPlots=new Map(S.hs.map(h=>[h[0],h]));
@@ -999,8 +1101,11 @@ function frame(now){
   // y-sorted world: tall tiles, plantings, monsters, folk
   const R=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-    const c=grid[y*64+x];
+    const c=grid[y*MW+x];
     if('ToHBPSMNGnbOerc'.includes(c))R.push([y+1,0,c,x,y]);
+  }
+  for(const o of OBJL){
+    if(o[1]>=x0-2&&o[1]<=x1+2&&o[2]>=y0-2&&o[2]<=y1+2)R.push([o[2]+1,0.5,o]);
   }
   for(const h of S.hs)for(const pl of h[3]){
     if(pl[0]>=x0-1&&pl[0]<=x1+1&&pl[1]>=y0-1&&pl[1]<=y1+1)R.push([pl[1]+1,1,pl]);
@@ -1013,6 +1118,7 @@ function frame(now){
   R.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   for(const it of R){
     if(it[1]===0)drawTall(it[2],it[3],it[4],now);
+    else if(it[1]===0.5)drawObj(it[2],now);
     else if(it[1]===1)drawPlant(it[2],now);
     else if(it[1]===2)drawMonster(it[2],now);
     else if(it[1]===3){

@@ -107,6 +107,7 @@ async function waitPrompt(page, text, timeout = 9000) {
 async function planPath(page, tx, ty) {
   return page.evaluate(([gx, gy]) => {
     const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
+    const SOLID_OBJ = new Set(OBJL.map((o) => o[1] + ',' + o[2])); // chests & notables stand solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
     const prev = new Map([[key(sx, sy), null]]);
@@ -116,7 +117,7 @@ async function planPath(page, tx, ty) {
       if (x === gx && y === gy) break;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy, k = key(nx, ny);
-        if (!prev.has(k) && FLOOR.has(grid[ny * 64 + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+        if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
       }
     }
     if (!prev.has(key(gx, gy))) return null;
@@ -139,6 +140,12 @@ async function walkTo(page, tx, ty, timeout = 30000) {
   let path = await planPath(page, tx, ty);
   if (!path) throw new Error(`walkTo ${tx},${ty}: no route`);
   let wi = 0, planAt = Date.now();
+  // A hero's circle can wedge on a solid corner (post, chest) when
+  // the held keys only ever push toward the waypoint — a player's
+  // thumb wiggles free without thinking. Model the wiggle: if the
+  // hero has not moved in over a second, back off and strafe for a
+  // beat, then resume.
+  let anchor = null, anchorAt = 0, wiggle = null, wiggleUntil = 0;
   try {
     for (;;) {
       const p = await heroPos(page);
@@ -152,9 +159,20 @@ async function walkTo(page, tx, ty, timeout = 30000) {
         wi = 0; planAt = Date.now();
         continue;
       }
-      const dx = wp.x - p.x, dy = wp.y - p.y, d = Math.hypot(dx, dy) || 1;
-      await setKey('KeyD', dx / d > 0.35); await setKey('KeyA', dx / d < -0.35);
-      await setKey('KeyS', dy / d > 0.35); await setKey('KeyW', dy / d < -0.35);
+      const now = Date.now();
+      if (!anchor || Math.hypot(p.x - anchor.x, p.y - anchor.y) > 0.15) { anchor = p; anchorAt = now; }
+      else if (now - anchorAt > 1100 && now > wiggleUntil) {
+        const dx0 = wp.x - p.x, dy0 = wp.y - p.y, d0 = Math.hypot(dx0, dy0) || 1;
+        wiggle = { x: -dy0 / d0 - dx0 / d0 * 0.6, y: dx0 / d0 - dy0 / d0 * 0.6 }; // strafe + back off
+        wiggleUntil = now + 380;
+        anchorAt = now;
+      }
+      const dir = now < wiggleUntil && wiggle ? wiggle : (() => {
+        const dx = wp.x - p.x, dy = wp.y - p.y, d = Math.hypot(dx, dy) || 1;
+        return { x: dx / d, y: dy / d };
+      })();
+      await setKey('KeyD', dir.x > 0.35); await setKey('KeyA', dir.x < -0.35);
+      await setKey('KeyS', dir.y > 0.35); await setKey('KeyW', dir.y < -0.35);
       await sleep(90);
     }
   } finally {
@@ -172,7 +190,7 @@ const joyCenter = (page) => page.evaluate(() => {
 // a breadth-first search over the page's own map, so the stand tile is
 // genuinely walkable from here — the nearest source by real path, the
 // way a player reading the world would choose it.
-const forageStand = (page, ch, range) => page.evaluate(([want, rng]) => {
+const forageStand = (page, ch, range, skip) => page.evaluate(([want, rng, skipKey]) => {
   const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
   const start = [Math.floor(myPos.x), Math.floor(myPos.y)];
   const seen = new Set([start.join(',')]);
@@ -180,16 +198,16 @@ const forageStand = (page, ch, range) => page.evaluate(([want, rng]) => {
   while (q.length) {
     const [x, y] = q.shift();
     for (let ty = y - 2; ty <= y + 2; ty++) for (let tx = x - 2; tx <= x + 2; tx++) {
-      if (tx < 0 || ty < 0 || tx >= 64 || ty >= 64) continue;
-      if (grid[ty * 64 + tx] === want && Math.hypot(tx - x, ty - y) <= rng - 0.55) return { x: x + 0.5, y: y + 0.5 };
+      if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+      if (grid[ty * MW + tx] === want && (tx + ',' + ty) !== skipKey && Math.hypot(tx - x, ty - y) <= rng - 0.55) return { x: x + 0.5, y: y + 0.5, bx: tx, by: ty };
     }
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
-      if (!seen.has(k) && FLOOR.has(grid[ny * 64 + nx])) { seen.add(k); q.push([nx, ny]); }
+      if (!seen.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && FLOOR.has(grid[ny * MW + nx])) { seen.add(k); q.push([nx, ny]); }
     }
   }
   return null;
-}, [ch, range]);
+}, [ch, range, skip || '']);
 
 // Steer with the touch joystick along a planned route: one continuous
 // touch, re-aimed waypoint to waypoint, exactly as a thumb would
@@ -335,6 +353,145 @@ async function pulseJourney(browser) {
       ok(errors.length === 0, 'pulse (touch): no page errors' + (errors.length ? ' — ' + errors.join(' | ') : ''));
       await ctx.close();
     }
+  } finally {
+    server.kill('SIGTERM');
+  }
+}
+
+// The growing-world journey, on its own server: the Vale is
+// pre-filled with 24 settler homesteads (laid down in the database
+// the way real claims land there), so the next soul through the real
+// entry screen founds a town by arriving — then uses its chest, and
+// walks the road back to the Vale to read the board there.
+async function townsJourney(browser) {
+  const PORT3 = 3219;
+  const BASE3 = `http://localhost:${PORT3}`;
+  const DB3 = '/tmp/bfw-e2e-towns.db';
+  for (const f of [DB3, DB3 + '-wal', DB3 + '-shm']) { try { fs.unlinkSync(f); } catch { /* fresh */ } }
+  const env3 = {
+    ...process.env, PORT: String(PORT3), RP_ID: 'localhost',
+    ORIGIN: BASE3, DB_PATH: DB3, PULSE_INTERVAL_MS: '600000',
+  };
+  const boot = (stdio) => spawn('node', ['server.js'], { cwd: repo, env: env3, stdio });
+  const waitUp = async () => {
+    for (let i = 0; i < 60; i++) {
+      try { const r = await fetch(BASE3 + '/healthz'); if (r.ok) return; } catch { /* not yet */ }
+      await sleep(250);
+    }
+    throw new Error('towns server did not come up');
+  };
+  // First boot lays down the schema and founds the Vale; then the
+  // Vale's 24 plots are claimed in the database, as settlers would.
+  const first = boot('ignore');
+  await waitUp();
+  first.kill('SIGTERM');
+  await sleep(400);
+  const repoRequire = createRequire(path.join(repo, 'noop.js'));
+  const Database = repoRequire('better-sqlite3');
+  const db = new Database(DB3);
+  const insP = db.prepare('INSERT INTO players (name, color) VALUES (?, 100)');
+  const insH = db.prepare('INSERT INTO homesteads (plot_id, owner_id) VALUES (?, ?)');
+  for (let i = 0; i < 24; i++) {
+    const info = insP.run('Settler ' + (i + 1));
+    insH.run(i, info.lastInsertRowid);
+  }
+  db.close();
+
+  const server = boot(['ignore', 'pipe', 'pipe']);
+  server.stderr.on('data', (d) => process.stderr.write('[towns-server] ' + d));
+  try {
+    await waitUp();
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    watchConsole(page, errors);
+    await addAuthenticator(page);
+    await registerAndEnter(page, 'E2E Founder', 'wayfarer', BASE3);
+    // The newcomer wakes in the town their arrival founded.
+    await page.waitForFunction(() => S && S.me && S.me.tn === "Miller's Hollow", null, { timeout: 10000 });
+    const spawn = await heroPos(page);
+    ok(spawn.x > 88, `towns: the newcomer woke in the new town, east of the wilds (x=${spawn.x.toFixed(1)})`);
+    await page.screenshot({ path: path.join(shots, 'new-town.png') });
+    // Gather garden seeds from a bush in the new town. (A stand can
+    // be shadowed — a notable or an oak nearer the hero owns the
+    // prompt there — so walk on to the next bush if the first won't
+    // offer its fruit.)
+    let gathered = false, skip = '';
+    for (let attempt = 0; attempt < 4 && !gathered; attempt++) {
+      const stand = await forageStand(page, 'b', 1.9, skip);
+      ok(!!stand, 'towns: a berry bush grows in the new town');
+      if (!stand) break;
+      skip = stand.bx + ',' + stand.by;
+      await walkTo(page, stand.x, stand.y, 45000);
+      try {
+        await waitPrompt(page, 'Gather garden seeds', 3500);
+        gathered = true;
+      } catch { /* shadowed stand — try the next bush */ }
+    }
+    if (!gathered) throw new Error('towns: no bush would offer its fruit; last prompt: ' + (await promptText(page)));
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => S.me.sd[1] >= 1, null, { timeout: 8000 });
+    ok(true, 'towns: gathered garden seeds in the new town');
+    // Open the town's own chest, and leave the seeds in it.
+    const chest = await page.evaluate(() => {
+      let best = null;
+      for (const o of OBJL) {
+        if (o[0] !== 0) continue;
+        const d = Math.hypot(o[1] + 0.5 - myPos.x, o[2] + 0.5 - myPos.y);
+        if (!best || d < best.d) best = { x: o[1], y: o[2], d };
+      }
+      return best;
+    });
+    await walkTo(page, chest.x + 0.5, chest.y + 1.5, 45000);
+    await waitPrompt(page, 'community chest');
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
+    const chestTitle = await page.textContent('#chestTitle');
+    ok(chestTitle.includes("Miller's Hollow"), 'towns: the chest names its town — ' + chestTitle.trim());
+    await page.click('#chestRows [data-give="garden"]');
+    await page.waitForFunction(
+      () => document.getElementById('chestRows').textContent.includes('chest holds 1')
+        && document.getElementById('chestLedger').textContent.includes('E2E Founder'),
+      null, { timeout: 8000 });
+    ok(true, 'towns: gave a seed to the new town’s chest; the ledger names the giver');
+    await page.click('#chestClose');
+    // Walk the road west to the Vale, sampling the road as it goes —
+    // a position in the wilds strip proves the walk, not a teleport.
+    const samples = [];
+    let roadShot = false;
+    const sampler = (async () => {
+      for (let i = 0; i < 500; i++) {
+        const p = await heroPos(page).catch(() => null);
+        if (p) {
+          samples.push(p.x);
+          if (!roadShot && p.x > 66 && p.x < 86) {
+            roadShot = true;
+            await page.screenshot({ path: path.join(shots, 'road.png') });
+          }
+        }
+        await sleep(200);
+      }
+    })();
+    try {
+      await walkTo(page, 29.5, 27.5, 150000); // beside the Vale's board post
+    } catch (e) {
+      const tail = [];
+      for (let i = 0; i < 12; i++) { const p = await heroPos(page).catch(() => null); if (p) tail.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); await sleep(250); }
+      const ms = await page.evaluate(() => S.ms.map((m) => m[1] + '@' + m[3].toFixed(1) + ',' + m[4].toFixed(1))).catch(() => []);
+      console.log('road-walk stuck; hero tail:', tail.join(' '), '| monsters near:', ms.join(' '));
+      throw e;
+    }
+    sampler.catch(() => {});
+    ok(samples.some((x) => x > 64 && x < 88), 'towns: the road crossed the wilds strip on foot');
+    ok(roadShot, 'towns: screenshot taken on the road');
+    await page.waitForFunction(() => S.me.tn === 'The Vale', null, { timeout: 10000 });
+    ok(true, 'towns: the HUD names the Vale on arrival');
+    await waitPrompt(page, 'Read the notice board');
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('#board', { state: 'visible', timeout: 8000 });
+    ok(true, 'towns: the shared board opened at the Vale’s post');
+    ok(errors.length === 0, 'towns: no page errors' + (errors.length ? ' — ' + errors.join(' | ') : ''));
+    await ctx.close();
   } finally {
     server.kill('SIGTERM');
   }
@@ -501,6 +658,8 @@ async function main() {
       }
       // ---------- the pulse regression: revalidation must not freeze ----------
       await pulseJourney(browser);
+      // ---------- the growing world: founding, chest, the road ----------
+      await townsJourney(browser);
     } finally {
       await browser.close();
     }

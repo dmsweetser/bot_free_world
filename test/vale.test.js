@@ -160,28 +160,26 @@ test('orchard fruit: acorns come only from ripe orchard trees', async (t) => {
   a.conn.ws.close();
 });
 
-test('village project: carry bundles from pile to site until the barn stands', async (t) => {
+test('the raising is retired: the pile is scenery, and no bundle is carried', async (t) => {
   const { handle, base, wsBase } = await startTestServer({ projectGoal: 2 });
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Builder');
   const { tileAt, project } = handle.internals;
-  assert.equal(tileAt(33, 24), 'N'); // the barn site, unbuilt
-  for (let trip = 1; trip <= 2; trip++) {
-    Object.assign(a.p, { x: 31, y: 25 }); a.p.face = { x: 1, y: 0 }; // beside the pile, facing it
-    act(a.conn);
-    await waitFor(() => a.p.carry === true);
-    await sleep(300);
-    Object.assign(a.p, { x: 32, y: 24 }); a.p.face = { x: 1, y: 0 }; // beside the site, facing it
-    act(a.conn);
-    await waitFor(() => project().progress === trip);
-    await sleep(300);
+  assert.equal(tileAt(33, 24), 'N'); // the barn site, as it ever was
+  // Beside the material pile, Use now only tells the pile's story —
+  // the Vale's communal heart moved to the chest on the green.
+  // (Rest every forage source first, so no gather prompt can pre-empt it.)
+  for (const k of handle.internals.forageReady.keys()) {
+    handle.internals.forageReady.set(k, Date.now() + 3_600_000);
   }
-  assert.ok(project().done_at, 'the barn is finished');
-  assert.equal(tileAt(33, 24), 'n'); // …and the world visibly changed
-  const contributors = handle.store.contributors(project().id);
-  assert.equal(contributors.length, 1);
-  assert.equal(contributors[0].trips, 2);
-  assert.ok(handle.store.getPlayer(a.p.id).renown >= 20, 'two trips of standing');
+  Object.assign(a.p, { x: 31, y: 25 }); a.p.face = { x: 1, y: 0 };
+  const notesBefore = a.conn.msgs.filter((m) => m.t === 'note').length;
+  act(a.conn);
+  await waitFor(() => a.conn.msgs.filter((m) => m.t === 'note').length > notesBefore
+    && a.conn.msgs.some((m) => m.t === 'note' && /material pile|chest/i.test(m.text)));
+  assert.equal(project().progress, 0, 'no bundle was laid — the project no longer advances');
+  assert.equal(project().done_at, null);
+  assert.equal(tileAt(33, 24), 'N', 'the barn site is unchanged');
   a.conn.ws.close();
 });
 
