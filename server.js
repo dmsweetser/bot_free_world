@@ -1414,7 +1414,7 @@ function createServer(overrides = {}) {
     }
     for (const z of zones) {
       objSolids.add(z.lair.x + ',' + z.lair.y);
-      objList.push([OBJ_KIND.lair, z.lair.x, z.lair.y, z.name]);
+      objList.push([OBJ_KIND.lair, z.lair.x, z.lair.y, z.name, z.alphaKind]);
     }
     // The Stone of the Promise stands in the founding Vale alone —
     // one stone, one promise, no matter how far the world grows.

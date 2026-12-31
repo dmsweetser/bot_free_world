@@ -1619,7 +1619,38 @@ function drawObj(o,now){
   else if(kind===2)cx.drawImage(spr.ruin,px,py,TILE,TILE);
   else if(kind===3)cx.drawImage(spr.chapel,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
   else if(kind===4)cx.drawImage(spr.rock,px-TILE*0.15,py-TILE*0.3,TILE*1.3,TILE*1.3);
-  else if(kind===6)cx.drawImage(spr.lair,px,py,TILE,TILE);
+  else if(kind===6){cx.drawImage(spr.lair,px,py,TILE,TILE);
+    // a lair wears its tenant's habits (Inc 6): the fifth field
+    // names the alpha kind that holds it, and the ground tells
+    // you who lives here before you ever see them
+    const ak=o[4],mx=px+TILE*0.5,my=py+TILE*0.86,j1=(h-0.5)*6,j2=(hash(x*3,y*7)-0.5)*6;
+    const bone=(bx,by,an,len)=>{cx.strokeStyle='#e5dfca';cx.lineWidth=2.6;cx.lineCap='round';cx.beginPath();cx.moveTo(bx-Math.cos(an)*len,by-Math.sin(an)*len);cx.lineTo(bx+Math.cos(an)*len,by+Math.sin(an)*len);cx.stroke();dot(bx-Math.cos(an)*len,by-Math.sin(an)*len,2.2,'#e5dfca');dot(bx+Math.cos(an)*len,by+Math.sin(an)*len,2.2,'#e5dfca')};
+    if(ak===0){ // goblin leavings: a broken spear, a bone pile, green spoor
+      pLine(cx,px+TILE*0.16,py+TILE*0.92,px+TILE*0.24,py+TILE*0.52,'#715b45',2.6);
+      tri(px+TILE*0.22,py+TILE*0.4,px+TILE*0.3,py+TILE*0.52,px+TILE*0.2,py+TILE*0.55,'#b2bbc4');
+      bone(px+TILE*0.8+j1,my,0.4,7);bone(px+TILE*0.86+j2,my+4,-0.3,5.5);
+      dot(px+TILE*0.42,my+3,1.8,'rgba(70,140,60,0.65)');dot(px+TILE*0.55,my+6,1.5,'rgba(70,140,60,0.65)');dot(px+TILE*0.36,my+7,1.3,'rgba(70,140,60,0.65)');
+    }else if(ak===1){ // the wolf's comings and goings, printed in the dust
+      cx.fillStyle='rgba(30,24,16,0.55)';
+      for(let i=0;i<4;i++){const bx=mx-TILE*0.3+i*TILE*0.17+j1*(i%2?1:-1),by=my-TILE*0.02+i*TILE*0.055;
+        cx.beginPath();cx.ellipse(bx,by,3.4,4.4,0.3,0,7);cx.fill();
+        for(const td of[-3.4,0,3.4])dot(bx+td,by-5.4,1.25,'rgba(30,24,16,0.55)')}
+      bone(px+TILE*0.82+j2,my+2,0.9,8);
+    }else if(ak===2){ // the Widow's housekeeping: webs out, cocoons by the door
+      cx.strokeStyle='rgba(235,238,245,0.5)';cx.lineWidth=1.4;
+      for(const[ex,ey]of[[0.06,0.98],[0.3,1.0],[0.94,0.98],[0.72,1.0]]){cx.beginPath();cx.moveTo(px+TILE*0.5,py+TILE*0.3);cx.lineTo(px+TILE*ex,py+TILE*ey);cx.stroke()}
+      cx.beginPath();cx.arc(px+TILE*0.28,py+TILE*0.62,TILE*0.13,0.5,2.4);cx.stroke();
+      cx.beginPath();cx.arc(px+TILE*0.74,py+TILE*0.6,TILE*0.11,0.8,2.7);cx.stroke();
+      pEll(cx,px+TILE*0.88,py+TILE*0.66,5,7.5,'#cfc8b4');pEll(cx,px+TILE*0.12,py+TILE*0.72,4,6,'#c2bba6');
+    }else if(ak===3){ // a troll's doorstep: boulders, a great bone, the club left leaning
+      pCirc(cx,px+TILE*0.14,py+TILE*0.8,8.5,'#788697');pCirc(cx,px+TILE*0.9,py+TILE*0.84,6.5,'#66727f');
+      dot(px+TILE*0.11,py+TILE*0.76,1.8,'rgba(255,255,255,0.25)');dot(px+TILE*0.88,py+TILE*0.8,1.4,'rgba(255,255,255,0.25)');
+      bone(mx+j1,my+3,0.12,11);
+      cx.save();cx.translate(px+TILE*0.8,py+TILE*0.62);cx.rotate(0.5);cx.fillStyle='#583f26';cx.fillRect(-2.4,-16,4.8,20);pCirc(cx,0,-18,5,'#583f26');cx.restore();
+    }else{ // unnamed country: old bones and stones, by the hash
+      bone(mx-10+j1,my,0.5,6);pCirc(cx,px+TILE*0.84,py+TILE*0.86,5,'#788697');dot(px+TILE*0.2,my+4,1.6,'rgba(52,40,26,0.5)');
+    }
+  }
   else if(kind===7)cx.drawImage(spr.promise,px,py-TILE*0.5,TILE,TILE*1.5);
   else if(kind===8){cx.drawImage(spr.bundle,px,py,TILE,TILE);
     if(o[3]){cx.font='600 11px system-ui';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(10,14,6,0.65)';const bt=o[3]+'’s bundle';cx.strokeText(bt,px+TILE/2,py+1);cx.fillStyle='#ffe9a8';cx.fillText(bt,px+TILE/2,py+1)}}
@@ -2153,23 +2184,43 @@ cx.restore();
 function dot(x,y,r,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
 function ell(x,y,rx,ry,rot,c){cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,rx,ry,rot||0,0,7);cx.fill()}
 function tri(x1,y1,x2,y2,x3,y3,c){cx.fillStyle=c;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.lineTo(x3,y3);cx.closePath();cx.fill()}
+// Hit feedback (final phase, Inc 6): when the wire says a beast's
+// hp fell, it flashes and knocks — the blow must be SEEN landing.
+// The ledger is keyed by monster idx; positions and hp arrive on
+// the state feed, so the flash is read off hp deltas, nothing more.
+const mHit=new Map();
 function drawMonster(m,now){
 let sx=(m.x-camX)*TILE,sy=(m.y+0.38-camY)*TILE;
 const u=TILE/48*(m.name?1.32:1); // an alpha stands larger than its kin
 const a=animFor('m'+m.idx,m.x,m.y),ph=a.phase,v=m.variant||0;
-if(m.name){ // an alpha carries its renown as a warmth in the air — two flat paper rings now
-  cx.fillStyle='rgba(255,190,84,0.05)';
-  cx.beginPath();cx.arc(sx,sy-20*u,(m.kind===3?52:38)*u,0,7);cx.fill();
-  cx.fillStyle='rgba(255,190,84,0.08)';
-  cx.beginPath();cx.arc(sx,sy-20*u,(m.kind===3?52:38)*u*0.62,0,7);cx.fill();
+let hh=mHit.get(m.idx);
+if(!hh){if(mHit.size>600)mHit.clear();hh={hp:m.hp,at:0,dx:1,dy:0};mHit.set(m.idx,hh)}
+if(m.hp<hh.hp){hh.at=now;let dx=m.x-(myPos?myPos.x:m.x),dy=m.y-(myPos?myPos.y:m.y);const dl=Math.hypot(dx,dy);if(dl>0.01){hh.dx=dx/dl;hh.dy=dy/dl}}
+hh.hp=m.hp;
+let flash=0;
+if(hh.at&&now-hh.at<130){const age=now-hh.at,k=Math.sin(age/130*Math.PI);sx+=hh.dx*2.2*k;sy+=hh.dy*2.2*k;flash=1-age/130}
+if(m.name){ // an alpha stands in disturbed earth, its renown a warmth in the air — the rings breathe now
+  const rr=(m.kind===3?30:22)*u,rot=m.idx*1.31;
+  cx.strokeStyle='rgba(52,40,26,0.45)';cx.lineWidth=2.4*u;
+  for(let i=0;i<9;i++){const an=rot+i*0.72;cx.beginPath();cx.ellipse(sx,sy+2*u,rr,rr*0.34,0,an,an+0.34);cx.stroke()}
+  cx.fillStyle='rgba(52,40,26,0.4)';
+  for(let i=0;i<5;i++){const an=rot+i*1.7;dot(sx+Math.cos(an)*rr*0.8,sy+2*u+Math.sin(an)*rr*0.27,1.5*u,'rgba(52,40,26,0.4)')}
+  const pu=1+0.07*Math.sin(now*0.0022+m.idx*2.3),pa=0.5+0.5*Math.sin(now*0.0022+m.idx*2.3+1.2);
+  cx.fillStyle=`rgba(255,190,84,${0.04+0.025*pa})`;
+  cx.beginPath();cx.arc(sx,sy-20*u,(m.kind===3?52:38)*u*pu,0,7);cx.fill();
+  cx.fillStyle=`rgba(255,190,84,${0.065+0.03*pa})`;
+  cx.beginPath();cx.arc(sx,sy-20*u,(m.kind===3?52:38)*u*0.62*pu,0,7);cx.fill();
 }
-// a beast at striking distance dips toward its prey, again and again
+// a beast at striking distance winds up before it strikes: a
+// crouch back, held a breath, then the lunge — the telegraph a
+// player learns to read and step out of
 if(myPos){const dx=myPos.x-m.x,dy=myPos.y-m.y,d=Math.hypot(dx,dy);
-  if(d>0.01&&d<1.6){const dip=Math.abs(Math.sin(now*0.009+m.idx*1.7))*2*u;sx+=dx/d*dip;sy+=dy/d*dip}}
+  if(d>0.01&&d<1.6){const s=Math.sin(now*0.009+m.idx*1.7);
+  const dip=(Math.pow(0.5+0.5*s,3)*2.6-Math.pow(0.5-0.5*s,2)*0.9)*u;sx+=dx/d*dip;sy+=dy/d*dip}}
 cx.save();cx.translate(sx,sy);
 if(m.kind===0){ // goblin — spearman, brute, and sneak
   const skins=['#368438','#2b6b2d','#28512f'],faces=['#46a146','#3c863e','#315832'];
-  const g=u*(v===1?1.16:1),bob=(a.moving?Math.abs(Math.sin(ph))*1.6*g:0)+(v===2?2.4*u:0),stride=a.moving?Math.sin(ph)*2.6*g:0;
+  const g=u*(v===1?1.22:1.06),bob=(a.moving?Math.abs(Math.sin(ph))*1.6*g:0)+(v===2?2.4*u:0),stride=a.moving?Math.sin(ph)*2.6*g:0;
   if(a.moving)cx.rotate(Math.sin(ph)*0.07); // the goblin waddle: a scamp's rock
   shadow(0,0,10*g,3.6*g);
   cx.fillStyle='#322519';cx.fillRect(-5.5*g+stride*0.5,-6*g-bob*0.3,3.4*g,6*g);cx.fillRect(2.1*g-stride*0.5,-6*g-bob*0.3,3.4*g,6*g);
@@ -2196,6 +2247,8 @@ if(m.kind===0){ // goblin — spearman, brute, and sneak
   pEll(cx,-2.6*g,-24.2*g-bob,1.5*g,2*g,'#ffb63e');pEll(cx,2.6*g,-24.2*g-bob,1.5*g,2*g,'#ffb63e'); // amber eyes
   dot(-2.6*g,-24*g-bob,0.6*g,'#14100c');dot(2.6*g,-24*g-bob,0.6*g,'#14100c');
   if(v===1){cx.fillStyle='rgba(0,0,0,0.28)';cx.beginPath();cx.roundRect(-4.8*g,-21*g-bob,9.6*g,3.6*g,1.4*g);cx.fill(); // the brute's jaw, and the tusks in it
+  cx.strokeStyle='#45301c';cx.lineWidth=1.7*g;cx.beginPath();cx.moveTo(-6.6*g,-26.6*g-bob);cx.lineTo(3.2*g,-17.8*g-bob);cx.stroke(); // the jaw strap, leather over the jaw, brass-studded
+  dot(0.2*g,-21.6*g-bob,0.95*g,'#d9ba25');
   tri(-3.6*g,-18.2*g-bob,-2.3*g,-18.2*g-bob,-3*g,-20.4*g-bob,'#e2ded1');tri(2.3*g,-18.2*g-bob,3.6*g,-18.2*g-bob,3*g,-20.4*g-bob,'#e2ded1');
   pCirc(cx,8*g,-21*g-bob,4*g,'#5e6b7a'); // the brute's iron shoulder pad
   }else{cx.strokeStyle='rgba(16,24,8,0.6)';cx.lineWidth=0.9*g;cx.beginPath();cx.moveTo(-1.8*g,-20*g-bob);cx.lineTo(2*g,-20.2*g-bob);cx.stroke()}
@@ -2222,7 +2275,7 @@ if(m.kind===0){ // goblin — spearman, brute, and sneak
   shadow(0,0,14*u,3.6*u);
   const bob=a.moving?Math.abs(Math.sin(ph*1.6))*0.7*u:0,wag=Math.sin(now*0.005+m.idx*2.1)*(a.moving?1.6:2.6)*u;
   if(a.moving)cx.rotate(Math.sin(ph*1.6)*0.035); // the wolf's scuttle: a low, quick rock
-  pLine(cx,-12*u,-14*u-bob,-18*u,-11*u-bob+wag,coats[1],3.6*u); // the tail, behind all: thick, curved, alive
+  pLine(cx,-12*u,-14*u-bob,-18*u,-11*u-bob+wag,coats[1],4.2*u); // the tail, behind all: thick, curved, alive
   pCirc(cx,-18*u,-11*u-bob+wag,2*u,coats[2]);
   const leg=(lx,p2,far)=>{ // legs in two reaches, trotting in diagonal pairs
   const sw2=a.moving?Math.sin(p2)*3*u:0,li=a.moving?Math.max(0,Math.sin(p2))*1.3*u:0;
@@ -2231,6 +2284,7 @@ if(m.kind===0){ // goblin — spearman, brute, and sneak
   };
   leg(-8.5,ph*1.6+Math.PI,true);leg(7.5,ph*1.6,true);leg(-6,ph*1.6,false);leg(9.5,ph*1.6+Math.PI,false);
   pEll(cx,0,-12.5*u-bob,13.5*u,6.4*u,coats[0]); // the body, one flat paper length
+  ell(-1*u,-17.6*u-bob,9*u,2*u,0,['rgba(235,240,244,0.20)','rgba(190,205,220,0.15)','rgba(235,240,244,0.18)'][v]); // the lit spine — a wolf reads by its back first
   ell(-1*u,-9.4*u-bob,10*u,3.4*u,0,coats[2]); // the paler belly
   if(v===0)ell(-2*u,-15.8*u-bob,8*u,2.8*u,0,'rgba(70,70,78,0.5)'); // the grey's dark saddle
   if(v===2){cx.strokeStyle='rgba(232,228,216,0.8)';cx.lineWidth=1.4*u; // the old one's scars, pale across flank and muzzle
@@ -2252,17 +2306,22 @@ if(m.kind===0){ // goblin — spearman, brute, and sneak
   const pal=[['#4b3c2c','#3d3022','#30251b'],['#221e2b','#16131a','#0c0a10'],['#372b47','#2c2035','#22192d']][v];
   shadow(0,0,11*u,3.4*u);
   if(a.moving)cx.rotate(Math.sin(ph*2.2)*0.03); // the spider's scuttle
-  for(let i=0;i<4;i++)for(const sd of[-1,1]){ // eight legs in two reaches each, stepping in turn
+  cx.scale(1.08,1.08); // presence: the thinnest beast in the Vale stands a little larger now
+  for(let i=0;i<4;i++)for(const sd of[-1,1]){ // eight legs, each in two reaches with a knee between — the articulation is the menace
   const st=Math.sin(ph*1.8+i*1.7+sd*0.9)*(a.moving?1:0.25),yy=-(15.5-i*2.6)*u;
   const kx=sd*(11.5-i*0.7)*u,ky=yy-4.6*u+Math.abs(st)*0.8*u,fx2=sd*(16-i*0.9)*u,fy2=-0.5*u-st*1.6*u;
-  cx.strokeStyle=pal[2];cx.lineWidth=2.2*u;cx.lineCap='round';
-  cx.beginPath();cx.moveTo(sd*4.5*u,yy);cx.lineTo(kx,ky);cx.lineTo(fx2,fy2);cx.stroke();
+  cx.lineCap='round';
+  cx.strokeStyle=pal[1];cx.lineWidth=2.7*u;
+  cx.beginPath();cx.moveTo(sd*4.5*u,yy);cx.lineTo(kx,ky);cx.stroke(); // the upper reach, body-dark
+  cx.strokeStyle=pal[2];cx.lineWidth=2.3*u;
+  cx.beginPath();cx.moveTo(kx,ky);cx.lineTo(fx2,fy2);cx.stroke(); // the lower reach, darker still
+  dot(kx,ky,1.15*u,pal[0]); // the knee, a knuckle of shell
   if(v===2)dot(kx,ky,1*u,'#b42f24'); // red at the Widow's joints
   }
   const pulse=1+0.03*Math.sin(now*0.003+m.idx*1.3);
-  pCirc(cx,-6*u,-11*u,7.6*u*pulse,pal[0]); // the great round abdomen
+  pCirc(cx,-6*u,-11*u,8.3*u*pulse,pal[0]); // the great round abdomen
   ell(-8.4*u,-15*u,3*u,1.9*u,-0.6,'rgba(255,255,255,0.14)'); // its sheen, one flat fleck
-  if(v===0){for(const[dx,dy]of[[-9,-13],[-4.5,-15],[-7,-8.5],[-3,-10.5],[-10,-10]])dot(dx*u,dy*u,0.95*u,'rgba(30,20,12,0.55)');
+  if(v===0){for(const[dx,dy]of[[-9,-13],[-4.5,-15],[-7,-8.5],[-3,-10.5],[-10,-10]])dot(dx*u,dy*u,1.15*u,'rgba(30,20,12,0.55)');
   }else if(v===1){cx.strokeStyle='rgba(150,130,255,0.35)';cx.lineWidth=1.8*u;
   cx.beginPath();cx.arc(-6*u,-11*u,5.6*u,Math.PI*1.05,Math.PI*1.6);cx.stroke();
   }else{tri(-9.4*u,-15.2*u,-2.6*u,-15.2*u,-6*u,-11.6*u,'#b42f24');tri(-9.4*u,-7.6*u,-2.6*u,-7.6*u,-6*u,-11*u,'#b42f24')} // the Widow's hourglass
@@ -2328,7 +2387,18 @@ if(m.kind===0){ // goblin — spearman, brute, and sneak
   cx.restore();
 }
 cx.restore();
-const barOff=m.kind===3?66:(m.kind===0&&v===1)?44:36; // clear of ears, crowns, and the brute's brow
+if(flash>0){ // the blow, seen: a paper starburst at the beast's chest, white-hot in a red edge
+  const fy=sy-(m.kind===3?30:20)*u,fr=(9+7*(1-flash))*u;
+  cx.globalAlpha=flash*0.9;
+  cx.beginPath();
+  for(let i=0;i<8;i++){const an=i*Math.PI/4+0.4,r=i%2?fr*0.45:fr;const px2=sx+Math.cos(an)*r,py2=fy+Math.sin(an)*r;i?cx.lineTo(px2,py2):cx.moveTo(px2,py2)}
+  cx.closePath();cx.fillStyle='#ff5a3c';cx.fill();
+  cx.beginPath();
+  for(let i=0;i<8;i++){const an=i*Math.PI/4+0.4,r=(i%2?fr*0.45:fr)*0.55;const px2=sx+Math.cos(an)*r,py2=fy+Math.sin(an)*r*0.55;i?cx.lineTo(px2,py2):cx.moveTo(px2,py2)}
+  cx.closePath();cx.fillStyle='#fff3e8';cx.fill();
+  cx.globalAlpha=1;
+}
+const barOff=m.kind===3?(m.name?74:66):(m.kind===0&&v===1)?44:36; // clear of ears, crowns, and the brute's brow — Boulderback's crown (74) stands tallest of all
 if(m.hp<100){
   cx.fillStyle='#40282a';cx.fillRect(sx-11*u,sy-barOff*u,22*u,3*u);
   cx.fillStyle='#c25656';cx.fillRect(sx-11*u,sy-barOff*u,22*u*m.hp/100,3*u);
