@@ -1339,6 +1339,7 @@ function createServer(overrides = {}) {
   app.get('/healthz', (req, res) => res.json({ ok: true }));
   app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/author', (req, res) => res.sendFile(path.join(publicDir, 'author.html')));
+  app.get('/privacy', (req, res) => res.sendFile(path.join(publicDir, 'privacy.html')));
 
   // Register: create a character bound to a fresh passkey.
   app.post('/auth/register/start', (req, res) => {

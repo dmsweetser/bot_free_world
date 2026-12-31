@@ -9,6 +9,24 @@ user verification — a passkey plus a human's biometric or PIN. No
 passwords, no email codes, no API keys, no session-cookie route. No
 body, no entry.
 
+## Read the code — and exactly what we keep
+
+The whole game — client and server — is published in this repository so
+anyone can read it and check how the world works. **All rights are
+reserved: no license is granted.** Reading is welcome; copying,
+modifying, or reusing the code is not permitted. The game itself is the
+domain — [botfreeworld.com](https://botfreeworld.com) — the code here is
+just how it works. The moat was never the source; it is the place, and
+the trust.
+
+Privacy is part of the design, and it is written down in full at
+**[botfreeworld.com/privacy](https://botfreeworld.com/privacy)**: every
+table the server keeps, what a passkey does and does not share, the
+five-minute presence check that stores nothing, the one cookieless
+counter (GoatCounter), the honest paragraph about server logs, and how
+to have your hero deleted. Short version: no email, no real names, no
+passwords, no payment details, nothing sold.
+
 ## The place
 
 - **The Vale** is a 64×64 tile world: a village green with round-door
