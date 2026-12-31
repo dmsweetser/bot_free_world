@@ -51,18 +51,133 @@ const CLASSES = {
   gardener:   { hp: 24, atk: 6,  def: 2, speed: 4.6, luck: 1.6 }, // modest, luckier drops
 };
 const CLASS_NAMES = Object.keys(CLASSES);
-const WEAPONS = [
-  { name: 'Hedge Knife', bonus: 0 },
-  { name: "Huntsman's Blade", bonus: 3 },
-  { name: 'Bright Sword', bonus: 6 },
-  { name: 'Star-forged Blade', bonus: 10 },
+// ---------------------------------------------------------------------------
+// Phase C: gear is a catalog of named things, each with its own stats
+// and its own law. `cls` is the class mark — null means any class may
+// bear it; otherwise the mark is law and the refusal states it. The
+// wire carries def indices, so ORDER HERE IS A WIRE FORMAT — append,
+// never reorder. (The old tier names survive as defs of their own, so
+// the migration in the store hands every hero the named blade their
+// tier always meant.)
+// ---------------------------------------------------------------------------
+const WEAPON_DEFS = [
+  { id: 'hedge-knife',        name: 'Hedge Knife',        kind: 'blade',   dmg: 0,  cd: 350, reach: 1.55, cls: null },
+  { id: 'woodmans-hatchet',    name: "Woodman's Hatchet",  kind: 'hatchet', dmg: 2,  cd: 280, reach: 1.45, cls: null },
+  { id: 'vale-longknife',      name: 'Vale Longknife',     kind: 'blade',   dmg: 3,  cd: 330, reach: 1.6,  cls: null },
+  { id: 'huntsmans-blade',     name: "Huntsman's Blade",   kind: 'blade',   dmg: 4,  cd: 340, reach: 1.6,  cls: null },
+  { id: 'shepherds-crook',     name: "Shepherd's Crook",   kind: 'crook',   dmg: 3,  cd: 380, reach: 2.05, cls: ['gardener', 'lorekeeper'] },
+  { id: 'thornwood-staff',     name: 'Thornwood Staff',    kind: 'staff',   dmg: 6,  cd: 520, reach: 1.85, cls: ['lorekeeper'] },
+  { id: 'bright-sword',        name: 'Bright Sword',       kind: 'blade',   dmg: 6,  cd: 360, reach: 1.65, cls: null },
+  { id: 'wardens-broadsword',  name: "Warden's Broadsword", kind: 'blade',  dmg: 8,  cd: 480, reach: 1.7,  cls: ['warden'] },
+  { id: 'star-forged-blade',   name: 'Star-forged Blade',  kind: 'blade',   dmg: 10, cd: 400, reach: 1.7,  cls: ['warden', 'wayfarer'] },
+  { id: 'sling',               name: 'Sling',              kind: 'sling',   dmg: 2,  cd: 450, range: 6,  ranged: true, ammo: null,    cls: null },
+  { id: 'short-bow',           name: 'Short Bow',          kind: 'bow',     dmg: 5,  cd: 550, range: 8,  ranged: true, ammo: 'arrow', cls: ['wayfarer', 'warden'] },
+  { id: 'long-bow',            name: 'Long Bow',           kind: 'longbow', dmg: 8,  cd: 800, range: 11, ranged: true, ammo: 'arrow', cls: ['wayfarer'] },
 ];
-const ARMOR = [
-  { name: 'Cloth Coat', bonus: 0 },
-  { name: 'Leather Jerkin', bonus: 2 },
-  { name: 'Ring-mail', bonus: 4 },
-  { name: 'Star-silver Mail', bonus: 7 },
+const ARMOR_DEFS = [
+  { id: 'cloth-coat',       name: 'Cloth Coat',        def: 0, spd: 0,     cls: null },
+  { id: 'leather-jerkin',   name: 'Leather Jerkin',    def: 2, spd: 0,     cls: null },
+  { id: 'padded-gambeson',  name: 'Padded Gambeson',   def: 3, spd: 0,     cls: null },
+  { id: 'lorekeepers-robe', name: "Lorekeeper's Robe", def: 1, spd: 0,     cls: ['lorekeeper'], lore: true },
+  { id: 'ring-mail',        name: 'Ring Mail',         def: 4, spd: -0.25, cls: ['warden', 'wayfarer'] },
+  { id: 'star-silver-mail', name: 'Star-silver Mail',  def: 7, spd: -0.35, cls: ['warden'] },
 ];
+const WEAPON_BY_ID = Object.fromEntries(WEAPON_DEFS.map((d, i) => [d.id, { ...d, idx: i }]));
+const ARMOR_BY_ID = Object.fromEntries(ARMOR_DEFS.map((d, i) => [d.id, { ...d, idx: i }]));
+const FISTS = { id: 'bare-hands', name: 'Bare Hands', kind: 'blade', dmg: 0, cd: 420, reach: 1.35, cls: null, idx: -1 };
+const NO_ARMOR = { id: 'no-armor', name: 'No Armor', def: 0, spd: 0, cls: null, idx: -1 };
+const CLASS_FULL = { wayfarer: 'Wayfarer', lorekeeper: 'Lorekeeper', warden: 'Warden', gardener: 'Gardener' };
+// The law, stated the way the Vale states it.
+const lawOf = (def) => (def.cls ? def.cls.map((c) => CLASS_FULL[c]).join(' and ') + ' only' : 'Any class may bear it');
+const mayBear = (def, cls) => !def.cls || def.cls.includes(cls);
+
+// Kits (Baldur's Gate 2 style: a class is a law, a kit is a life) and
+// the boons a kit offers at levels 2, 3, and 4 — one of two, chosen,
+// permanent. Boons are built from one shared vocabulary of effects:
+//   road (path speed) · speed · forage (yield) · luck (drops) · water
+//   (watering strength) · haste (swing cooldown) · bow (range) ·
+//   deter (monster aggro) · placexp (standing from place-actions) ·
+//   chest (giving standing) · cache (notable/lair finds) · orchard
+//   (fruit yield) · lore (standing from plaques) · ward (defense)
+const KITS = {
+  wayfarer: [
+    { id: 'pathfinder', name: 'Pathfinder', desc: 'Roads, sight, and speed — the far corners are home.' },
+    { id: 'wildbow', name: 'Wildbow', desc: 'The bow, the wilds, and a steady hand.' },
+  ],
+  warden: [
+    { id: 'thorns', name: 'Oath of Thorns', desc: 'Hold ground. Nothing passes you.' },
+    { id: 'roads', name: 'Oath of Roads', desc: 'Patrol the roads; the wilds learn your step.' },
+  ],
+  lorekeeper: [
+    { id: 'chronicler', name: 'Chronicler', desc: 'Lore and standing — what is remembered, grows.' },
+    { id: 'star-reader', name: 'Star-reader', desc: 'Notables, caches, and the far places.' },
+  ],
+  gardener: [
+    { id: 'orchard-keeper', name: 'Orchard-keeper', desc: 'Trees, acorns, and patience.' },
+    { id: 'herbalist', name: 'Herbalist', desc: 'Forage and seeds — the wild garden provides.' },
+  ],
+};
+const B = (id, name, desc, fx) => ({ id, name, desc, fx });
+const BOONS = {
+  pathfinder: [
+    [B('roadwise', 'Roadwise', 'Swifter on every path and bridge.', { road: 0.3 }), B('trailcraft', 'Trailcraft', 'The wilds notice you later.', { deter: 1 })],
+    [B('long-strides', 'Long Strides', 'A longer, easier stride everywhere.', { speed: 0.3 }), B('wayfinders-eye', "Wayfinder's Eye", 'Hidden caches give up more to you.', { cache: 0.5 })],
+    [B('master-of-roads', 'Master of Roads', 'Roads are rivers, and you swim them.', { road: 0.5, speed: 0.2 }), B('untroubled', 'Untroubled', 'Trouble keeps its distance.', { deter: 2 })],
+  ],
+  wildbow: [
+    [B('sure-shot', 'Sure Shot', 'Your arrows fly farther.', { bow: 2 }), B('fletcher', 'Fletcher', 'The coppice yields more shafts to your knife.', { forage: 0.35 })],
+    [B('long-draw', 'Long Draw', 'A draw to the ear — and farther still.', { bow: 3 }), B('hunters-luck', "Hunter's Luck", 'What falls to you falls richer.', { luck: 0.35 })],
+    [B('starshot', 'Starshot', 'Shots that seem to fall from the stars.', { bow: 4 }), B('quick-loose', 'Quick Loose', 'Your hands are quicker at every weapon.', { haste: 0.2 })],
+  ],
+  thorns: [
+    [B('briar-swing', 'Briar Swing', 'A quicker, thornier swing.', { haste: 0.15 }), B('bramblehide', 'Bramblehide', 'Your hide turns blows like bramble.', { ward: 1 })],
+    [B('thornwall', 'Thornwall', 'You are the hedge that holds.', { ward: 2 }), B('rooted-patience', 'Rooted Patience', 'Tending the place teaches you more.', { placexp: 0.5 })],
+    [B('the-hedge-holds', 'The Hedge Holds', 'Nothing gets through the hedge.', { ward: 3 }), B('wrath-of-thorns', 'Wrath of Thorns', 'Thorns answer quickly.', { haste: 0.25 })],
+  ],
+  roads: [
+    [B('patrol-step', 'Patrol Step', 'The patrol pace, swift on roads.', { road: 0.3 }), B('bane-of-wilds', 'Bane of the Wilds', 'The wilds drop more for their bane.', { luck: 0.3 })],
+    [B('roadwarden', 'Roadwarden', 'Every road in the Vale knows your boots.', { road: 0.45 }), B('monsters-bane', "Monster's Bane", 'A quicker sword against the wilds.', { haste: 0.15 })],
+    [B('the-long-patrol', 'The Long Patrol', 'Roads swift, trouble slow.', { road: 0.5, deter: 1 }), B('roads-end', "Road's End", 'Even the patrol carries a bow at the end.', { bow: 2 })],
+  ],
+  chronicler: [
+    [B('well-remembered', 'Well-Remembered', 'Plaques and lore give you more standing.', { lore: 3 }), B('generous-record', 'Generous Record', 'Your gifts to the chest are remembered better.', { chest: 1 })],
+    [B('deep-lore', 'Deep Lore', 'Old stones speak longer to you.', { lore: 5 }), B('standing-of-the-vale', 'Standing of the Vale', 'Place-actions teach you more.', { placexp: 0.5 })],
+    [B('the-vale-remembers', 'The Vale Remembers You', 'Everything you tend, teaches.', { placexp: 0.75 }), B('keeper-of-gifts', 'Keeper of Gifts', 'The chest keeps your name bright.', { chest: 2 })],
+  ],
+  'star-reader': [
+    [B('star-sight', 'Star-Sight', 'Caches shine a little brighter for you.', { cache: 0.5 }), B('far-places', 'Far Places', 'Your stride eats distance.', { speed: 0.25 })],
+    [B('cache-finder', 'Cache-Finder', 'What was left for finders, you find fuller.', { cache: 1 }), B('night-walker', 'Night Walker', 'The dark minds its manners around you.', { deter: 1.5 })],
+    [B('reader-of-signs', 'Reader of Signs', 'Signs, stones, and caches all open to you.', { cache: 1, lore: 4 }), B('the-far-road', 'The Far Road', 'Roads run kindly under you.', { road: 0.4 })],
+  ],
+  'orchard-keeper': [
+    [B('orchard-hand', 'Orchard Hand', 'Ripe trees give you more, more often.', { orchard: 0.5 }), B('acorn-luck', 'Acorn Luck', 'Luck, of the acorn kind.', { luck: 0.3 })],
+    [B('keeper-of-trees', 'Keeper of Trees', 'The orchard knows its keeper.', { orchard: 1 }), B('patient-hands', 'Patient Hands', 'Your watering sinks deeper.', { water: 0.5 })],
+    [B('the-orchard-provides', 'The Orchard Provides', 'Trees and wilds both provide for you.', { orchard: 1, forage: 0.3 }), B('old-oak-friend', 'Old Oak Friend', 'Tending the place teaches you more.', { placexp: 0.5 })],
+  ],
+  herbalist: [
+    [B('green-fingers', 'Green Fingers', 'Bushes and patches yield more to you.', { forage: 0.35 }), B('seed-sense', 'Seed Sense', 'You find more, of everything green.', { forage: 0.2, luck: 0.2 })],
+    [B('bumper-harvest', 'Bumper Harvest', 'A generous hand, generously answered.', { forage: 0.6 }), B('kind-water', 'Kind Water', 'Your watering is a kindness that counts double-deep.', { water: 0.75 })],
+    [B('the-wild-garden', 'The Wild Garden', 'The whole wilds are your garden.', { forage: 0.8 }), B('sowers-blessing', "Sower's Blessing", 'What you plant and tend teaches you more.', { placexp: 0.6 })],
+  ],
+};
+const BOON_BY_ID = {};
+for (const list of Object.values(BOONS)) for (const pair of list) for (const b of pair) BOON_BY_ID[b.id] = b;
+// What monsters carry, now that gear is a thing (Phase C drop table):
+// gear chances are per-def [defId, probability]; arrows are a range.
+const DROP_TABLE = [
+  { gear: [['woodmans-hatchet', 0.16], ['vale-longknife', 0.08]], arrows: [0.30, 1, 2] },  // goblin
+  { gear: [], arrows: [0.35, 1, 2] },                                                      // great wolf
+  { gear: [['thornwood-staff', 0.05]], arrows: [] },                                       // forest spider
+  { gear: [['bright-sword', 0.25], ['ring-mail', 0.20], ['star-forged-blade', 0.18]], arrows: [0.5, 2, 3] }, // cave troll
+];
+const ALPHA_DROPS = [
+  { gear: [['bright-sword', 0.6], ['vale-longknife', 0.4]], arrows: [1, 2, 4] },
+  { gear: [['ring-mail', 0.5], ['short-bow', 0.4]], arrows: [1, 3, 5] },
+  { gear: [['thornwood-staff', 0.6], ['lorekeepers-robe', 0.4]], arrows: [] },
+  { gear: [['star-forged-blade', 0.5], ['star-silver-mail', 0.35], ['wardens-broadsword', 0.3]], arrows: [1, 2, 4] },
+];
+const CACHE_GEAR = ['vale-longknife', 'short-bow', 'padded-gambeson', 'lorekeepers-robe', 'ring-mail', 'shepherds-crook'];
+const PROJ_SPEED = 15; // tiles per second, an arrow's honest flight
 // kind index is the wire order: 0 goblin, 1 great wolf, 2 forest spider, 3 cave troll
 // spd is tiles per second (actors now glide on float positions).
 const MONSTER_KINDS = [
@@ -80,14 +195,16 @@ const FORAGE = {
   garden:  { tile: 'b', range: 1.9,  regrowMs: 12 * 60_000, label: 'berry bush',       verb: 'Gather garden seeds' },
   flowers: { tile: 'w', range: 1.35, regrowMs: 8 * 60_000,  label: 'wildflower patch', verb: 'Gather flower seeds' },
   sapling: { tile: 'O', range: 1.9,  regrowMs: 10 * 60_000, label: 'great oak',        verb: 'Gather fallen acorns' },
+  arrow:   { tile: 'y', range: 1.9,  regrowMs: 6 * 60_000,  label: 'coppice',          verb: 'Cut arrow shafts' },
 };
-const FORAGE_TYPES = ['garden', 'flowers', 'sapling']; // wire order in the fg feed
-const SEED_NOUN = { sapling: ['acorn', 'acorns'], garden: ['garden seed', 'garden seeds'], flowers: ['flower seed', 'flower seeds'] };
+const FORAGE_TYPES = ['garden', 'flowers', 'sapling', 'arrow']; // wire order in the fg feed
+const SEED_NOUN = { sapling: ['acorn', 'acorns'], garden: ['garden seed', 'garden seeds'], flowers: ['flower seed', 'flower seeds'], arrow: ['arrow', 'arrows'] };
 const SEED_NEED = { sapling: 'an acorn', garden: 'a garden seed', flowers: 'a flower seed' };
 const SEED_WHERE = {
   sapling: 'Oaks drop them — look for fallen acorns beneath the great oaks.',
   garden: 'Berry bushes in the wilds are heavy with them.',
   flowers: 'Wildflower patches in the meadows hold them.',
+  arrow: 'Cut straight shafts at a coppice in the wilds — or find them on goblins and wolves.',
 };
 const PLANT_LABEL = { sapling: 'a sapling', garden: 'a garden row', flowers: 'flowers' };
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
@@ -116,8 +233,19 @@ const NOOK = { x0: 54, y0: 9, x1: 61, y1: 19 };
 
 function xpNeed(level) { return 40 + (level - 1) * 60; }
 function maxHp(p) { return CLASSES[p.cls].hp + (p.level - 1) * 6; }
-function effAtk(p) { return CLASSES[p.cls].atk + (p.level - 1) * 2 + WEAPONS[p.weaponTier].bonus; }
-function effDef(p) { return CLASSES[p.cls].def + ARMOR[p.armorTier].bonus; }
+function effAtk(p) { return CLASSES[p.cls].atk + (p.level - 1) * 2 + (p.wDef ? p.wDef.dmg : 0); }
+function effDef(p) { return CLASSES[p.cls].def + (p.aDef ? p.aDef.def : 0) + (p.fx ? (p.fx.ward || 0) : 0); }
+// A hero's boons, summed into one effect sheet. The machinery is one;
+// only the names and the law differ by kit.
+function fxOf(p) {
+  const fx = {};
+  for (const id of p.boons || []) {
+    const b = BOON_BY_ID[id];
+    if (!b) continue;
+    for (const [k, v] of Object.entries(b.fx)) fx[k] = (fx[k] || 0) + v;
+  }
+  return fx;
+}
 const inNook = (x, y) => x >= NOOK.x0 && x <= NOOK.x1 && y >= NOOK.y0 && y <= NOOK.y1;
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -141,6 +269,7 @@ function mulberry32(seed) {
 //   'O' great oak (forage: acorns)   'b' berry bush (forage: garden seeds)
 //   'w' wildflower patch (floor; forage: flower seeds)
 //   'e' hedgerow   'r' boulder   'c' crates — solid dressing
+//   'y' coppice (forage: arrow shafts) — solid, cut from beside it
 const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
 
 function generateTerrain() {
@@ -232,6 +361,7 @@ function generateTerrain() {
     scatter(80, 'T', (x, y) => open(x, y)); // a fuller canopy over the open Vale
     scatter(22, 'r', (x, y) => open(x, y) && (x >= 46 || chebV(x, y) > 14)); // boulders in the far fields
     scatter(14, 'b', (x, y) => open(x, y) && chebV(x, y) >= 6 && chebV(x, y) <= 30); // berry bushes in the wilds
+    scatter(14, 'y', (x, y) => open(x, y) && chebV(x, y) >= 6); // coppices: young stands, cut for arrow shafts
     scatter(16, 'w', (x, y) => x >= 2 && y >= 2 && x < WORLD_W - 2 && y < WORLD_H - 2
       && g[y][x] === '.' && !inPlot(x, y) && chebV(x, y) > 2 && x !== 47); // wildflower patches in the meadows
     // Great oaks: some of the Vale's ordinary trees, chosen by the stream.
@@ -274,6 +404,28 @@ const NOTABLE_DEFS = [
 ];
 const CHEST_STANDING_PER = 2;  // standing per item given to a chest…
 const CHEST_STANDING_CAP = 10; // …capped per day, so giving is never farmed
+
+// ---------------------------------------------------------------------------
+// Wilderness zones (Phase C): the wilds are named country. Each zone
+// has its own spawn table, one lair, and one alpha — a bigger, named
+// monster that holds the lair and returns only slowly. Zones press on
+// the roads but never camp them: nothing hostile spawns on a road.
+// ---------------------------------------------------------------------------
+const ALPHA_RESPAWN_MS = 10 * 60_000;
+const VALE_ZONES = [
+  { name: 'Goblin Warrens', x0: 33, y0: 2, x1: 48, y1: 12, spawns: { 0: 8 }, lair: { x: 44, y: 5 }, alphaKind: 0, alphaName: 'Old Grubjaw' },
+  { name: 'Wolfwood', x0: 2, y0: 42, x1: 13, y1: 61, spawns: { 1: 7 }, lair: { x: 6, y: 52 }, alphaKind: 1, alphaName: 'Greyfang' },
+  { name: 'Hollow Webs', x0: 14, y0: 42, x1: 24, y1: 61, spawns: { 2: 7 }, lair: { x: 19, y: 55 }, alphaKind: 2, alphaName: 'The Widow of the Webs' },
+  { name: "The Troll's Hill", x0: 47, y0: 7, x1: 62, y1: 21, spawns: { 0: 3 }, lair: { x: 57, y: 14 }, alphaKind: 3, alphaName: 'Boulderback' },
+];
+const TOWN_ZONE_TEMPLATES = [
+  { name: 'The Howling Pines', spawns: { 1: 5, 2: 4 }, alphaKind: 1, alphaName: 'The White Wolf' },
+  { name: 'Bramble Deep', spawns: { 0: 7, 2: 3 }, alphaKind: 0, alphaName: 'King Bramble' },
+  { name: 'The Sunken Fen', spawns: { 2: 6, 0: 3 }, alphaKind: 2, alphaName: 'The Fen Widow' },
+  { name: 'Crowhaunt Wood', spawns: { 1: 4, 0: 5 }, alphaKind: 1, alphaName: 'Old Crowhaunt' },
+  { name: 'The Ashen Hollow', spawns: { 0: 6, 2: 4 }, alphaKind: 0, alphaName: 'Mother Ash' },
+  { name: 'Thornbrake', spawns: { 0: 5, 1: 4 }, alphaKind: 1, alphaName: 'Thornback' },
+];
 
 // One town's canvas, in local tiles. The Vale's grammar at a slightly
 // smaller footprint: a green at the heart, a main street through it, a
@@ -388,6 +540,7 @@ function generateTownCanvas(rng, character) {
   scatter(48, 'T', openGround);
   scatter(6, 'r', openGround);
   scatter(7, 'b', (x, y) => openGround(x, y) && chebC(x, y) >= 6);
+  scatter(5, 'y', (x, y) => openGround(x, y) && chebC(x, y) >= 6);
   scatter(8, 'w', (x, y) => at(x, y) === '.' && chebC(x, y) > 3);
   for (const [hx, hy] of [[cx - 4, cy - 5], [cx - 3, cy - 5], [cx + 3, cy + 5], [cx + 4, cy + 5]]) {
     if (at(hx, hy) === '.') set(hx, hy, 'e');
@@ -430,7 +583,7 @@ function generateWilds(rng, w) {
     }
   };
   scatter(Math.floor(w * 0.9), 'T');
-  scatter(3, 'r'); scatter(3, 'b'); scatter(4, 'w');
+  scatter(3, 'r'); scatter(3, 'b'); scatter(4, 'w'); scatter(3, 'y');
   let oaks = 0, tries = 0;
   while (oaks < 2 && tries++ < 500) {
     const x = 1 + Math.floor(rng() * (w - 2)), y = 3 + Math.floor(rng() * (H - 6));
@@ -522,10 +675,12 @@ function createServer(overrides = {}) {
     waterBonusMs: overrides.waterBonusMs ?? 6 * 3600_000,
     waterCooldownMs: overrides.waterCooldownMs ?? 8 * 3600_000,
     ripenMs: overrides.ripenMs ?? 15 * 60_000, // orchard fruit ripens again
-    forageRegrowMs: overrides.forageRegrowMs ?? { garden: FORAGE.garden.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs },
+    forageRegrowMs: overrides.forageRegrowMs ?? { garden: FORAGE.garden.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs, arrow: FORAGE.arrow.regrowMs },
     authorCredIds: overrides.authorCredIds ?? [],
     projectGoal: overrides.projectGoal ?? PROJECT.goal,
+    xpNeedFn: overrides.xpNeedFn ?? null, // tests may flatten the level curve
   };
+  const needFor = (level) => (cfg.xpNeedFn ? cfg.xpNeedFn(level) : xpNeed(level));
 
   const store = new Store(cfg.dbPath);
   // The barn project's record persists (its plaque still names the
@@ -603,13 +758,50 @@ function createServer(overrides = {}) {
     return '';
   }
 
+  // -- wilderness zones ------------------------------------------------------
+  // Named country, persisted for generated towns (world_meta 'zones'),
+  // constant for the Vale. A zone's lair is resolved onto real floor
+  // near its rolled point when the zone is built.
+  function resolveLair(z) {
+    const { x, y } = z.lair;
+    for (let r = 0; r < 8; r++)
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const tx = x + dx, ty = y + dy;
+        if (tx < z.x0 || tx > z.x1 || ty < z.y0 || ty > z.y1) continue;
+        const t = tileAt(tx, ty);
+        if (FLOOR.has(t) && t !== 'd' && t !== '=') return { x: tx, y: ty };
+      }
+    return { x, y };
+  }
+  let zones = [];
+  function buildZones() {
+    zones = VALE_ZONES.map((z) => ({ ...z, lair: { ...z.lair } }));
+    let stored = [];
+    try { stored = JSON.parse(store.worldMeta('zones') || '[]'); } catch { stored = []; }
+    for (const z of stored) zones.push(z);
+    for (const z of zones) z.lair = resolveLair(z);
+  }
+  function persistZones() {
+    store.setWorldMeta('zones', JSON.stringify(zones.slice(VALE_ZONES.length)));
+  }
+  buildZones();
+  const zoneAt = (x, y) => zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) || null;
+  const zoneNameAt = (x, y) => { const z = zoneAt(x, y); return z ? z.name : ''; };
+
+  // Note: existing worlds are NOT re-dressed with coppices — the
+  // migration law (Phase B) keeps a founded world's terrain
+  // byte-identical. Coppices grow in country generated from now on:
+  // fresh worlds and every newly founded town's lands. In the old
+  // Vale, arrows come from the wilds' own hands — goblin and wolf
+  // drops, caches, and the chest.
+
   // World objects that stand ON the land rather than in the terrain:
   // every town's community chest, and the notables of the wilds. They
   // are solid to walk into, and the client draws them from the
   // welcome payload — so the Vale's own terrain string never changes.
   const objSolids = new Set();
   const objList = []; // [kindCode, x, y, name] — kindCode per OBJ_KIND
-  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5 };
+  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5, lair: 6 };
   function rebuildObjects() {
     objSolids.clear();
     objList.length = 0;
@@ -620,6 +812,10 @@ function createServer(overrides = {}) {
     for (const n of world.notables) {
       objSolids.add(n.x + ',' + n.y);
       objList.push([OBJ_KIND[n.kind] ?? OBJ_KIND.ruin, n.x, n.y, n.name]);
+    }
+    for (const z of zones) {
+      objSolids.add(z.lair.x + ',' + z.lair.y);
+      objList.push([OBJ_KIND.lair, z.lair.x, z.lair.y, z.name]);
     }
   }
   rebuildObjects();
@@ -757,36 +953,74 @@ function createServer(overrides = {}) {
     x >= pl.x - 1 && x < pl.x + PLOT_W + 1 && y >= pl.y - 1 && y < pl.y + PLOT_H + 1);
   const townCheb = (x, y) => Math.min(...world.towns.map((t) => Math.max(Math.abs(x - t.cx), Math.abs(y - t.cy))));
   let trollFlip = 0;
-  function monsterSpawnPos(kindIdx) {
+  function monsterSpawnPos(kindIdx, zone = null) {
     for (let tries = 0; tries < 500; tries++) {
       let x, y;
-      if (kindIdx === 3) { const h = [[56, 12], [58, 16]][trollFlip++ % 2]; x = h[0]; y = h[1]; } // the trolls keep to their nook
+      if (zone) {
+        x = zone.x0 + Math.floor(Math.random() * (zone.x1 - zone.x0 + 1));
+        y = zone.y0 + Math.floor(Math.random() * (zone.y1 - zone.y0 + 1));
+      } else if (kindIdx === 3) { const h = [[56, 12], [58, 16]][trollFlip++ % 2]; x = h[0]; y = h[1]; } // the trolls keep to their nook
       else {
         x = 2 + Math.floor(Math.random() * (world.w - 4));
         y = 2 + Math.floor(Math.random() * (world.h - 4));
       }
       const t = tileAt(x, y);
       if (!FLOOR.has(t)) continue;
+      if (t === 'd' || t === '=') continue; // roads are traveled country — never camped, never spawned on
       if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue; // homesteads stay safe
       if (kindIdx !== 3 && inNook(x, y)) continue;
       const d = townCheb(x, y);
-      if (kindIdx === 2 && (t !== 'f' || d < 8)) continue; // spiders haunt the forest floors, clear of the towns
-      if (kindIdx === 1 && d < 13) continue;               // wolves keep to the outer wilds
-      if (kindIdx === 0 && d < 9) continue;                // goblins keep off every town's doorstep
+      if (zone) { if (d < 7) continue; } // even named country keeps off the greens
+      else {
+        if (kindIdx === 2 && (t !== 'f' || d < 8)) continue; // spiders haunt the forest floors, clear of the towns
+        if (kindIdx === 1 && d < 13) continue;               // wolves keep to the outer wilds
+        if (kindIdx === 0 && d < 9) continue;                // goblins keep off every town's doorstep
+      }
       return { x, y };
     }
     return null;
   }
+  // An alpha holds its lair: its home is hard by the lair stone.
+  function alphaSpawnPos(zone) {
+    for (let tries = 0; tries < 500; tries++) {
+      const x = zone.x0 + Math.floor(Math.random() * (zone.x1 - zone.x0 + 1));
+      const y = zone.y0 + Math.floor(Math.random() * (zone.y1 - zone.y0 + 1));
+      if (Math.hypot(x - zone.lair.x, y - zone.lair.y) > 3.5) continue;
+      const t = tileAt(x, y);
+      if (!FLOOR.has(t) || t === 'd' || t === '=') continue;
+      if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue;
+      if (zone.alphaKind !== 3 && inNook(x, y)) continue;
+      return { x, y };
+    }
+    return monsterSpawnPos(zone.alphaKind, zone);
+  }
 
-  function spawnMonster(kindIdx) {
+  function spawnMonster(kindIdx, zone = null, alphaName = null) {
     const spec = MONSTER_KINDS[kindIdx];
-    const pos = monsterSpawnPos(kindIdx);
-    if (!pos) return;
-    monsters.push({
-      kind: kindIdx, x: pos.x + 0.5, y: pos.y + 0.5, hp: spec.hp, maxHp: spec.hp,
+    const pos = alphaName ? alphaSpawnPos(zone) : monsterSpawnPos(kindIdx, zone);
+    if (!pos) return null;
+    const hpMul = alphaName ? (kindIdx === 3 ? 2 : 3) : 1;
+    const m = {
+      kind: kindIdx, x: pos.x + 0.5, y: pos.y + 0.5, hp: spec.hp * hpMul, maxHp: spec.hp * hpMul,
       moveCdUntil: 0, biteCdUntil: 0, deadUntil: 0, home: pos,
       fx: 0, fy: 1, wdx: 0, wdy: 0, wanderUntil: 0,
-    });
+      zone: zone || null, alpha: alphaName || null,
+    };
+    monsters.push(m);
+    return m;
+  }
+  // Named country keeps its own numbers: each zone's spawn table is
+  // topped up at boot and whenever the world grows, and each lair
+  // holds exactly one alpha.
+  function ensureZoneMonsters() {
+    for (const z of zones) {
+      for (const [k, count] of Object.entries(z.spawns)) {
+        const kindIdx = Number(k);
+        let have = monsters.reduce((n, m) => n + (m.zone === z && m.kind === kindIdx && !m.alpha ? 1 : 0), 0);
+        while (have < count) { if (!spawnMonster(kindIdx, z)) break; have++; }
+      }
+      if (!monsters.some((m) => m.alpha && m.zone === z)) spawnMonster(z.alphaKind, z, z.alphaName);
+    }
   }
   MONSTER_KINDS.forEach((spec, i) => { for (let n = 0; n < spec.count; n++) spawnMonster(i); });
   // A world of more towns has more wilds, and the wilds keep their
@@ -805,22 +1039,118 @@ function createServer(overrides = {}) {
     });
   }
   topUpMonsters();
+  ensureZoneMonsters();
 
   // -- standing / persistence helpers --------------------------------------
   function persist(p) {
-    store.setProgress(p.id, { level: p.level, xp: p.xp, renown: p.renown, weaponTier: p.weaponTier, armorTier: p.armorTier });
+    store.setCharacter(p.id, {
+      level: p.level, xp: p.xp, renown: p.renown,
+      kit: p.kit, boons: p.boons, pending: p.pending,
+    });
   }
-  function awardStanding(p, n, now) {
+  // Standing flows in, and levels follow — but a level between 2 and
+  // 4 does not land until its boon is chosen: it waits in the panel.
+  // (Levels beyond the boon years land on their own, as they always
+  // did; and if three choices already wait, standing simply banks.)
+  function awardStanding(p, n, now, place = false) {
+    if (place && p.fx && p.fx.placexp) n = Math.round(n * (1 + p.fx.placexp));
+    if (n <= 0) { persist(p); return; }
     p.renown += n;
     p.xp += n;
-    while (p.xp >= xpNeed(p.level)) {
-      p.xp -= xpNeed(p.level);
-      p.level += 1;
-      p.hp = maxHp(p); // level-up fully heals
+    let guard = 0;
+    while (guard++ < 24) {
+      const effLevel = p.level + p.pending;
+      if (p.xp < needFor(effLevel)) break;
+      if (effLevel + 1 <= 4) {
+        if (p.pending >= 3) break; // three choices already wait — the Vale is patient
+        p.xp -= needFor(effLevel);
+        p.pending += 1;
+      } else if (p.pending === 0) {
+        p.xp -= needFor(effLevel);
+        p.level += 1;
+        p.hp = maxHp(p); // level-up fully heals
+      } else break;
     }
     persist(p);
   }
   const sendNote = (p, text) => { if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'note', text })); };
+
+  // -- kits, boons, and the pack ----------------------------------------------
+  // What the panel offers a hero whose level-up waits: first a kit
+  // (for heroes who predate kits, and for the newly arrived who
+  // skipped the choice), then one of two boons from that kit.
+  function pendingOffer(p) {
+    if (p.pending <= 0) return null;
+    if (!p.kit) {
+      return { kit: 1, lv: p.level + 1, opts: (KITS[p.cls] || []).map((k) => [k.name, k.desc, k.id]) };
+    }
+    const pairs = (BOONS[p.kit] || [])[p.level - 1];
+    if (!pairs) return null;
+    return { kit: 0, lv: p.level + 1, opts: pairs.map((b) => [b.name, b.desc, b.id]) };
+  }
+  function chooseKit(p, kitId) {
+    const kit = (KITS[p.cls] || []).find((k) => k.id === kitId);
+    if (!kit) return;
+    p.kit = kit.id;
+    persist(p);
+    sendNote(p, `Your kit is chosen: ${kit.name}. ${kit.desc} The level-up that waits is yours to finish in the panel.`);
+  }
+  function chooseBoon(p, idx) {
+    if (!p.kit || p.pending <= 0) return;
+    const pairs = (BOONS[p.kit] || [])[p.level - 1];
+    const boon = pairs && pairs[idx];
+    if (!boon) return;
+    p.boons.push(boon.id);
+    p.fx = fxOf(p);
+    p.level += 1;
+    p.pending -= 1;
+    p.hp = maxHp(p); // the choosing completes the level — and heals, as level-ups do
+    persist(p);
+    sendNote(p, `Level ${p.level}. You take the boon: ${boon.name} — ${boon.desc}`);
+  }
+
+  // The pack, as the panel shows it: every gear thing the hero owns
+  // (equipped marked), and the stackables counted.
+  function sendInv(p) {
+    if (p.ws.readyState !== 1) return;
+    const gear = store.gearOf(p.id).map((g) => {
+      const isW = !!WEAPON_BY_ID[g.def];
+      const def = isW ? WEAPON_BY_ID[g.def] : ARMOR_BY_ID[g.def];
+      const eq = p.wItem && g.id === p.wItem.id ? 'w' : p.aItem && g.id === p.aItem.id ? 'a' : '';
+      return [g.id, isW ? 0 : 1, def ? def.idx : -1, eq];
+    });
+    p.ws.send(JSON.stringify({
+      t: 'inv', gear,
+      stack: { sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers, arrow: p.arrows, acorn: p.pouch },
+    }));
+  }
+
+  // Equip or put away a piece of gear. The class mark is law, and a
+  // refusal states the law — taking a thing is always lawful; bearing
+  // it is another matter.
+  function equipItem(p, id) {
+    const g = store.getGear(Number(id));
+    if (!g || g.owner_id !== p.id) return;
+    const isW = !!WEAPON_BY_ID[g.def];
+    const def = isW ? WEAPON_BY_ID[g.def] : ARMOR_BY_ID[g.def];
+    if (!def) return;
+    const cur = isW ? p.wItem : p.aItem;
+    if (cur && cur.id === g.id) {
+      store.setEquipped(p.id, isW ? 'weapon' : 'armor', null);
+      if (isW) { p.wItem = null; p.wDef = FISTS; } else { p.aItem = null; p.aDef = NO_ARMOR; }
+      sendNote(p, `You put away the ${def.name}.`);
+    } else {
+      if (!mayBear(def, p.cls)) {
+        return sendNote(p, isW
+          ? `A ${CLASS_FULL[p.cls]} may not bear the ${def.name}. The law: ${lawOf(def)}.`
+          : `A ${CLASS_FULL[p.cls]} may not wear the ${def.name}. The law: ${lawOf(def)}.`);
+      }
+      store.setEquipped(p.id, isW ? 'weapon' : 'armor', g.id);
+      if (isW) { p.wItem = g; p.wDef = def; } else { p.aItem = g; p.aDef = def; }
+      sendNote(p, isW ? `You take up the ${def.name}.` : `You wear the ${def.name} now.`);
+    }
+    sendInv(p);
+  }
 
   // -- founding a town -------------------------------------------------------
   // Daniel's ruling: when a newcomer arrives and finds no unclaimed
@@ -895,9 +1225,45 @@ function createServer(overrides = {}) {
     world.towns = store.allTowns();
     world.plots = store.allPlots();
     world.notables = store.allNotables();
+    // Named country rolls with the new lands: two zones — one in the
+    // wilds the road crosses, one on the new town's outskirts — each
+    // with a lair and an alpha, persisted like everything generated.
+    {
+      const usedNames = new Set(zones.map((z) => z.name));
+      const templates = TOWN_ZONE_TEMPLATES.filter((tp) => !usedNames.has(tp.name));
+      const oldW = ox - TOWN_GAP;
+      const spots = [
+        { x0: oldW + 2, x1: ox - 14, y0: 3, y1: world.h - 18 },
+        { x0: ox + 1, x1: ox + TOWN_W - 14, y0: oy + 1, y1: oy + TOWN_H - 16 },
+      ];
+      for (let zi = 0; zi < 2 && templates.length; zi++) {
+        const tp = templates.splice(Math.floor(rng() * templates.length), 1)[0];
+        const sp = spots[zi];
+        let rect = null;
+        for (let tries = 0; tries < 60 && !rect; tries++) {
+          const w = 12, h = 14;
+          const x0 = sp.x0 + Math.floor(rng() * Math.max(1, sp.x1 - sp.x0));
+          const y0 = sp.y0 + Math.floor(rng() * Math.max(1, sp.y1 - sp.y0));
+          const cand = { x0, y0, x1: x0 + w, y1: y0 + h };
+          if (Math.max(Math.abs(x0 + w / 2 - town.cx), Math.abs(y0 + h / 2 - town.cy)) < 13) continue;
+          if (zones.some((z) => cand.x0 <= z.x1 + 2 && cand.x1 >= z.x0 - 2 && cand.y0 <= z.y1 + 2 && cand.y1 >= z.y0 - 2)) continue;
+          rect = cand;
+        }
+        if (!rect) continue;
+        const z = {
+          name: tp.name, ...rect, spawns: tp.spawns,
+          lair: { x: Math.floor((rect.x0 + rect.x1) / 2), y: Math.floor((rect.y0 + rect.y1) / 2) },
+          alphaKind: tp.alphaKind, alphaName: tp.alphaName,
+        };
+        z.lair = resolveLair(z);
+        zones.push(z);
+      }
+      persistZones();
+    }
     rebuildObjects();
     rebuildDerived();
     topUpMonsters();
+    ensureZoneMonsters();
     // Everyone online hears of it, and their maps grow with the world.
     const mapMsg = JSON.stringify({
       t: 'map', map: terrain.str, mw: world.w, mh: world.h,
@@ -987,7 +1353,11 @@ function createServer(overrides = {}) {
       for (const ch of name) color = (color * 31 + ch.charCodeAt(0)) % 360;
     }
     color = Math.abs(Math.floor(color)) % 360;
-    const player = store.createPlayer(name, color, cls);
+    // A kit chosen at the gate is honored; a hero with none chooses at
+    // their first level-up instead (the grandfathering path).
+    const kitIn = String(req.body?.kit || '');
+    const kit = (KITS[cls] || []).some((k) => k.id === kitIn) ? kitIn : null;
+    const player = store.createPlayer(name, color, cls, kit);
     const s = newSession('register', null);
     pending.get(s.id).playerId = player.id;
     res.json({
@@ -1125,24 +1495,44 @@ function createServer(overrides = {}) {
     const pos = spawnPoint(homeTown ? { x: homeTown.cx, y: homeTown.cy } : VILLAGE);
     if (fresh) store.markSpawned(playerId);
     const hs = store.homesteadByOwner(playerId);
+    // Gear: named things, held as rows. A soul holding no gear at all
+    // is new here — the starters are items like everything else in
+    // the Vale: a Hedge Knife and a Cloth Coat, already in hand.
+    let gear = store.gearOf(playerId);
+    let weaponItemId = row.weapon_item ?? null, armorItemId = row.armor_item ?? null;
+    if (!gear.length) {
+      const w = store.addGear('hedge-knife', { ownerId: playerId });
+      const a = store.addGear('cloth-coat', { ownerId: playerId });
+      store.setEquipped(playerId, 'weapon', w.id);
+      store.setEquipped(playerId, 'armor', a.id);
+      weaponItemId = w.id; armorItemId = a.id;
+      gear = store.gearOf(playerId);
+    }
+    const wRow = gear.find((g) => g.id === weaponItemId) || null;
+    const aRow = gear.find((g) => g.id === armorItemId) || null;
     const p = {
       id: playerId, name: row.name, color: row.color, cls: row.class,
       level: row.level, xp: row.xp, renown: row.renown,
-      weaponTier: row.weapon_tier, armorTier: row.armor_tier, pouch: row.acorn_pouch ?? row.acorns,
+      kit: row.kit || null, boons: JSON.parse(row.boons || '[]'), pending: row.pending_levels || 0,
+      wItem: wRow, aItem: aRow,
+      wDef: wRow ? WEAPON_BY_ID[wRow.def] : FISTS, aDef: aRow ? ARMOR_BY_ID[aRow.def] : NO_ARMOR,
+      pouch: row.acorn_pouch ?? row.acorns,
       x: pos.x + 0.5, y: pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
       input: { x: 0, y: 0 }, lastMvAt: Date.now(),
-      atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0,
-      seed: 'sapling', seeds: store.seedsOf(playerId),
+      atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0, swingAt: 0,
+      seed: 'sapling', seeds: store.seedsOf(playerId), arrows: store.stackCount(playerId, 'arrow'),
       plotId: hs ? hs.plot_id : -1, ws,
     };
+    p.fx = fxOf(p);
     p.hp = maxHp(p);
     players.set(playerId, p);
     ws.send(JSON.stringify({
       t: 'w', id: playerId, map: terrain.str, mw: world.w, mh: world.h,
       pl: world.plots.map((pl) => [pl.x, pl.y]), obj: objList,
     }));
+    sendInv(p);
     ws.on('message', (data) => onMessage(p, data));
-    ws.on('close', () => { if (players.get(playerId) === p) players.delete(playerId); pulses.delete(playerId); });
+    ws.on('close', () => { if (players.get(playerId) === p) players.delete(playerId); pulses.delete(playerId); zoneNotes.delete(playerId); });
     ws.on('error', () => { /* close follows */ });
   }
 
@@ -1176,6 +1566,16 @@ function createServer(overrides = {}) {
       chestGive(p, String(msg.item || ''));
     } else if (msg.t === 'chesttake') {
       chestTake(p, String(msg.item || ''));
+    } else if (msg.t === 'equip') {
+      equipItem(p, msg.id);
+    } else if (msg.t === 'kit') {
+      chooseKit(p, String(msg.kit || ''));
+    } else if (msg.t === 'boon') {
+      chooseBoon(p, Number(msg.i) || 0);
+    } else if (msg.t === 'chestgivegear') {
+      chestGiveGear(p, msg.id);
+    } else if (msg.t === 'chesttakegear') {
+      chestTakeGear(p, msg.id);
     } else if (msg.t === 'ad') {
       submitAd(p, msg.text);
     } else if (msg.t === 'pulse') {
@@ -1184,9 +1584,38 @@ function createServer(overrides = {}) {
   }
 
   // -- combat -----------------------------------------------------------------
+  // A strike is whatever the equipped thing does. A blade swings —
+  // an arc in the facing, the hit resolving inside it, seen by
+  // everyone nearby. A bow looses a real arrow: server-simulated,
+  // stopped by tiles, spent on the first monster it meets, costing
+  // one arrow from the pack. A sling throws the stones that lie free
+  // where they fall. Cooldown, reach, and range are the weapon's own.
+  const projectiles = [];
   function strike(p, now) {
     if (now < p.atkCdUntil) return;
-    p.atkCdUntil = now + 350;
+    const w = p.wDef || FISTS;
+    const haste = p.fx && p.fx.haste ? p.fx.haste : 0;
+    if (w.ranged) {
+      if (w.ammo === 'arrow' && p.arrows <= 0) {
+        p.atkCdUntil = now + 600;
+        return sendNote(p, 'Your quiver is empty. Arrows are found things: cut shafts at a coppice, gather them from goblins and wolves, look in caches — or hope a neighbor left some in the chest.');
+      }
+      p.atkCdUntil = now + Math.round(w.cd * (1 - haste));
+      p.swingAt = now;
+      if (w.ammo === 'arrow') {
+        store.takeStack(p.id, 'arrow', 1);
+        p.arrows = store.stackCount(p.id, 'arrow');
+      }
+      const fl = Math.hypot(p.face.x, p.face.y) || 1;
+      projectiles.push({
+        x: p.x, y: p.y, vx: (p.face.x / fl) * PROJ_SPEED, vy: (p.face.y / fl) * PROJ_SPEED,
+        owner: p.id, dmg: effAtk(p), kind: w.kind === 'sling' ? 1 : 0,
+        left: w.range + (p.fx && p.fx.bow ? p.fx.bow : 0),
+      });
+      return;
+    }
+    p.atkCdUntil = now + Math.round(w.cd * (1 - haste));
+    p.swingAt = now;
     // Reach is a real distance; the facing arc is preferred, but a
     // monster at your elbow can be struck whichever way you face.
     let target = null, bestScore = Infinity;
@@ -1194,38 +1623,92 @@ function createServer(overrides = {}) {
       if (m.deadUntil > now) continue;
       const dx = m.x - p.x, dy = m.y - p.y;
       const d = Math.hypot(dx, dy);
-      if (d > 1.55) continue;
+      if (d > w.reach) continue;
       const dot = d > 0.01 ? (dx * p.face.x + dy * p.face.y) / d : 1;
       if (dot < 0.1 && d > 0.95) continue; // behind you, and not point-blank
       const score = d - (dot > 0.5 ? 0.45 : 0);
       if (score < bestScore) { bestScore = score; target = m; }
     }
     if (!target) return;
-    const spec = MONSTER_KINDS[target.kind];
-    target.hp -= Math.max(1, effAtk(p) - spec.def);
-    if (target.hp > 0) return;
-    // Slain: light standing, a chance at better gear, a slow return.
-    // hp stays at/below zero while dead; tickMonsters restores it when
-    // the respawn moment arrives (at the fresh position chosen here).
-    target.deadUntil = now + spec.respawnMs;
-    const pos = monsterSpawnPos(target.kind);
-    if (pos) { target.x = pos.x + 0.5; target.y = pos.y + 0.5; target.home = pos; }
-    awardStanding(p, spec.xp, now);
-    const cls = CLASSES[p.cls];
+    hurtMonster(p, target, Math.max(1, effAtk(p) - MONSTER_KINDS[target.kind].def), now);
+  }
+
+  function hurtMonster(p, m, dmg, now) {
+    m.hp -= dmg;
+    if (m.hp > 0) return;
+    killMonster(p, m, now);
+  }
+
+  // The fall of a monster: light standing for whoever felled it, the
+  // things it carried, and a slow return — slower still for alphas.
+  // hp stays at/below zero while dead; tickMonsters restores it when
+  // the respawn moment arrives (at the fresh position chosen here).
+  function killMonster(p, m, now) {
+    const spec = MONSTER_KINDS[m.kind];
+    m.deadUntil = now + (m.alpha ? ALPHA_RESPAWN_MS : spec.respawnMs);
+    const pos = m.alpha ? alphaSpawnPos(m.zone) : monsterSpawnPos(m.kind, m.zone);
+    if (pos) { m.x = pos.x + 0.5; m.y = pos.y + 0.5; m.home = pos; }
+    if (!p) return;
+    awardStanding(p, m.alpha ? spec.xp * 3 : spec.xp, now);
+    const luck = CLASSES[p.cls].luck * (1 + (p.fx && p.fx.luck ? p.fx.luck : 0));
     // A nuisance driven off sometimes drops a seed it was carrying —
     // the wilds provide, for those who walk them.
-    if (spec.seedDrop && Math.random() < spec.seedDrop * cls.luck) {
+    if (spec.seedDrop && Math.random() < spec.seedDrop * luck) {
       const type = spec.seedType || PLANT_TYPES[Math.floor(Math.random() * PLANT_TYPES.length)];
-      const n = target.kind === 3 ? 2 : 1;
+      const n = m.kind === 3 ? 2 : 1;
       p.seeds[type] = store.addSeed(p.id, type, n);
       sendNote(p, `The ${spec.name} dropped ${n > 1 ? `${n} ${SEED_NOUN[type][1]}` : SEED_NEED[type]}.`);
     }
-    if (Math.random() < spec.drop * cls.luck) {
-      let tier = 1;
-      const upgradeP = cls.luck > 1 ? 0.5 : 0.35;
-      while (tier < spec.maxTier && Math.random() < upgradeP) tier++;
-      if (Math.random() < 0.5) { if (tier > p.weaponTier) { p.weaponTier = tier; persist(p); } }
-      else if (tier > p.armorTier) { p.armorTier = tier; persist(p); }
+    rollDrops(p, m.alpha ? ALPHA_DROPS[m.kind] : DROP_TABLE[m.kind], spec.name, luck, m.alpha || null);
+  }
+
+  function rollDrops(p, table, foeName, luck, alphaName) {
+    if (!table) return;
+    for (const [defId, chance] of table.gear || []) {
+      if (Math.random() >= chance * luck) continue;
+      const def = WEAPON_BY_ID[defId] || ARMOR_BY_ID[defId];
+      if (!def) continue;
+      store.addGear(defId, { ownerId: p.id });
+      sendInv(p);
+      sendNote(p, alphaName
+        ? `${alphaName} falls — and leaves the ${def.name}. It is in your pack.`
+        : `The ${foeName} dropped the ${def.name} — find it in your pack.`);
+    }
+    const ar = table.arrows;
+    if (ar && ar.length && Math.random() < ar[0] * luck) {
+      const n = ar[1] + Math.floor(Math.random() * (ar[2] - ar[1] + 1));
+      p.arrows = store.addStack(p.id, 'arrow', n);
+      sendNote(p, `${n} arrows, gathered from the ${foeName}.`);
+    }
+  }
+
+  // Arrows fly in the same tick as everything else: sub-stepped so a
+  // fast shaft cannot tunnel through a tree, stopped by solid tiles
+  // and standing objects, spent on the first monster it meets.
+  function tickProjectiles(now) {
+    const dt = TICK_MS / 1000;
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      let alive = true;
+      const steps = 6;
+      for (let s = 0; s < steps && alive; s++) {
+        pr.x += (pr.vx * dt) / steps;
+        pr.y += (pr.vy * dt) / steps;
+        pr.left -= (Math.hypot(pr.vx, pr.vy) * dt) / steps;
+        const tx = Math.floor(pr.x), ty = Math.floor(pr.y);
+        if (objSolidAt(tx, ty) || !FLOOR.has(tileAt(tx, ty))) { alive = false; break; }
+        for (const m of monsters) {
+          if (m.deadUntil > now) continue;
+          const dx = m.x - pr.x, dy = m.y - pr.y;
+          if (dx * dx + dy * dy < 0.45 * 0.45) {
+            hurtMonster(players.get(pr.owner) || null, m, Math.max(1, pr.dmg - MONSTER_KINDS[m.kind].def), now);
+            alive = false;
+            break;
+          }
+        }
+        if (pr.left <= 0) alive = false;
+      }
+      if (!alive) projectiles.splice(i, 1);
     }
   }
 
@@ -1322,6 +1805,12 @@ function createServer(overrides = {}) {
         if (!node || (forageReady.get(node.x + ',' + node.y) ?? 0) > now) return;
         const n = 1 + (Math.random() < 0.35 * CLASSES[p.cls].luck ? 1 : 0);
         forageReady.set(node.x + ',' + node.y, now + cfg.forageRegrowMs[node.type]);
+        if (node.type === 'arrow') {
+          // Shafts come in small bundles from a young stand.
+          p.arrows = store.addStack(p.id, 'arrow', n * 3);
+          awardStanding(p, 3, now);
+          return sendNote(p, `You cut ${n * 3} straight arrow-shafts from the coppice.`);
+        }
         p.seeds[node.type] = store.addSeed(p.id, node.type, n);
         awardStanding(p, 3, now);
         return sendNote(p, `You gather ${n} ${SEED_NOUN[node.type][n > 1 ? 1 : 0]} from the ${FORAGE[node.type].label}.`);
@@ -1382,14 +1871,41 @@ function createServer(overrides = {}) {
     ? (n === 1 ? 'golden acorn' : 'golden acorns')
     : SEED_NOUN[item][n === 1 ? 0 : 1]);
 
+  const gearWire = (g) => {
+    const isW = !!WEAPON_BY_ID[g.def];
+    const def = isW ? WEAPON_BY_ID[g.def] : ARMOR_BY_ID[g.def];
+    return [g.id, isW ? 0 : 1, def ? def.idx : -1];
+  };
+  const gearNoun = (defId) => {
+    const def = WEAPON_BY_ID[defId] || ARMOR_BY_ID[defId];
+    return def ? def.name : defId;
+  };
+
   function sendChest(p, town) {
     if (!town || p.ws.readyState !== 1) return;
-    const ledger = store.chestLedgerRecent(town.id, 8).map((e) =>
-      `${e.qty} ${itemNoun(e.item, e.qty)} — ${e.kind === 'gave' ? 'given by' : 'taken by'} ${e.player_name}`);
+    const ledger = store.chestLedgerRecent(town.id, 8).map((e) => {
+      const noun = CHEST_ITEMS.includes(e.item) ? itemNoun(e.item, e.qty) : `the ${gearNoun(e.item)}`;
+      return `${CHEST_ITEMS.includes(e.item) ? `${e.qty} ` : ''}${noun} — ${e.kind === 'gave' ? 'given by' : 'taken by'} ${e.player_name}`;
+    });
     p.ws.send(JSON.stringify({
       t: 'chest', town: town.name, items: store.chestContents(town.id),
       pouch: { ...store.seedsOf(p.id), acorn: p.pouch }, ledger,
+      gear: store.chestGear(town.id).map(gearWire),
+      myGear: store.gearOf(p.id).map(gearWire),
     }));
+  }
+
+  // The chest's standing whisper, shared by seed gifts and gear gifts
+  // alike: a little per gift, capped per day, so giving is a habit and
+  // never a farm.
+  function chestStanding(p) {
+    const day = new Date().toISOString().slice(0, 10);
+    const earned = store.chestStandingToday(p.id, day);
+    if (earned < CHEST_STANDING_CAP) {
+      const n = Math.min(CHEST_STANDING_PER, CHEST_STANDING_CAP - earned);
+      store.addChestStanding(p.id, day, n);
+      awardStanding(p, n, Date.now());
+    }
   }
 
   function chestGive(p, item) {
@@ -1405,13 +1921,7 @@ function createServer(overrides = {}) {
     }
     store.chestGive(town.id, item, 1);
     store.chestLedgerAdd(town.id, p.id, p.name, item, 1, 'gave', Date.now());
-    const day = new Date().toISOString().slice(0, 10);
-    const earned = store.chestStandingToday(p.id, day);
-    if (earned < CHEST_STANDING_CAP) {
-      const n = Math.min(CHEST_STANDING_PER, CHEST_STANDING_CAP - earned);
-      store.addChestStanding(p.id, day, n);
-      awardStanding(p, n, Date.now());
-    }
+    chestStanding(p);
     sendNote(p, `You leave ${itemNoun(item, 1)} in ${town.name}’s chest, for whoever needs it.`);
     sendChest(p, town);
   }
@@ -1433,6 +1943,40 @@ function createServer(overrides = {}) {
     sendChest(p, town);
   }
 
+  // Gear rides the chest too: named things, given and taken one at a
+  // time, the ledger naming them as it names every gift. The class
+  // law does not apply here — taking is always lawful; bearing a
+  // thing is judged when it is equipped, in the pack.
+  function chestGiveGear(p, id) {
+    const town = chestNear(p);
+    if (!town) return sendNote(p, 'The community chest stands on the green.');
+    const g = store.getGear(Number(id));
+    if (!g || g.owner_id !== p.id) return;
+    const def = WEAPON_BY_ID[g.def] || ARMOR_BY_ID[g.def];
+    if (!def) return;
+    store.moveGearToTown(g.id, town.id);
+    if (p.wItem && p.wItem.id === g.id) { p.wItem = null; p.wDef = FISTS; store.setEquipped(p.id, 'weapon', null); }
+    if (p.aItem && p.aItem.id === g.id) { p.aItem = null; p.aDef = NO_ARMOR; store.setEquipped(p.id, 'armor', null); }
+    store.chestLedgerAdd(town.id, p.id, p.name, g.def, 1, 'gave', Date.now());
+    chestStanding(p);
+    sendNote(p, `You leave the ${def.name} in ${town.name}’s chest, for whoever needs it.`);
+    sendInv(p);
+    sendChest(p, town);
+  }
+
+  function chestTakeGear(p, id) {
+    const town = chestNear(p);
+    if (!town) return sendNote(p, 'The community chest stands on the green.');
+    const g = store.getGear(Number(id));
+    if (!g || g.town_id !== town.id) return sendNote(p, 'That is no longer in the chest.');
+    store.moveGearToPlayer(g.id, p.id);
+    const def = WEAPON_BY_ID[g.def] || ARMOR_BY_ID[g.def];
+    store.chestLedgerAdd(town.id, p.id, p.name, g.def, 1, 'took', Date.now());
+    sendNote(p, `You take the ${def ? def.name : 'gear'} from ${town.name}’s chest. Take what you need; leave what you can.`);
+    sendInv(p);
+    sendChest(p, town);
+  }
+
   // -- notables ------------------------------------------------------------------
   // A tower, a ruin, a sunken chapel in the wilds: a name, a plaque,
   // and a small cache left for whoever finds the place — once per
@@ -1449,8 +1993,24 @@ function createServer(overrides = {}) {
     p.seeds = store.seedsOf(p.id);
     const row = store.gatherAcorn(p.id);
     p.pouch = row.acorn_pouch ?? row.acorns;
+    // A cache is a find, not a wage: sometimes a piece of gear wrapped
+    // in oiled cloth, sometimes a quiver's worth of arrows — and the
+    // keen-eyed (cache boons) find fuller caches.
+    const cacheMult = 1 + (p.fx && p.fx.cache ? p.fx.cache : 0);
+    let found = '';
+    if (Math.random() < 0.35 * cacheMult) {
+      const defId = CACHE_GEAR[Math.floor(Math.random() * CACHE_GEAR.length)];
+      store.addGear(defId, { ownerId: p.id });
+      sendInv(p);
+      const gdef = WEAPON_BY_ID[defId] || ARMOR_BY_ID[defId];
+      found = ` And a ${gdef.name}, wrapped in oiled cloth.`;
+    } else if (Math.random() < 0.4) {
+      const na = 3 + Math.floor(Math.random() * 4);
+      p.arrows = store.addStack(p.id, 'arrow', na);
+      found = ` And ${na} sound arrows.`;
+    }
     awardStanding(p, 5, now);
-    return sendNote(p, `${nb.name}. ${def.plaque} Beneath a loose stone: 2 ${SEED_NOUN[type][1]} and a golden acorn, left for whoever found this place.`);
+    return sendNote(p, `${nb.name}. ${def.plaque} Beneath a loose stone: 2 ${SEED_NOUN[type][1]} and a golden acorn, left for whoever found this place.${found}`);
   }
 
   function nameHome(p, text) {
@@ -1529,7 +2089,7 @@ function createServer(overrides = {}) {
         for (const p of players.values()) {
           const dx = p.x - m.x, dy = p.y - m.y;
           if (dx * dx + dy * dy > 1.3 * 1.3) continue;
-          p.hp -= Math.max(1, spec.atk - effDef(p));
+          p.hp -= Math.max(1, spec.atk + (m.alpha ? 3 : 0) - effDef(p));
           m.biteCdUntil = now + 1000;
           if (p.hp <= 0) {
             const s = spawnPoint();
@@ -1584,13 +2144,22 @@ function createServer(overrides = {}) {
     }
   }
 
+  const zoneNotes = new Map(); // playerId -> zone name last announced
   function tickPlayers(now) {
     const dt = TICK_MS / 1000;
     for (const p of players.values()) {
+      // Named country announces itself at its edge — once per entry.
+      const zn = zoneAt(Math.floor(p.x), Math.floor(p.y));
+      const zName = zn ? zn.name : '';
+      if ((zoneNotes.get(p.id) || '') !== zName) {
+        zoneNotes.set(p.id, zName);
+        if (zn) sendNote(p, `${zn.name} — ${zn.alphaName} holds the lair here. Tread thoughtfully.`);
+      }
       if (now - p.lastMvAt > 2500) { p.input.x = 0; p.input.y = 0; } // a lost client stops walking
       const ix = p.input.x, iy = p.input.y;
       if (!ix && !iy) continue;
-      const spd = CLASSES[p.cls].speed;
+      let spd = CLASSES[p.cls].speed + (p.fx && p.fx.speed ? p.fx.speed : 0);
+      if (p.fx && p.fx.road && tileAt(Math.floor(p.x), Math.floor(p.y)) === 'd') spd *= 1 + p.fx.road;
       slideMove(p, ix * spd, iy * spd, dt, ACTOR_R, false, now);
     }
   }
@@ -1639,12 +2208,19 @@ function createServer(overrides = {}) {
     const ripe = [];
     for (const t of orchardTiles) if ((ripeAt.get(t.x + ',' + t.y) ?? Infinity) <= now) ripe.push([t.x, t.y]);
     const r2 = (v) => Math.round(v * 100) / 100;
-    const ps = [], ms = [];
-    for (const p of players.values()) ps.push([p.id, p.name, p.color, r2(p.x), r2(p.y), p.level, Math.max(0, Math.ceil((p.hp / maxHp(p)) * 100)), faceIdxOf(p.face.x, p.face.y)]);
-    monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100)]); });
+    const ps = [], ms = [], pj = [];
+    for (const p of players.values()) ps.push([
+      p.id, p.name, p.color, r2(p.x), r2(p.y), p.level,
+      Math.max(0, Math.ceil((p.hp / maxHp(p)) * 100)), faceIdxOf(p.face.x, p.face.y),
+      p.wDef ? p.wDef.idx : -1,
+      p.swingAt && now - p.swingAt < 400 ? now - p.swingAt : -1,
+      CLASS_NAMES.indexOf(p.cls),
+    ]);
+    monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100), m.alpha || '']); });
+    for (const pr of projectiles) pj.push([r2(pr.x), r2(pr.y), pr.kind]);
     const fg = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type), (forageReady.get(n.x + ',' + n.y) ?? 0) <= now ? 1 : 0]);
     return {
-      t: 's', ps, ms, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
+      t: 's', ps, ms, pj, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
       st: gate.stones || [0, 0], hs,
     };
   }
@@ -1660,6 +2236,7 @@ function createServer(overrides = {}) {
       }
     }
     tickMonsters(now);
+    tickProjectiles(now);
     tickGate(now);
     tickOrchard(now);
     tickPlayers(now);
@@ -1680,12 +2257,14 @@ function createServer(overrides = {}) {
         ...base,
         ps: near(base.ps, 3, 4, 0),
         ms: near(base.ms, 2, 3, 0),
+        pj: near(base.pj, 0, 1, 0),
         fg: near(base.fg, 0, 1, 0.5),
         me: {
-          hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: xpNeed(p.level),
-          rn: p.renown, ac: p.pouch, w: p.weaponTier, a: p.armorTier, cls: p.cls,
-          plot: p.plotId, tn: townNameAt(p.x, p.y),
-          sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers],
+          hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
+          rn: p.renown, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
+          plot: p.plotId, tn: townNameAt(p.x, p.y), zn: zoneNameAt(Math.floor(p.x), Math.floor(p.y)),
+          kit: p.kit, pb: pendingOffer(p),
+          sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
           prompt: act ? [act.kind, act.label] : null,
         },
       }));
@@ -1709,10 +2288,10 @@ function createServer(overrides = {}) {
     app, server, store, close,
     listen: (...args) => server.listen(...args),
     internals: {
-      players, monsters, gate, pulses, tickets, pending, terrain, tileAt, passable,
+      players, monsters, projectiles, gate, pulses, tickets, pending, terrain, tileAt, passable,
       maxHp, effAtk, effDef, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
-      world, townNameAt, foundTown, maybeFoundTown, objList,
+      world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
       project: () => project,
     },
   };
@@ -1736,9 +2315,10 @@ if (require.main === module) {
 }
 
 module.exports = {
-  createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, WEAPONS, ARMOR, MONSTER_KINDS,
+  createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, MONSTER_KINDS,
+  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, KITS, BOONS, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
-  TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP,
+  TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
 };

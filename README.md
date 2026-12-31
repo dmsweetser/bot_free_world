@@ -40,13 +40,39 @@ body, no entry.
   fragile but hardest-hitting; **Warden**, tanky; **Gardener**, modest
   with luckier gear drops) sets your frame, but standing — the XP of
   this world — comes mainly from place-actions: planting, harvesting,
-  watering a neighbor, raising the village works. Driving off a
-  monster pays only a little. Levels gently raise HP and attack and
-  are displayed beside your name. Monsters occasionally drop tiered
-  gear for your one weapon and one armor slot, auto-equipped when
-  better: weapons run Hedge Knife → Huntsman's Blade → Bright Sword →
-  Star-forged Blade; armor Cloth Coat → Leather Jerkin → Ring-mail →
-  Star-silver Mail.
+  watering a neighbor, giving to the chest. Driving off a monster
+  pays only a little. Levels gently raise HP and attack and are
+  displayed beside your name.
+- **Gear is a catalog of named things** (Phase C). Every hero holds
+  one pack: stackables (the three seeds, golden acorns, arrows) and
+  unique gear instances, with a weapon and an armor equipped from
+  the panel. Twelve weapons and six armors, each with its own
+  damage, cooldown, and reach — blades, a hatchet, a shepherd's
+  crook, staves, a sling, and two bows. Pieces carry **class marks**:
+  any hand may take a thing, but bearing it is law (a Gardener who
+  taps the Warden's Broadsword is told, in so many words, that a
+  Gardener may not bear it). Gear is only ever *found* — dropped by
+  monsters, hidden in notable caches, cut loose by alphas, or gifted
+  through a town chest. There is no shop and no currency. Melee
+  strikes swing a real arc with the equipped blade drawn in it;
+  bows loose server-simulated arrows (one per shot, stopped by
+  trees and walls), and arrows themselves are found things — cut at
+  **coppices**, dropped by goblins and wolves, cached at notables.
+- **Kits and boons.** Each calling has two kits, chosen at creation
+  (Pathfinder or Wildbow for a Wayfarer, and so on); heroes who
+  predate kits choose at their first level-up instead. At levels
+  2, 3, and 4 the level-up *waits in the panel* until the hero picks
+  one of two permanent boons from their kit — small, honest edges
+  (a longer stride, a fuller cache, a luckier hand), never a treadmill.
+- **The wilds are named country.** Beyond the towns lie zones — in
+  the Vale, the **Goblin Warrens**, **Wolfwood**, **Hollow Webs**,
+  and **the Troll's Hill** — each announced by name at its edge,
+  stocked from its own spawn table, and holding one **lair** with a
+  named **alpha** (Old Grubjaw, Greyfang, the Widow of the Webs,
+  Boulderback): bigger than its kin, worth triple standing, slow to
+  return, and the likeliest source of the finest gear. Roads are
+  traveled country — nothing hostile spawns or camps on them. New
+  towns roll two zones of their own as they are founded.
 - **Golden acorns** are orchard fruit: they ripen on the orchard trees
   on real-time timers and are gathered by walking up to a ripe tree.
   Gardens and saplings yield them at harvest too. There is no race and
@@ -72,10 +98,11 @@ body, no entry.
   Brambleford, Eastmere, Thistledown, Alderwick, Willowmere,
   Barrowfield, Copse End, Fenwick Hollow, Rook's Perch.
 - **Every town keeps a community chest** on its green — the barn
-  project's successor. It holds that town's own store of seeds and
-  golden acorns: take what you need, leave what you can. There are no
-  prices and nothing is sold; a ledger at the chest names recent
-  givers, and giving earns a whisper of standing (capped per day).
+  project's successor. It holds that town's own store of seeds,
+  golden acorns, and gear given as gifts: take what you need, leave
+  what you can. There are no prices and nothing is sold; a ledger at
+  the chest names recent givers, and giving earns a whisper of
+  standing (capped per day).
   One notice board serves the whole world — any town's post opens it.
 - **The fellowship gate.** Two standing stones guard the way into the
   troll hollow's treasure nook. The way opens only while **two

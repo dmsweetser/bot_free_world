@@ -49,7 +49,8 @@ test('registration requires a valid class and persists it', async (t) => {
   const player = handle.store.getPlayer(stored.player_id);
   assert.equal(player.class, 'warden');
   assert.equal(player.level, 1);
-  assert.equal(player.weapon_tier, 0);
+  assert.equal(player.kit, null, 'no kit was chosen at this gate — it waits for the first level-up');
+  assert.equal(player.weapon_item, null, 'gear is granted as items on first entry, not at registration');
 });
 
 test('entry tickets are single-use and expire', async (t) => {

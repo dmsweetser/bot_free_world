@@ -442,7 +442,15 @@ async function townsJourney(browser) {
       }
       return best;
     });
-    await walkTo(page, chest.x + 0.5, chest.y + 1.5, 45000);
+    // The new town's country has teeth now (Phase C zones roll with
+    // its lands): a founder can be waylaid on the way to his own
+    // chest. Walk again, as a player would.
+    let atChest = false;
+    for (let attempt = 0; attempt < 3 && !atChest; attempt++) {
+      try { await walkTo(page, chest.x + 0.5, chest.y + 1.5, 45000); atChest = true; }
+      catch { /* waylaid — walk again */ }
+    }
+    if (!atChest) throw new Error('towns: the chest stayed out of reach');
     await waitPrompt(page, 'community chest');
     await page.keyboard.press('KeyE');
     await page.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -497,6 +505,302 @@ async function townsJourney(browser) {
   }
 }
 
+// The Phase C journey, on its own server: two heroes of different
+// callings. Gear is seeded into their packs through the database
+// between boots (the way found things land there), and everything
+// after that is the real path — panel taps, real walks, real shots.
+async function phaseCJourney(browser) {
+  const PORT4 = 3220;
+  const BASE4 = `http://localhost:${PORT4}`;
+  const DB4 = '/tmp/bfw-e2e-phasec.db';
+  for (const f of [DB4, DB4 + '-wal', DB4 + '-shm']) { try { fs.unlinkSync(f); } catch { /* fresh */ } }
+  const env4 = {
+    ...process.env, PORT: String(PORT4), RP_ID: 'localhost',
+    ORIGIN: BASE4, DB_PATH: DB4, PULSE_INTERVAL_MS: '600000',
+  };
+  const boot = (stdio) => spawn('node', ['server.js'], { cwd: repo, env: env4, stdio });
+  const waitUp = async () => {
+    for (let i = 0; i < 60; i++) {
+      try { const r = await fetch(BASE4 + '/healthz'); if (r.ok) return; } catch { /* not yet */ }
+      await sleep(250);
+    }
+    throw new Error('phasec server did not come up');
+  };
+  const noteWatch = (page) => page.addInitScript(() => {
+    window.__noteHist = [];
+    const iv = setInterval(() => {
+      const n = document.getElementById('note');
+      if (!n) return;
+      clearInterval(iv);
+      new MutationObserver(() => window.__noteHist.push(n.textContent))
+        .observe(n, { childList: true, characterData: true, subtree: true });
+    }, 10);
+  });
+  const noteHas = (page, txt, timeout = 12000) => page.waitForFunction(
+    (w) => window.__noteHist.some((t) => t.includes(w)), txt, { timeout });
+  const enterHero = async (page) => {
+    await page.goto(BASE4 + '/');
+    await page.click('#ent');
+    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    if (await page.isVisible('#start')) await page.click('#startGo');
+    await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null && typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
+  };
+
+  let server = boot('ignore');
+  await waitUp();
+  const errorsR = [], errorsP = [];
+  const ctxR = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const ctxP = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  // The registration pages stay open for the whole journey: a virtual
+  // authenticator lives and dies with its page, and the heroes must
+  // re-enter through it after the world is reseeded.
+  const pageR = await ctxR.newPage();
+  const pageP = await ctxP.newPage();
+  try {
+    // ---- registration, kits chosen at the gate ----
+    {
+      const page = pageR;
+      watchConsole(page, errorsR);
+      await noteWatch(page);
+      await addAuthenticator(page);
+      await page.goto(BASE4 + '/');
+      await page.fill('#nm', 'E2E Robin');
+      await page.click('.clscard[data-cls="wayfarer"]');
+      await page.click('#kitgrid button:has-text("Wildbow")');
+      await page.click('#reg');
+      await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+      if (await page.isVisible('#start')) await page.click('#startGo');
+      await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
+      ok(await page.evaluate(() => S.me.kit === 'wildbow'), 'phasec: the gate honored the Wildbow kit');
+    }
+    {
+      const page = pageP;
+      watchConsole(page, errorsP);
+      await noteWatch(page);
+      await addAuthenticator(page);
+      await page.goto(BASE4 + '/');
+      await page.fill('#nm', 'E2E Pell');
+      await page.click('.clscard[data-cls="gardener"]');
+      await page.click('#kitgrid button:has-text("Herbalist")');
+      await page.click('#reg');
+      await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+      if (await page.isVisible('#start')) await page.click('#startGo');
+      await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
+    }
+    server.kill('SIGTERM');
+    await sleep(500);
+    // ---- the found things, laid in their packs while the world sleeps ----
+    const repoRequire = createRequire(path.join(repo, 'noop.js'));
+    const Database = repoRequire('better-sqlite3');
+    const db = new Database(DB4);
+    const robin = db.prepare('SELECT id FROM players WHERE name = ?').get('E2E Robin');
+    const pell = db.prepare('SELECT id FROM players WHERE name = ?').get('E2E Pell');
+    const insG = db.prepare('INSERT INTO gear_items (def, owner_id) VALUES (?, ?)');
+    insG.run('long-bow', robin.id);
+    insG.run('vale-longknife', robin.id);
+    insG.run('wardens-broadsword', pell.id);
+    db.prepare('INSERT INTO inventory (player_id, item, qty) VALUES (?, ?, ?)').run(robin.id, 'arrow', 12);
+    db.prepare('UPDATE players SET xp = 39 WHERE id = ?').run(robin.id); // one good gather from level 2
+    db.close();
+
+    server = boot(['ignore', 'pipe', 'pipe']);
+    server.stderr.on('data', (d) => process.stderr.write('[phasec-server] ' + d));
+    await waitUp();
+    await enterHero(pageR);
+    await enterHero(pageP);
+    ok(true, 'phasec: both heroes re-entered with their passkeys');
+
+    // ---- the pack: Robin takes up the Long Bow ----
+    await pageR.click('#panelBtn');
+    await pageR.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageR.locator('#invBox .crow', { hasText: 'Long Bow' }).locator('button').click();
+    await pageR.waitForFunction(() => S.me.wd === 11, null, { timeout: 8000 });
+    ok(true, 'phasec: Robin equipped the Long Bow from the pack panel');
+    ok((await pageR.textContent('#hudStats')).includes('Long Bow'), 'phasec: the HUD names the bow in hand');
+    await pageR.screenshot({ path: path.join(shots, 'panel-pack.png') });
+    await pageR.click('#drawerX');
+
+    // ---- the law: Pell the Gardener may not bear the Broadsword ----
+    await pageP.click('#panelBtn');
+    await pageP.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageP.locator('#invBox .crow', { hasText: 'Broadsword' }).locator('button').click();
+    await noteHas(pageP, 'may not bear');
+    const refusal = await pageP.evaluate(() => window.__noteHist.find((t) => t.includes('may not bear')));
+    ok(refusal.includes('Warden'), 'phasec: the refusal states the law — ' + refusal);
+    ok(await pageP.evaluate(() => S.me.wd === 0), 'phasec: Pell still holds the Hedge Knife');
+    await pageP.click('#drawerX');
+
+    // ---- arrows from the coppice, and a level that waits ----
+    const stand = await forageStand(pageR, 'y', 1.9);
+    ok(!!stand, 'phasec: a coppice grows in the Vale');
+    await walkTo(pageR, stand.x, stand.y, 45000);
+    await waitPrompt(pageR, 'Cut arrow shafts');
+    await pageR.keyboard.press('KeyE');
+    await pageR.waitForFunction(() => (S.me.sd || [])[3] >= 3, null, { timeout: 8000 });
+    ok(true, 'phasec: Robin cut arrow-shafts at the coppice');
+    await pageR.waitForFunction(() => S.me.pb && S.me.pb.kit === 0, null, { timeout: 8000 });
+    ok(true, 'phasec: the gather tipped Robin into a level-up that waits in the panel');
+    await pageR.click('#panelBtn');
+    await pageR.waitForSelector('#boonBox [data-boon]', { timeout: 8000 });
+    await pageR.screenshot({ path: path.join(shots, 'panel-levelup.png') });
+    await pageR.click('#boonBox [data-boon="0"]');
+    await pageR.waitForFunction(() => S.me.lv === 2, null, { timeout: 8000 });
+    ok(true, 'phasec: the boon was chosen in the panel and the level landed');
+    await pageR.click('#drawerX');
+
+    // ---- named country: the Goblin Warrens, and a shot at range ----
+    await walkTo(pageR, 40.5, 7.5, 90000);
+    await pageR.waitForFunction(() => S.me.zn === 'Goblin Warrens', null, { timeout: 10000 });
+    ok(true, 'phasec: Robin stands in the Goblin Warrens — the HUD names the country');
+    await noteHas(pageR, 'Goblin Warrens');
+    ok(true, 'phasec: the zone announced itself at its edge');
+    await pageR.screenshot({ path: path.join(shots, 'zone-entry.png') });
+    let gob = null;
+    for (let attempt = 0; attempt < 3 && !gob; attempt++) {
+      const cand = await pageR.evaluate(() => {
+        let best = null;
+        for (const m of S.ms) {
+          if (m[1] !== 0) continue;
+          const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y);
+          if (!best || d < best.d) best = { idx: m[0], x: m[2], y: m[3], hp: m[4], d };
+        }
+        return best;
+      });
+      if (!cand) break;
+      await walkTo(pageR, Math.max(2.5, cand.x - 3.5), cand.y, 45000).catch(() => {});
+      const now = await pageR.evaluate((idx) => {
+        const m = S.ms.find((q) => q[0] === idx);
+        return m ? { idx: m[0], x: m[2], y: m[3], hp: m[4], d: Math.hypot(m[2] - myPos.x, m[3] - myPos.y) } : null;
+      }, cand.idx);
+      if (now && now.d < 8) gob = now;
+    }
+    ok(!!gob, 'phasec: a goblin of the Warrens came within bowshot');
+    if (gob) {
+      // Arrows are honest projectiles and goblins will not hold
+      // still: loose up to three, the way a player would, and count
+      // the one that lands.
+      const arrowsBefore = await pageR.evaluate(() => S.me.sd[3]);
+      let hitOk = false, shotsFired = 0;
+      for (let shot = 0; shot < 3 && !hitOk; shot++) {
+        const target = await pageR.evaluate(() => {
+          let best = null;
+          for (const m of S.ms) {
+            if (m[1] !== 0) continue;
+            const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y);
+            if (d < 8.5 && (!best || d < best.d)) best = { idx: m[0], x: m[2], y: m[3], hp: m[4], d };
+          }
+          return best;
+        });
+        if (!target) break;
+        if (target.d > 5.5) await walkTo(pageR, Math.max(2.5, target.x - 3.5), target.y, 30000).catch(() => {});
+        const dir = await pageR.evaluate((idx) => {
+          const m = S.ms.find((q) => q[0] === idx);
+          if (!m) return 'KeyD';
+          const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
+          return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW');
+        }, target.idx);
+        await pageR.keyboard.down(dir);
+        await sleep(140);
+        await pageR.keyboard.up(dir);
+        await sleep(120);
+        await pageR.keyboard.press('Space');
+        shotsFired++;
+        if (shot === 0) {
+          await sleep(110);
+          await pageR.screenshot({ path: path.join(shots, 'bow-shot.png') });
+        }
+        await sleep(900);
+        hitOk = await pageR.evaluate(([idx, hp0]) => {
+          const m = S.ms.find((q) => q[0] === idx);
+          return !m || m[4] < hp0;
+        }, [target.idx, target.hp]).catch(() => false);
+      }
+      const arrowsAfter = await pageR.evaluate(() => S.me.sd[3]);
+      ok(arrowsAfter === arrowsBefore - shotsFired, `phasec: each shot spent one arrow (${arrowsBefore} → ${arrowsAfter} over ${shotsFired})`);
+      ok(hitOk, 'phasec: the arrow landed on the goblin at range');
+    }
+
+    // ---- the swing: Robin takes the knife to a goblin ----
+    await pageR.click('#panelBtn');
+    await pageR.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageR.locator('#invBox .crow', { hasText: 'Hedge Knife' }).locator('button').click();
+    await pageR.waitForFunction(() => S.me.wd === 0, null, { timeout: 8000 });
+    await pageR.click('#drawerX');
+    // The knife work is done the way a player does it: close in,
+    // face the beast, swing — and if the fight goes wrong (a fall,
+    // a miss, a goblin that will not hold still), close in again.
+    let landed = false, shotTaken = false;
+    for (let round = 0; round < 3 && !landed; round++) {
+      const gob2 = await pageR.evaluate(() => {
+        let best = null;
+        for (const m of S.ms) {
+          if (m[1] !== 0) continue;
+          const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y);
+          if (!best || d < best.d) best = { idx: m[0], x: m[2], y: m[3], hp: m[4], d };
+        }
+        return best;
+      });
+      if (!gob2) break;
+      if (round === 0) ok(true, 'phasec: another goblin near for the knife');
+      await walkTo(pageR, gob2.x - 1.1, gob2.y, 45000).catch(() => {});
+      for (let swing = 0; swing < 4 && !landed; swing++) {
+        const dir = await pageR.evaluate((idx) => {
+          const m = S.ms.find((q) => q[0] === idx);
+          if (!m) return 'KeyD';
+          const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
+          return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW');
+        }, gob2.idx);
+        await pageR.keyboard.down(dir);
+        await sleep(130);
+        await pageR.keyboard.up(dir);
+        await sleep(110);
+        await pageR.keyboard.press('Space');
+        if (!shotTaken) {
+          shotTaken = true;
+          await sleep(70);
+          await pageR.screenshot({ path: path.join(shots, 'swing.png') });
+        }
+        await sleep(350);
+        landed = await pageR.evaluate(([idx, hp0]) => {
+          const m = S.ms.find((q) => q[0] === idx);
+          return !m || m[4] < hp0;
+        }, [gob2.idx, gob2.hp]).catch(() => false);
+      }
+    }
+    ok(landed, 'phasec: the swing landed — the goblin felt the knife');
+
+    // ---- gear through the chest: Robin gives, Pell takes ----
+    await walkTo(pageR, 26.5, 29.5, 60000);
+    await waitPrompt(pageR, 'community chest');
+    await pageR.keyboard.press('KeyE');
+    await pageR.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
+    await pageR.locator('#chestRows .crow', { hasText: 'Vale Longknife' }).locator('[data-givegear]').click();
+    await pageR.waitForFunction(
+      () => [...document.querySelectorAll('#chestRows [data-takegear]')].length >= 1
+        && document.getElementById('chestLedger').textContent.includes('Vale Longknife'),
+      null, { timeout: 8000 });
+    ok(true, 'phasec: Robin left the Vale Longknife in the chest; the ledger names it');
+    await pageR.click('#chestClose');
+    await walkTo(pageP, 26.5, 29.5, 60000);
+    await waitPrompt(pageP, 'community chest');
+    await pageP.keyboard.press('KeyE');
+    await pageP.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
+    await pageP.locator('#chestRows .crow', { hasText: 'Vale Longknife' }).locator('[data-takegear]').click();
+    await pageP.waitForFunction(
+      () => typeof INV !== 'undefined' && INV && INV.gear.some((g) => g[1] === 0 && g[2] === 2),
+      null, { timeout: 8000 });
+    ok(true, 'phasec: Pell took the Longknife out — it rides in a Gardener’s pack now');
+    await pageP.click('#chestClose');
+
+    ok(errorsR.length === 0, 'phasec: no page errors (Robin)' + (errorsR.length ? ' — ' + errorsR.join(' | ') : ''));
+    ok(errorsP.length === 0, 'phasec: no page errors (Pell)' + (errorsP.length ? ' — ' + errorsP.join(' | ') : ''));
+  } finally {
+    server.kill('SIGTERM');
+    await ctxR.close();
+    await ctxP.close();
+  }
+}
+
 async function main() {
   const server = spawn('node', ['server.js'], {
     cwd: repo,
@@ -522,7 +826,7 @@ async function main() {
         ok(await page.getByText('Built by AI. Unplayable by AI.').isVisible(), 'desktop: entry screen carries the disclaimer');
         await page.click('button.sw[title="Rust"]');
         ok(await page.evaluate(() => document.querySelector('button.sw[title="Rust"]').classList.contains('on')), 'desktop: cloak color is picked by name, from swatches');
-        ok(await page.evaluate(() => document.querySelectorAll('.clscard').length === 4), 'desktop: the four callings are presented as cards');
+        ok(await page.evaluate(() => document.querySelectorAll('#clsgrid .clscard').length === 4), 'desktop: the four callings are presented as cards');
         await page.screenshot({ path: path.join(shots, 'entry.png') });
         await registerAndEnter(page, 'E2E Walker', 'wayfarer');
         ok(true, 'desktop: registered through the real passkey ceremony and entered');
@@ -660,6 +964,8 @@ async function main() {
       await pulseJourney(browser);
       // ---------- the growing world: founding, chest, the road ----------
       await townsJourney(browser);
+      // ---------- Phase C: gear, bows, the law, kits, named country ----------
+      await phaseCJourney(browser);
     } finally {
       await browser.close();
     }

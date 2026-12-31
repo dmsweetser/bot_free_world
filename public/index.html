@@ -109,6 +109,9 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
     <button type="button" class="clscard" data-cls="gardener"><canvas width="52" height="52"></canvas><b>Gardener</b><span>Modest, with luckier drops</span></button>
   </div>
 </div>
+<div class="fld" id="kitFld">Your kit — a bent you grow into; its gifts come at levels 2, 3 and 4
+  <div class="clsgrid" id="kitgrid"></div>
+</div>
 <div class="row">
   <button id="reg">Create character &amp; passkey</button>
   <button id="ent">Enter with my passkey</button>
@@ -139,7 +142,10 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   <div class="row" style="justify-content:space-between"><h3>The Vale</h3><button id="drawerX">Close ✕</button></div>
   <div id="meLine" class="small"></div>
   <div class="bar"><i id="xpf" style="width:0%"></i></div>
-  <div class="small">Plant on your plot — from your seed pouch:</div>
+  <div id="boonBox"></div>
+  <h3 style="margin:10px 0 4px">Your pack</h3>
+  <div id="invBox" class="small">Your things gather here.</div>
+  <div class="small" style="margin-top:8px">Plant on your plot — from your seed pouch:</div>
   <div class="row" id="seeds">
     <button data-s="sapling" class="on">1 Sapling</button>
     <button data-s="garden">2 Garden row</button>
@@ -155,7 +161,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   <div id="lb"></div>
   <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
   Strike: Space · Use: E · Seeds: 1–3.<br><br>
-  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.</div>
+  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.<br><br>
+  Gear is found, never bought: monsters drop it, caches hide it, neighbors gift it through the chest. Your pack (this panel) equips it — some pieces answer only to certain callings, and the law is written on each. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
 </div>
 
 <div id="start"><div id="startCard">
@@ -201,12 +208,24 @@ const lerp=(a,b,f)=>a+(b-a)*f;
 const SPEEDS={wayfarer:5.4,lorekeeper:4.6,warden:4.3,gardener:4.6};
 const FLOOR=new Set(['.','d','f','h','=','S','p','w']);
 const ST=[[50,11],[50,17]], BOARD={x:30,y:27};
-const WN=['Hedge Knife',"Huntsman's Blade",'Bright Sword','Star-forged Blade'];
-const AN=['Cloth Coat','Leather Jerkin','Ring-mail','Star-silver Mail'];
+// The gear catalog, mirrored from the server (same order = same idx):
+// weapons carry [name, kind, the law]; armor [name, the law].
+const WCAT=[
+ ['Hedge Knife','blade','any hand'],['Woodman\'s Hatchet','blade','any hand'],['Vale Longknife','blade','any hand'],['Huntsman\'s Blade','blade','any hand'],
+ ['Shepherd\'s Crook','staff','Gardener or Lorekeeper'],['Thornwood Staff','staff','Lorekeeper'],['Bright Sword','blade','any hand'],['Warden\'s Broadsword','blade','Warden'],
+ ['Star-forged Blade','blade','Warden or Wayfarer'],['Sling','sling','any hand'],['Short Bow','bow','Wayfarer or Warden'],['Long Bow','bow','Wayfarer']];
+const ACAT=[['Cloth Coat','any hand'],['Leather Jerkin','any hand'],['Padded Gambeson','any hand'],['Lorekeeper\'s Robe','Lorekeeper'],['Ring Mail','Warden or Wayfarer'],['Star-silver Mail','Warden']];
+const CLASS_KEYS=['wayfarer','lorekeeper','warden','gardener'];
+const KITN={pathfinder:'Pathfinder',wildbow:'Wildbow',thorns:'Oath of Thorns',roads:'Oath of Roads',chronicler:'Chronicler','star-reader':'Star-reader','orchard-keeper':'Orchard-keeper',herbalist:'Herbalist'};
+const KITS_C={
+ wayfarer:[['pathfinder','Pathfinder','The long roads and the hidden caches.'],['wildbow','Wildbow','The bow, the wilds, the far shot.']],
+ warden:[['thorns','Oath of Thorns','The green defended, thorn by thorn.'],['roads','Oath of Roads','The roads kept safe for everyone on them.']],
+ lorekeeper:[['chronicler','Chronicler','Every name and deed, remembered.'],['star-reader','Star-reader','Notables, caches, and the far places.']],
+ gardener:[['orchard-keeper','Orchard-keeper','The green things, tended and multiplied.'],['herbalist','Herbalist','What grows is gathered, and shared.']]};
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
 const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read'};
 
-let ws=null,myId=0,grid='',PL=[],S=null,Sprev=null,SpT=0,SprevT=0,seed='sapling';
+let ws=null,myId=0,grid='',PL=[],S=null,Sprev=null,SpT=0,SprevT=0,seed='sapling',INV=null;
 let MW=64,MH=64,OBJL=[]; // the world's true size, and its standing objects (chests, notables)
 const OBJ_SOLIDS=new Set();
 function buildObjSolids(){OBJ_SOLIDS.clear();for(const o of OBJL)OBJ_SOLIDS.add(o[1]+','+o[2])}
@@ -219,7 +238,7 @@ function note(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeou
 async function createKey(pk){pk.challenge=d64(pk.challenge);pk.user.id=d64(pk.user.id);const c=await navigator.credentials.create({publicKey:pk});return{id:e64(c.rawId),attestationObject:e64(c.response.attestationObject),clientDataJSON:e64(c.response.clientDataJSON)}}
 async function getKey(pk){pk.challenge=d64(pk.challenge);if(pk.allowCredentials)pk.allowCredentials=pk.allowCredentials.map(c=>({...c,id:d64(c.id)}));const a=await navigator.credentials.get({publicKey:pk});return{id:e64(a.rawId),authenticatorData:e64(a.response.authenticatorData),clientDataJSON:e64(a.response.clientDataJSON),signature:e64(a.response.signature)}}
 $('reg').onclick=async()=>{$('err').textContent='';try{
-  const st=await post('/auth/register/start',{name:$('nm').value,cls:chosenCls,color:chosenHue});
+  const st=await post('/auth/register/start',{name:$('nm').value,cls:chosenCls,color:chosenHue,kit:chosenKit});
   const resp=await createKey(st.publicKey);
   const fin=await post('/auth/register/finish',{session:st.session,response:resp});
   localStorage.setItem('bfw',fin.credId);connect(fin.ticket);
@@ -241,6 +260,7 @@ function connect(ticket){
     else if(m.t==='note'){note(m.text)}
     else if(m.t==='board'){openBoard(m.ads)}
     else if(m.t==='chest'){openChest(m)}
+    else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
     else if(m.t==='pulse'){answerPulse(m)}
   };
@@ -260,7 +280,17 @@ async function answerPulse(m){
 // Cloak colors are a palette of named hues, not a number: a color is
 // chosen by eye and worn only on the cloak, in a muted storybook band.
 const PALETTE=[['Forest',128],['Moss',88],['Fern',152],['Sea',176],['Sky',208],['Slate',222],['Plum',272],['Heather',318],['Brick',4],['Rust',16],['Ochre',42],['Wheat',52]];
-let chosenHue=128,chosenCls='wayfarer';
+let chosenHue=128,chosenCls='wayfarer',chosenKit='pathfinder';
+function paintKits(){
+  const g=$('kitgrid');if(!g)return;
+  g.innerHTML='';
+  for(const[id,name,desc]of KITS_C[chosenCls]||[]){
+    const b=document.createElement('button');b.type='button';b.className='clscard'+(id===chosenKit?' on':'');
+    b.innerHTML=`<b>${name}</b><span>${desc}</span>`;
+    b.onclick=()=>{chosenKit=id;paintKits()};
+    g.appendChild(b);
+  }
+}
 const cloakCol=h=>`hsl(${h},42%,40%)`;
 function drawCardHero(cvEl,cls,hue){
   const g=cvEl.getContext('2d');g.clearRect(0,0,52,52);
@@ -275,7 +305,7 @@ function drawCardHero(cvEl,cls,hue){
   else if(cls==='warden'){g.fillStyle='#9aa3ad';g.beginPath();g.arc(26,14.8,7,Math.PI,0);g.fill();g.fillStyle='#7d868f';g.fillRect(19,13.4,14,2);g.fillStyle='#c8402e';g.beginPath();g.ellipse(26,6.4,2,3.4,0,0,7);g.fill()}
   else if(cls==='gardener'){g.fillStyle='#cda84e';g.beginPath();g.arc(26,13,5.6,Math.PI,0);g.fill();g.fillStyle='#dcb95e';g.beginPath();g.ellipse(26,13,10.5,2.8,0,0,7);g.fill()}
 }
-function paintCards(){document.querySelectorAll('.clscard').forEach(c=>drawCardHero(c.querySelector('canvas'),c.dataset.cls,chosenHue))}
+function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>drawCardHero(c.querySelector('canvas'),c.dataset.cls,chosenHue))}
 {
   const sw=$('swatches');
   for(const[name,hue]of PALETTE){
@@ -284,11 +314,14 @@ function paintCards(){document.querySelectorAll('.clscard').forEach(c=>drawCardH
     b.onclick=()=>{chosenHue=hue;sw.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b));paintCards()};
     sw.appendChild(b);
   }
-  document.querySelectorAll('.clscard').forEach(c=>c.onclick=()=>{
+  document.querySelectorAll('#clsgrid .clscard').forEach(c=>c.onclick=()=>{
     chosenCls=c.dataset.cls;
-    document.querySelectorAll('.clscard').forEach(x=>x.classList.toggle('on',x===c));
+    chosenKit=(KITS_C[chosenCls]||[])[0]?.[0]||null;
+    document.querySelectorAll('#clsgrid .clscard').forEach(x=>x.classList.toggle('on',x===c));
+    paintKits();
   });
   paintCards();
+  paintKits();
   // The painted vale over the door: sky, hills, the river, burrow
   // mounds and orchard rows — the same world, drawn small.
   const g=$('gateArt').getContext('2d'),W=660,H=190;
@@ -416,6 +449,41 @@ function closeBoard(){if($('board').style.display==='flex'){$('board').style.dis
 $('adsub').onclick=()=>{const t=$('adt').value.trim();if(t){send({t:'ad',text:t});$('adt').value=''}};
 $('adclose').onclick=()=>closeBoard();
 
+// ---------------- the pack, kits, and boons ----------------
+// One inventory: stackables counted, gear as named things. Tapping a
+// piece equips it (or puts it away); the law of each piece is written
+// on it, and the server states the law again if you ask amiss.
+function gearName(kind,idx){return kind===0?(WCAT[idx]?WCAT[idx][0]:'gear'):(ACAT[idx]?ACAT[idx][0]:'gear')}
+function gearLaw(kind,idx){return kind===0?(WCAT[idx]?WCAT[idx][2]:''):(ACAT[idx]?ACAT[idx][1]:'')}
+function renderInv(){
+  const box=$('invBox');if(!box||!INV)return;
+  const st=INV.stack||{};
+  let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}</div>`;
+  if(!INV.gear.length)h+='<div style="margin-top:4px">No gear yet — the wilds provide.</div>';
+  for(const[id,kind,idx,eq]of INV.gear){
+    h+=`<div class="crow"><span>${gearName(kind,idx)}${eq?' <b>· '+(eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">The law: ${gearLaw(kind,idx)}</span></span>`+
+       `<span class="cb"><button data-eq="${id}">${eq?'Put away':'Take up'}</button></span></div>`;
+  }
+  box.innerHTML=h;
+  box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
+}
+let lastPbKey='';
+function renderBoon(pb){
+  const key=pb?JSON.stringify(pb):'';
+  if(key===lastPbKey)return;lastPbKey=key;
+  const box=$('boonBox');if(!box)return;
+  $('panelBtn').textContent=pb?'☰ The Vale — a level waits ✦':'☰ The Vale';
+  if(!pb){box.innerHTML='';return}
+  const head=pb.kit?`A level waits — first, choose your kit`:`Level ${pb.lv} waits — choose its boon`;
+  box.innerHTML=`<div class="crow" style="display:block"><b>${head}</b><div class="small">The choice is permanent, and the level lands when you make it.</div>`+
+    pb.opts.map((o,i)=>`<div style="margin-top:6px"><button data-boon="${i}" style="width:100%;text-align:left"><b>${o[0]}</b><br><span class="small">${o[1]}</span></button></div>`).join('')+`</div>`;
+  box.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>{
+    const o=pb.opts[+b.dataset.boon];
+    if(pb.kit)send({t:'kit',kit:o[2]});else send({t:'boon',i:+b.dataset.boon});
+    lastPbKey='__clicked__'; // force the next state to re-render (and clear the panel flag)
+  });
+}
+
 // ---------------- community chest ----------------
 let chestAt=null;
 const CHEST_ROWS=[['sapling','Acorns (sapling seed)'],['garden','Garden seeds'],['flowers','Flower seeds'],['acorn','Golden acorns']];
@@ -428,11 +496,16 @@ function openChest(m){
       `<span class="cb"><button data-give="${item}" ${inPouch>0?'':'disabled'}>Give 1</button>`+
       `<button data-take="${item}" ${inChest>0?'':'disabled'}>Take 1</button></span></div>`;
   }).join('');
+  const cg=(m.gear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in the chest · the law: ${gearLaw(g[1],g[2])}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
+  const mg=(m.myGear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in your pack</span></span><span class="cb"><button data-givegear="${g[0]}">Give</button></span></div>`).join('');
+  if(cg||mg)$('chestRows').innerHTML+=`<h4 style="margin:12px 0 2px">Gear — given and taken as gifts</h4>`+cg+mg;
   $('chestLedger').innerHTML=(m.ledger&&m.ledger.length)
     ? m.ledger.map(l=>`<div>${l}</div>`).join('')
     : '<div>Nothing yet. The first gift is waiting to be given.</div>';
   $('chestRows').querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>send({t:'chestgive',item:b.dataset.give}));
   $('chestRows').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'chesttake',item:b.dataset.take}));
+  $('chestRows').querySelectorAll('[data-givegear]').forEach(b=>b.onclick=()=>send({t:'chestgivegear',id:+b.dataset.givegear}));
+  $('chestRows').querySelectorAll('[data-takegear]').forEach(b=>b.onclick=()=>send({t:'chesttakegear',id:+b.dataset.takegear}));
   $('chest').style.display='flex';
 }
 function closeChest(){if($('chest').style.display==='flex')$('chest').style.display='none'}
@@ -651,8 +724,32 @@ function chapelSprite(){const c=mkC(120,132),g=c.getContext('2d'),r=rng(6300);
   g.fillStyle='#3a2a16';g.fillRect(28,96,9,30);
   g.fillStyle='#4c7a33';g.beginPath();g.ellipse(16,120,12,8,0,0,7);g.ellipse(104,120,12,8,0,0,7);g.fill();
   return c}
+function coppiceSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(7200);
+  // a young stand of straight poles, cut on rotation — the arrow wood
+  g.fillStyle='rgba(30,60,20,0.10)';g.beginPath();g.ellipse(48,84,34,9,0,0,7);g.fill();
+  for(let i=0;i<9;i++){
+    const x=14+r()*68,h=44+r()*30,w=3.4+r()*2;
+    g.fillStyle=i%2?'#8a6a42':'#77572f';g.fillRect(x,92-h,w,h);
+    g.fillStyle='#5d7d35';g.beginPath();g.arc(x+w/2,90-h,6+r()*5,0,7);g.fill();
+    g.fillStyle='#6f9a44';g.beginPath();g.arc(x+w/2-4,94-h,4+r()*3,0,7);g.fill();
+  }
+  g.fillStyle='#a8834f';g.beginPath();g.ellipse(24,88,7,3.4,0.4,0,7);g.fill();g.beginPath();g.ellipse(72,90,6,3,0.3,0,7);g.fill();
+  return c}
+function lairSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(7500);
+  // a den-mound of packed earth and stone, bones at its mouth
+  g.fillStyle='#6d5b3d';g.beginPath();g.ellipse(48,86,40,26,0,Math.PI,0);g.fill();
+  g.fillStyle='#7d6a47';g.beginPath();g.ellipse(48,84,32,20,0,Math.PI,0);g.fill();
+  g.fillStyle='#241a10';g.beginPath();g.ellipse(48,80,13,10,0,0,7);g.fill();
+  g.fillStyle='#8f979e';for(let i=0;i<5;i++){g.beginPath();g.arc(14+r()*70,58+r()*16,3+r()*3.4,0,7);g.fill()}
+  g.strokeStyle='#e8e2cc';g.lineWidth=2.6;
+  g.beginPath();g.moveTo(20,88);g.lineTo(30,82);g.stroke();
+  g.beginPath();g.moveTo(74,90);g.lineTo(66,84);g.stroke();
+  g.fillStyle='#e8e2cc';g.beginPath();g.arc(19,89,2.2,0,7);g.arc(31,81,2.2,0,7);g.arc(75,91,2.2,0,7);g.arc(65,83,2.2,0,7);g.fill();
+  return c}
 function buildSprites(){
   spr.grass=[0,1,2,3,4,5].map(grassSprite);
+  spr.coppice=coppiceSprite();
+  spr.lair=lairSprite();
   spr.dirt=[0,1,2].map(dirtSprite);
   spr.forest=[0,1,2].map(forestSprite);
   spr.hollow=[0,1,2].map(hollowSprite);
@@ -692,7 +789,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.proto
 // traveler would carry one.
 const mmc=$('mm').getContext('2d');
 let mmBase=mkC(64,64);
-const MMC={'.':'#59853a','d':'#a8834f','f':'#2c4a24','h':'#7d7466','p':'#6e5136','o':'#35702c','T':'#2c5a27','H':'#8f979e','~':'#3a6ea5','=':'#9b9b93','B':'#7a5c36','S':'#c9c9c0','G':'#ffd23e','M':'#7d6a4d','N':'#b09a72','n':'#8a4436','P':'#efe8d2','O':'#2f6129','b':'#577a2e','w':'#7fae56','e':'#3c6429','r':'#8f979e','c':'#a8834f'};
+const MMC={'.':'#59853a','d':'#a8834f','f':'#2c4a24','h':'#7d7466','p':'#6e5136','o':'#35702c','T':'#2c5a27','H':'#8f979e','~':'#3a6ea5','=':'#9b9b93','B':'#7a5c36','S':'#c9c9c0','G':'#ffd23e','M':'#7d6a4d','N':'#b09a72','n':'#8a4436','P':'#efe8d2','O':'#2f6129','b':'#577a2e','w':'#7fae56','e':'#3c6429','r':'#8f979e','c':'#a8834f','y':'#86a04e'};
 function buildMinimap(){mmBase=mkC(Math.max(1,MW),Math.max(1,MH));const g=mmBase.getContext('2d');for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){g.fillStyle=MMC[grid[y*MW+x]]||'#59853a';g.fillRect(x,y,1,1)}}
 let mmT=0;
 function drawMinimap(){
@@ -717,14 +814,17 @@ function onState(){
   $('heartsBg').textContent=hearts;
   const fg=$('heartsFg');fg.textContent=hearts;fg.style.width=clamp(me.hp/me.max*100,0,100)+'%';
   const home=S.hs.find(h=>h[0]===me.plot);
-  const sd=me.sd||[0,0,0];
+  const sd=me.sd||[0,0,0,0];
+  const wName=me.wd>=0&&WCAT[me.wd]?WCAT[me.wd][0]:'Bare hands';
+  const aName=me.ad>=0&&ACAT[me.ad]?ACAT[me.ad][0]:'No armor';
   $('hudStats').innerHTML=`Lv ${me.lv} ${CN[me.cls]||me.cls} · Standing ${me.xp}/${me.xn}<br>`+
-    `Renown ${me.rn} · Golden acorns ${me.ac}<br>${WN[me.w]} · ${AN[me.a]}<br>`+
-    `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]}<br>`+
-    (me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
+    `Renown ${me.rn} · Golden acorns ${me.ac}<br>${wName} · ${aName}<br>`+
+    `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]} · arrows ${sd[3]||0}<br>`+
+    (me.zn?`— ${me.zn} —<br>`:me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
     (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet');
   document.querySelectorAll('#seeds button').forEach((b,i)=>{b.textContent=`${i+1} ${['Sapling','Garden row','Flowers'][i]} (×${sd[i]})`});
-  $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
+  $('meLine').textContent=`${CN[me.cls]||me.cls}${me.kit?' · '+KITN[me.kit]:''} · Level ${me.lv} · Renown ${me.rn}`;
+  renderBoon(me.pb||null);
   $('xpf').style.width=clamp(me.xp/me.xn*100,0,100)+'%';
   $('townLine').textContent=me.tn?`You stand in ${me.tn}. Its chest is on the green.`:'You stand in the wilds between towns. Mind the wolves.';
   if(lastTown===null)lastTown=me.tn||'';
@@ -799,13 +899,13 @@ function sampleActors(){
   const rt=performance.now()-130;
   let A=S,B=S,f=0;
   if(Sprev&&SpT>SprevT){if(rt<=SprevT){A=Sprev;B=Sprev}else if(rt<SpT){A=Sprev;B=S;f=(rt-SprevT)/(SpT-SprevT)}}
-  const mixPs=(a,b)=>({id:b[0],name:b[1],color:b[2],x:lerp(a[3],b[3],f),y:lerp(a[4],b[4],f),lv:b[5],hp:b[6],face:b[7]});
+  const mixPs=(a,b)=>({id:b[0],name:b[1],color:b[2],x:lerp(a[3],b[3],f),y:lerp(a[4],b[4],f),lv:b[5],hp:b[6],face:b[7],wd:b[8],sw:b[9],cls:CLASS_KEYS[b[10]]});
   const bPs=new Map(B.ps.map(p=>[p[0],p]));
   for(const a of A.ps){const b=bPs.get(a[0]);if(b){ps.set(a[0],mixPs(a,b));bPs.delete(a[0])}}
-  for(const b of bPs.values())ps.set(b[0],{id:b[0],name:b[1],color:b[2],x:b[3],y:b[4],lv:b[5],hp:b[6],face:b[7]});
+  for(const b of bPs.values())ps.set(b[0],{id:b[0],name:b[1],color:b[2],x:b[3],y:b[4],lv:b[5],hp:b[6],face:b[7],wd:b[8],sw:b[9],cls:CLASS_KEYS[b[10]]});
   const bMs=new Map(B.ms.map(m=>[m[0],m]));
-  for(const a of A.ms){const b=bMs.get(a[0]);if(b){ms.set(a[0],{idx:b[0],kind:b[1],x:lerp(a[2],b[2],f),y:lerp(a[3],b[3],f),hp:b[4]});bMs.delete(a[0])}}
-  for(const b of bMs.values())ms.set(b[0],{idx:b[0],kind:b[1],x:b[2],y:b[3],hp:b[4]});
+  for(const a of A.ms){const b=bMs.get(a[0]);if(b){ms.set(a[0],{idx:b[0],kind:b[1],x:lerp(a[2],b[2],f),y:lerp(a[3],b[3],f),hp:b[4],name:b[5]});bMs.delete(a[0])}}
+  for(const b of bMs.values())ms.set(b[0],{idx:b[0],kind:b[1],x:b[2],y:b[3],hp:b[4],name:b[5]});
   return{ps,ms};
 }
 // ---------------- drawing the world ----------------
@@ -832,6 +932,13 @@ function drawFloor(x,y,now){
   else if(c==='T'||c==='o')s=(x<24&&y>40)?spr.forest[(h*3)|0]:spr.grass[(h*6)|0];
   else s=spr.grass[(h*6)|0];
   cx.drawImage(s,px,py,TILE,TILE);
+  if(c==='y'){
+    cx.drawImage(spr.coppice,px,py,TILE,TILE);
+    if(fgReady.has(x+','+y)){ // pale cut ends: shafts ready to take
+      cx.fillStyle='rgba(240,230,190,0.9)';
+      for(const[ox,oy]of[[0.3,0.3],[0.55,0.22],[0.72,0.36]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,1.8,0,7);cx.fill()}
+    }
+  }
   if(c==='~'){
     cx.strokeStyle='rgba(230,244,255,0.30)';cx.lineWidth=1.4;
     const o1=Math.sin(now*0.0016+h*20)*3,o2=Math.sin(now*0.0013+h*34+2)*3;
@@ -931,6 +1038,7 @@ function drawObj(o,now){
   else if(kind===2)cx.drawImage(spr.ruin,px,py,TILE,TILE);
   else if(kind===3)cx.drawImage(spr.chapel,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
   else if(kind===4)cx.drawImage(spr.rock,px-TILE*0.15,py-TILE*0.3,TILE*1.3,TILE*1.3);
+  else if(kind===6)cx.drawImage(spr.lair,px,py,TILE,TILE);
   else cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
 }
 function drawPlant(pl,now){
@@ -960,7 +1068,52 @@ function drawPlant(pl,now){
       cx.fillStyle=cols[i%4];cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.6*u,0,7);cx.fill()}
   }
 }
-const WT=['#8a6f4d','#c3ccd4','#e8f1fa','#ffe9a0'],WL=[11,14,17,21];
+// The equipped thing, drawn in the hand: blades and staves rest at
+// an angle and SWING through a real arc when a strike lands (o.swing
+// is the swing's progress, 0..1); a bow is held across the body; a
+// sling hangs ready with its stone.
+const WBL=[11,12,14,15,0,0,17,19,21],WBC=['#8a6f4d','#9aa3ad','#c3ccd4','#d7dee6','','','#e8f1fa','#d7dee6','#ffe9a0'];
+function drawWeapon(sx,sy,o,bob){
+  const wd=o.wd;if(wd==null||wd<0||!WCAT[wd])return;
+  const kind=WCAT[wd][1],u=TILE/48*(o.scale||1);
+  const fx=o.fv[0],fy=o.fv[1],baseA=Math.atan2(fy,fx);
+  const hx=sx+Math.cos(baseA)*9*u,hy=sy-16*u+bob+Math.sin(baseA)*2.5*u;
+  if(kind==='bow'){
+    cx.save();cx.translate(hx,hy);cx.rotate(baseA*0.4);
+    cx.strokeStyle='#6e4520';cx.lineWidth=2.2*u;
+    cx.beginPath();cx.arc(0,0,9*u,-1.15,1.15);cx.stroke();
+    cx.strokeStyle='rgba(240,240,230,0.85)';cx.lineWidth=0.8*u;
+    cx.beginPath();cx.moveTo(Math.cos(-1.15)*9*u,Math.sin(-1.15)*9*u);cx.lineTo(Math.cos(1.15)*9*u,Math.sin(1.15)*9*u);cx.stroke();
+    cx.restore();return;
+  }
+  if(kind==='sling'){
+    cx.save();cx.translate(hx,hy);
+    cx.strokeStyle='#8a6f4d';cx.lineWidth=1.4*u;
+    cx.beginPath();cx.moveTo(0,0);cx.lineTo(5*u,-4*u);cx.stroke();
+    cx.fillStyle='#9a9a92';cx.beginPath();cx.arc(6*u,-5*u,2*u,0,7);cx.fill();
+    cx.restore();return;
+  }
+  const sw=o.swing||0;
+  if(sw>0){ // the sweep itself: a pale arc through the facing
+    cx.save();cx.translate(sx,sy-16*u+bob);
+    cx.strokeStyle=`rgba(255,246,200,${0.55*(1-sw)})`;cx.lineWidth=6.5*u;cx.lineCap='round';
+    cx.beginPath();cx.arc(0,0,15*u,baseA-1.5+2.6*Math.max(0,sw-0.3),baseA-1.5+2.6*sw);cx.stroke();
+    cx.restore();
+  }
+  const ang=baseA+(sw>0?-1.5+2.6*sw:0.4);
+  cx.save();cx.translate(hx,hy);cx.rotate(ang);
+  cx.fillStyle='#6e4520';cx.fillRect(-1.3*u,-1.3*u,5*u,2.6*u);
+  if(kind==='staff'){
+    cx.fillStyle='#7a5a30';cx.fillRect(3*u,-1.1*u,21*u,2.2*u);
+    cx.fillStyle='#c9a227';cx.beginPath();cx.arc(25*u,0,2.2*u,0,7);cx.fill();
+  }else{
+    const L=(WBL[wd]||14)*u;
+    cx.fillStyle=WBC[wd]||'#c3ccd4';cx.fillRect(3.6*u,-1.1*u,L,2.2*u);
+    cx.beginPath();cx.moveTo(3.6*u+L,-1.1*u);cx.lineTo(6.2*u+L,0);cx.lineTo(3.6*u+L,1.1*u);cx.closePath();cx.fill();
+    if(wd===1){cx.fillRect(3.6*u+L*0.55,-3.4*u,L*0.4,4.6*u)} // the hatchet's head
+  }
+  cx.restore();
+}
 function drawFigure(sx,sy,o){
   const u=TILE/48*(o.scale||1);
   const bob=o.moving?Math.sin(o.phase)*1.8*u:Math.sin(performance.now()*0.002+(o.seed||0))*0.5*u;
@@ -1005,18 +1158,10 @@ function drawFigure(sx,sy,o){
   }else{
     cx.fillStyle='#6b4a2a';cx.beginPath();cx.arc(sx,cy-1*u,6.4*u,Math.PI*1.05,Math.PI*1.95);cx.fill();
   }
-  if(o.tier!=null){
-    const ang=Math.atan2(fy,fx)+(o.swing? -o.swing*1.9:0);
-    const hx=sx+Math.cos(ang)*9*u,hy=sy-17*u+bob+Math.sin(ang)*3*u;
-    cx.save();cx.translate(hx,hy);cx.rotate(ang+0.5);
-    cx.fillStyle='#6e4520';cx.fillRect(-1.4*u,-1.4*u,5*u,2.8*u);
-    cx.fillStyle=WT[o.tier];cx.fillRect(3.6*u,-1.1*u,WL[o.tier]*u,2.2*u);
-    cx.beginPath();cx.moveTo((3.6+WL[o.tier])*u,-1.1*u);cx.lineTo((6+WL[o.tier])*u,0);cx.lineTo((3.6+WL[o.tier])*u,1.1*u);cx.closePath();cx.fill();
-    cx.restore();
-  }
+  drawWeapon(sx,sy,o,bob);
 }
 function drawMonster(m,now){
-  const sx=(m.x-camX)*TILE,sy=(m.y+0.38-camY)*TILE,u=TILE/48;
+  const sx=(m.x-camX)*TILE,sy=(m.y+0.38-camY)*TILE,u=TILE/48*(m.name?1.22:1); // an alpha stands larger
   const a=animFor('m'+m.idx,m.x,m.y),ph=a.phase;
   if(m.kind===0){ // goblin
     shadow(sx,sy,10*u,3.6*u);
@@ -1066,6 +1211,12 @@ function drawMonster(m,now){
   if(m.hp<100){
     cx.fillStyle='#40282a';cx.fillRect(sx-11*u,sy-(m.kind===3?62:34)*u,22*u,3*u);
     cx.fillStyle='#c95e5e';cx.fillRect(sx-11*u,sy-(m.kind===3?62:34)*u,22*u*m.hp/100,3*u);
+  }
+  if(m.name){ // the alpha's name, in gold, above the bar
+    cx.font='700 11px Georgia,serif';cx.textAlign='center';
+    cx.lineWidth=3;cx.strokeStyle='rgba(10,14,6,0.7)';
+    const yy=sy-(m.kind===3?70:44)*u;
+    cx.strokeText(m.name,sx,yy);cx.fillStyle='#ffd23e';cx.fillText(m.name,sx,yy);
   }
 }
 let particles=[];
@@ -1123,12 +1274,18 @@ function frame(now){
     else if(it[1]===2)drawMonster(it[2],now);
     else if(it[1]===3){
       const p=it[2],a=animFor('p'+p.id,p.x,p.y);
-      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:null,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,tier:0,seed:p.id});
+      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:p.cls,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,wd:p.wd,swing:p.sw>=0?Math.min(1,p.sw/170):0,seed:p.id});
     }else if(meRaw){
       const a=animFor('me',myPos.x,myPos.y);
-      const swingT=mySwing?Math.max(0,1-(now-mySwing)/180):0;
-      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,tier:S.me.w,swing:swingT,seed:myId});
+      const swingT=mySwing&&now-mySwing<220?clamp((now-mySwing)/170,0,1):0;
+      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,wd:S.me.wd,swing:swingT,seed:myId});
     }
+  }
+  // arrows and sling-stones in flight
+  for(const pr of S.pj||[]){
+    const sx=(pr[0]-camX)*TILE,sy=(pr[1]-camY)*TILE;
+    if(pr[2]===1){cx.fillStyle='#9a9a92';cx.beginPath();cx.arc(sx,sy,2.4,0,7);cx.fill()}
+    else{cx.strokeStyle='#d8c9a3';cx.lineWidth=2;cx.beginPath();cx.moveTo(sx-3,sy+3);cx.lineTo(sx+3,sy-3);cx.stroke();cx.fillStyle='#5a4632';cx.beginPath();cx.arc(sx+3,sy-3,1.6,0,7);cx.fill()}
   }
   // nameplates
   cx.textAlign='center';
