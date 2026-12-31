@@ -49,3 +49,55 @@ world-growth build. Daniel's rulings, in his substance:
 - Chest contents are per-town (see above).
 - Towns generate a good walk apart — a journey through the wilds, not an
   expedition, never a teleport.
+
+## The Levitical territories + the garden law (Daniel, Dec 31, 2026 — the garden round)
+
+- **Every new town is founded with its whole country**: a prescribed
+  wildland belt of **44 tiles on every side** of its 46×52 canvas — a
+  territory **134 × 140**, generated as one cloth at founding, the
+  canvas at its heart. The belt sorts into three bands by distance
+  from the canvas: **the Commons** (≤15: forage, notables, wild-
+  planting country, no lairs), **the Wilds** (16–30: wandering
+  monsters, rarer forage, caches), **the Marches** (31–44: the
+  town's zones and their alphas — zones seed ONLY here). **No bad
+  guys in town** (Daniel's addendum, Dec 31, 2026): no monster
+  spawn point — lair or wanderer — is ever generated inside a
+  belted town's canvas, and wanderers do not camp its Commons
+  either. (Whether hostiles may *wander* across town ground is a
+  movement rule for a later round; generation never starts them
+  there.)
+  Territories meet belt-to-belt; every tile belongs to some town's
+  country, and a town record carries its territory bounds so any
+  coordinate's home town is derivable. The road crosses both
+  countries between greens, as before. **The Vale does not change**:
+  its 64×64 grid is its territory — the founding country, measured
+  before the measuring.
+- **Grid gardens**: a plot's plantings are squares of its grid,
+  chosen one by one. Plants carry a **water state**: growth gathers
+  only while a plant has water; a dry plant's growth *pauses* — it
+  never wilts, never dies, is never punished. Watering is two-sized:
+  one square by hand (a deep drink, ~a day) or the whole garden at
+  once (a shorter drink for every plant). Neighbors may water, as
+  ever. **Well-ordered is shown, never scored**: a tree with a free
+  adjacent square grows *great*; flowers beside a garden row
+  *brighten* it (double yield). **Fruitfulness is for giving**:
+  thriving grown plants yield produce on timers — baskets of
+  berries, cut blooms, the occasional golden acorn — into the
+  owner's pouch, giftable through the chest like seeds.
+- **Wild planting**: a pouch seed may be planted on open grass or
+  forest floor anywhere in the wilds — never path, road, water,
+  rock, buildings, greens (town hearts), or plots — with **breathing
+  room** (~2 tiles from any other planting). The measure of wild
+  plantings grows with level: **6 at level 1, +3 per level, ceiling
+  24**; at the measure, planting refuses plainly and names the
+  release path. A planter may **release** a wild planting: it stays
+  in the ground as wild growth, uncounted, no longer theirs. A
+  tended wild planting **holds light** (~3 tiles) against the
+  Darkness while its drink lasts; untended it sleeps and revives at
+  a watering. Every wild planting records its planter and its home
+  town.
+- **Safeguards**: plantings render organically (seed-varied, staged)
+  — never crisp pixels; spacing and caps keep formations sparse;
+  fog means a wild pattern has almost no audience; and the /author
+  console lists every planting (planter, kind, place, state) with a
+  remove that returns the tile to the wild.

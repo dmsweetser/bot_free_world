@@ -151,6 +151,12 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
     <button data-s="garden">2 Garden row</button>
     <button data-s="flowers">3 Flowers</button>
   </div>
+  <div class="small" style="margin-top:8px">The garden drinks, or it waits — it never dies. Water one square deeply with Use, or the whole garden at once:</div>
+  <div class="row">
+    <button id="waterAllBtn">Water whole garden</button>
+    <button id="releaseBtn">Release this wild planting</button>
+  </div>
+  <div class="small">The Release button answers when you stand on a wild planting of your own: the plant stays in the ground and grows free, no longer counted as yours. Wild plantings hold a little light while they are tended.</div>
   <div class="row">
     <input id="hname" placeholder="Name your home" maxlength="24" size="15">
     <button id="hbtn">Set name</button>
@@ -166,7 +172,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="lb"></div>
   <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
   Strike: Space · Use: E · Seeds: 1–3.<br><br>
-  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.<br><br>
+  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while it has water: a planting drinks, and while its drink lasts it grows; dry, it simply waits — nothing here wilts or dies for want of you. Water one square deeply with Use, or the whole garden at once from this panel. A tree with a free square beside it grows great; flowers beside a garden row brighten it, and a brightened row yields double. Grown, thriving plants yield produce — baskets of berries, cut blooms, the odd golden acorn — into your pouch, and produce can be given at the chest like seeds. Water a neighbor's planting for kindness.<br><br>
+You may also plant in the wild country itself, beyond the towns' hearts, wherever open grass or forest floor offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it from this panel, standing on it, and it grows free. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.<br><br>
   Gear is found, never bought: monsters drop it, caches hide it. Your pack (this panel) equips it — any hand may take up any weapon or armor, but heft tells: a thing serves at full strength at or below your calling's native heft (Wardens Heavy, Wayfarers Medium, Lorekeepers and Gardeners Light), less above it, and the pack shows the number that truly serves in your hands. Each calling also has two marked treasures — a weapon and an armor no other calling may bear — found only from greater beasts and in caches; those alone may be gifted through a town's chest, so they can reach the hands they were made for. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
 </div>
 
@@ -239,7 +246,7 @@ const ACAT=[
  ['Hearthkeeper\'s Apron',5,0,'light','gardener'],['The Oathworn Mail',8,-0.35,'heavy','warden'],['The Weathercloak',4,0.15,'light','wayfarer'],['The Chronicler\'s Robe',3,0,'light','lorekeeper']];
 const CLASS_KEYS=['wayfarer','lorekeeper','warden','gardener'];
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
-const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read',stone:'Read'};
+const SHORT={board:'Board',claim:'Claim',plant:'Plant',wildplant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read',stone:'Read'};
 // Heft, mirrored from the server: each calling's native heft, and
 // the share of a thing that serves above it.
 const HEFT_ORD={light:0,medium:1,heavy:2},NATIVE_HEFT={warden:'heavy',wayfarer:'medium',lorekeeper:'light',gardener:'light'},HEFT_FRAC=[1,0.7,0.45];
@@ -512,6 +519,8 @@ $('btnHit').addEventListener('pointerdown',e=>{e.preventDefault();document.body.
 $('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();send({t:'act'})});
 function setSeed(s){seed=s;document.querySelectorAll('#seeds button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));send({t:'seed',pt:s})}
 document.querySelectorAll('#seeds button').forEach(b=>b.onclick=()=>setSeed(b.dataset.s));
+$('waterAllBtn').onclick=()=>send({t:'waterall'});
+$('releaseBtn').onclick=()=>send({t:'release'});
 $('hbtn').onclick=()=>{send({t:'hname',text:$('hname').value});$('hname').value=''};
 $('boardBtn').onclick=()=>{closeDrawer();send({t:'board'})};
 $('panelBtn').onclick=()=>$('drawer').classList.toggle('open');
@@ -553,7 +562,7 @@ function gearLine(kind,idx){return kind===0?gearStats(idx):armorLine(idx)}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
-  let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}</div>`;
+  let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}<br>Produce — baskets of berries ×${st.berries||0} · cut blooms ×${st.blooms||0}</div>`;
   if(!INV.gear.length)h+='<div style="margin-top:4px">No gear yet — the wilds provide.</div>';
   for(const[id,kind,idx,eq]of INV.gear){
     h+=`<div class="crow"><span>${gearName(kind,idx)}${eq?' <b>· '+(eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">${gearLine(kind,idx)}</span></span>`+
@@ -616,7 +625,7 @@ function renderBoon(pb){
 
 // ---------------- community chest ----------------
 let chestAt=null;
-const CHEST_ROWS=[['sapling','Acorns (sapling seed)'],['garden','Garden seeds'],['flowers','Flower seeds'],['acorn','Golden acorns']];
+const CHEST_ROWS=[['sapling','Acorns (sapling seed)'],['garden','Garden seeds'],['flowers','Flower seeds'],['acorn','Golden acorns'],['berries','Baskets of berries'],['blooms','Cut blooms']];
 function openChest(m){
   chestAt=myPos?{x:myPos.x,y:myPos.y}:null;
   $('chestTitle').textContent=m.town+' — the community chest';
@@ -996,6 +1005,15 @@ function onState(){
   const p=me.prompt;
   if(p){$('prompt').style.display='block';$('promptTxt').textContent=p[1];$('promptKey').textContent=document.body.classList.contains('touch')?'':'E';$('btnAct').textContent=SHORT[p[0]]||'Use'}
   else{$('prompt').style.display='none';$('btnAct').textContent='Use'}
+  // The garden buttons answer to where you stand: the whole-garden
+  // can when you stand on your own plot; Release when you stand on
+  // a wild planting of your own (the state feed marks it yours).
+  if(myPos){
+    const mTx=Math.floor(myPos.x),mTy=Math.floor(myPos.y);
+    const anchor=me.plot>=0?PL[me.plot]:null;
+    $('waterAllBtn').disabled=!(anchor&&mTx>=anchor[0]&&mTx<anchor[0]+5&&mTy>=anchor[1]&&mTy<anchor[1]+4);
+    $('releaseBtn').disabled=!(S.wp||[]).some(w=>w[0]===mTx&&w[1]===mTy&&(w[4]&8));
+  }
   if(!objOff){
     let txt='';
     if(me.plot<0)txt='Next: claim a homestead — tilled plots ring the village. Stand on one and use your hands.';
@@ -1215,29 +1233,38 @@ function drawObj(o,now){
   else cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
 }
 function drawPlant(pl,now){
-  const[x,y,type,stage]=pl,px=(x-camX)*TILE,py=(y-camY)*TILE,u=TILE/48;
+  const[x,y,type,stage]=pl,flags=pl[4]||0,px=(x-camX)*TILE,py=(y-camY)*TILE,u=TILE/48;
+  // The garden law, drawn: a watered plant wears its greens; a dry
+  // one waits in muted straw colors — paused, never withered. A
+  // great tree (grown, with elbow room) spreads wider than its
+  // crowded kin; a brightened row, flowers beside it, fruits fuller.
+  const wet=!!(flags&1),great=!!(flags&2),bright=!!(flags&16);
+  const leaf=wet?'#69b44c':'#8a9a5b',leaf2=wet?'#7fc95e':'#a3ad72';
   if(stage===0){cx.fillStyle='#4a3319';cx.beginPath();cx.arc(px+TILE*0.34,py+TILE*0.6,2*u,0,7);cx.arc(px+TILE*0.66,py+TILE*0.5,2*u,0,7);cx.fill()}
   else if(stage===1){
-    cx.strokeStyle='#69b44c';cx.lineWidth=2*u;
+    cx.strokeStyle=leaf;cx.lineWidth=2*u;
     cx.beginPath();cx.moveTo(px+TILE*0.4,py+TILE*0.85);cx.lineTo(px+TILE*0.4,py+TILE*0.45);cx.moveTo(px+TILE*0.62,py+TILE*0.88);cx.lineTo(px+TILE*0.62,py+TILE*0.52);cx.stroke();
-    cx.fillStyle='#7fc95e';
+    cx.fillStyle=leaf2;
     cx.beginPath();cx.ellipse(px+TILE*0.34,py+TILE*0.44,4*u,2*u,-0.6,0,7);cx.ellipse(px+TILE*0.68,py+TILE*0.5,4*u,2*u,0.6,0,7);cx.fill();
   }
   else if(type===0){
+    const cr=great?0.4:0.3,cr2=great?0.23:0.17;
     cx.fillStyle='#6b4a2a';cx.fillRect(px+TILE*0.44,py+TILE*0.5,TILE*0.12,TILE*0.42);
-    dot(px+TILE*0.5,py+TILE*0.38,TILE*0.3,'#35702c');
-    dot(px+TILE*0.36,py+TILE*0.28,TILE*0.17,'#478a3a');
+    dot(px+TILE*0.5,py+TILE*0.38,TILE*cr,wet?'#35702c':'#5c7040');
+    dot(px+TILE*0.36,py+TILE*0.28,TILE*cr2,wet?'#478a3a':'#6d8148');
+    if(great)dot(px+TILE*0.64,py+TILE*0.3,TILE*0.15,wet?'#478a3a':'#6d8148');
   }
   else if(type===1){
-    cx.fillStyle='#4e8a3a';
+    cx.fillStyle=wet?'#4e8a3a':'#77894a';
     cx.beginPath();cx.ellipse(px+TILE*0.5,py+TILE*0.34,TILE*0.42,TILE*0.13,0,0,7);cx.ellipse(px+TILE*0.5,py+TILE*0.72,TILE*0.42,TILE*0.13,0,0,7);cx.fill();
     cx.fillStyle='#e8862e';
-    for(const[ox,oy]of[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.4*u,0,7);cx.fill()}
+    const dots=bright?[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76],[0.5,0.36],[0.34,0.74]]:[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76]];
+    for(const[ox,oy]of dots){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.4*u,0,7);cx.fill()}
   }
   else{
-    const cols=['#ff8fb3','#ffe066','#ffffff','#c39bff'];
+    const cols=wet?['#ff8fb3','#ffe066','#ffffff','#c39bff']:['#c9a3b4','#d9c98e','#e3ded2','#b3a3cc'];
     for(let i=0;i<5;i++){const ox=0.22+hash(x*3+i,y)*0.56,oy=0.3+hash(x,y*3+i)*0.5;
-      cx.strokeStyle='#4e8a3a';cx.lineWidth=1.4*u;cx.beginPath();cx.moveTo(px+TILE*ox,py+TILE*0.9);cx.lineTo(px+TILE*ox,py+TILE*oy);cx.stroke();
+      cx.strokeStyle=wet?'#4e8a3a':'#77894a';cx.lineWidth=1.4*u;cx.beginPath();cx.moveTo(px+TILE*ox,py+TILE*0.9);cx.lineTo(px+TILE*ox,py+TILE*oy);cx.stroke();
       cx.fillStyle=cols[i%4];cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.6*u,0,7);cx.fill()}
   }
 }
@@ -1864,6 +1891,9 @@ function frame(now){
     if(o[1]>=x0-2&&o[1]<=x1+2&&o[2]>=y0-2&&o[2]<=y1+2)R.push([o[2]+1,0.5,o]);
   }
   for(const h of S.hs)for(const pl of h[3]){
+    if(pl[0]>=x0-1&&pl[0]<=x1+1&&pl[1]>=y0-1&&pl[1]<=y1+1)R.push([pl[1]+1,1,pl]);
+  }
+  for(const pl of S.wp||[]){
     if(pl[0]>=x0-1&&pl[0]<=x1+1&&pl[1]>=y0-1&&pl[1]<=y1+1)R.push([pl[1]+1,1,pl]);
   }
   const{ps,ms}=sampleActors();

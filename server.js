@@ -501,7 +501,33 @@ function generateTerrain() {
 // generated is persisted and permanent — see TOWNS-DESIGN.md.
 const TOWN_W = 46;
 const TOWN_H = 52;
-const TOWN_GAP = 24; // tiles of wilds between one town's edge and the next
+const TOWN_GAP = 24; // tiles of wilds between one town's edge and the next (the old measure; regions now read town records)
+// The Levitical measure (Daniel, Dec 31, 2026): every town founded
+// from now on stands in a prescribed country of its own — a wildland
+// belt of 44 tiles on every side of its canvas, allotted at founding
+// and permanent, the way the pastureland was measured out around the
+// Levitical cities. The belt sorts itself into three bands by
+// distance from the canvas: the Commons (the first ~15 tiles —
+// forage, notables, wild-planting country, no lairs), the Wilds
+// (the next ~15 — wandering monsters, rarer forage, caches), and the
+// Marches (the outer ~14 — the town's zones and their alphas).
+// Territories meet belt-to-belt, so every tile of the world belongs
+// to some town's country. The Vale keeps its older, tighter shape:
+// the founding country was measured before the measuring.
+const BELT = 44;
+const TERR_W = TOWN_W + 2 * BELT; // 134
+const TERR_H = TOWN_H + 2 * BELT; // 140
+const COMMONS_D = 15; // band distance ≤ 15 from the canvas: the Commons
+const WILDS_D = 30;   // ≤ 30: the Wilds; beyond: the Marches
+// Wild planting (the garden round): a hero's lamps in the wild
+// country. The cap grows with level — trust earned by living here —
+// and never past the ceiling, so the wilds stay wild.
+const WILD_CAP_BASE = 6;
+const WILD_CAP_PER_LEVEL = 3;
+const WILD_CAP_MAX = 24;
+const wildCapFor = (level) => Math.min(WILD_CAP_MAX, WILD_CAP_BASE + WILD_CAP_PER_LEVEL * (Math.max(1, level) - 1));
+const WILD_SPACING = 2; // a wild planting stands at least this far (Chebyshev) from any other
+const PLANT_LIGHT_R = 3; // the pool of light a tended wild planting holds
 const TOWN_NAMES = [
   "Miller's Hollow", 'Brambleford', 'Eastmere', 'Thistledown', 'Alderwick',
   'Willowmere', 'Barrowfield', 'Copse End', 'Fenwick Hollow', "Rook's Perch",
@@ -676,33 +702,73 @@ function generateTownCanvas(rng, character) {
   return { grid: g, green, board, chest, plots, streetY };
 }
 
-// The wilds between towns: open grass, a forest patch, a pond, and
-// forage — dangerous country the road runs through.
-function generateWilds(rng, w) {
-  const H = WORLD_H;
+// One new town's whole country as a single cloth (TERR_W × TERR_H):
+// the wildland belt generated first — grass, forest patches, ponds,
+// rocks, trees — with the town canvas stamped at its heart, then
+// forage scattered by band: the Commons generous, the Wilds rarer,
+// because forage follows the safety of the ground it grows in. The
+// world's rim runs along the north, south, and east edges; the west
+// edge meets the elder country belt-to-belt, unrimmed. Returns the
+// canvas's landmarks in TERRITORY coordinates.
+function generateTerritory(rng, character) {
+  const W = TERR_W, H = TERR_H;
   const g = [];
-  for (let y = 0; y < H; y++) g.push(new Array(w).fill('.'));
-  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < H) g[y][x] = c; };
-  for (let x = 0; x < w; x++) { set(x, 0, 'H'); set(x, 1, 'H'); set(x, H - 1, 'H'); set(x, H - 2, 'H'); }
-  const fx = 3 + Math.floor(rng() * Math.max(1, w - 12)), fy = 8 + Math.floor(rng() * 40);
-  for (let y = fy; y < fy + 10; y++) for (let x = fx; x < fx + 9; x++) { set(x, y, 'f'); if (rng() < 0.5) set(x, y, 'T'); }
-  const px = 4 + Math.floor(rng() * Math.max(1, w - 8)), py = 6 + Math.floor(rng() * 50);
-  for (let y = py; y < py + 3; y++) for (let x = px; x < px + 5; x++) if (rng() > 0.15) set(x, y, '~');
-  const scatter = (n, ch) => {
+  for (let y = 0; y < H; y++) g.push(new Array(W).fill('.'));
+  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = c; };
+  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 'H' : g[y][x]);
+  for (let x = 0; x < W; x++) { set(x, 0, 'H'); set(x, 1, 'H'); set(x, H - 1, 'H'); set(x, H - 2, 'H'); }
+  for (let y = 0; y < H; y++) { set(W - 1, y, 'H'); set(W - 2, y, 'H'); }
+  const patches = 5 + Math.floor(rng() * 3);
+  for (let i = 0; i < patches; i++) {
+    const fx = 3 + Math.floor(rng() * Math.max(1, W - 16)), fy = 4 + Math.floor(rng() * Math.max(1, H - 18));
+    const fw = 7 + Math.floor(rng() * 6), fh = 7 + Math.floor(rng() * 6);
+    for (let y = fy; y < fy + fh; y++) for (let x = fx; x < fx + fw; x++) {
+      if (at(x, y) === '.') { set(x, y, 'f'); if (rng() < 0.5) set(x, y, 'T'); }
+    }
+  }
+  const ponds = 1 + Math.floor(rng() * 2);
+  for (let i = 0; i < ponds; i++) {
+    const px = 3 + Math.floor(rng() * Math.max(1, W - 10)), py = 4 + Math.floor(rng() * Math.max(1, H - 10));
+    for (let y = py; y < py + 3; y++) for (let x = px; x < px + 5; x++) if (rng() > 0.15 && at(x, y) === '.') set(x, y, '~');
+  }
+  const scatter = (n, ch, okFn) => {
     let placed = 0, tries = 0;
-    while (placed < n && tries++ < n * 60) {
-      const x = 1 + Math.floor(rng() * (w - 2)), y = 3 + Math.floor(rng() * (H - 6));
-      if (g[y][x] === '.') { set(x, y, ch); placed++; }
+    while (placed < n && tries++ < n * 80) {
+      const x = 2 + Math.floor(rng() * (W - 4)), y = 2 + Math.floor(rng() * (H - 4));
+      if (okFn(x, y)) { set(x, y, ch); placed++; }
     }
   };
-  scatter(Math.floor(w * 0.9), 'T');
-  scatter(3, 'r'); scatter(3, 'b'); scatter(4, 'w'); scatter(3, 'y');
-  let oaks = 0, tries = 0;
-  while (oaks < 2 && tries++ < 500) {
-    const x = 1 + Math.floor(rng() * (w - 2)), y = 3 + Math.floor(rng() * (H - 6));
-    if (g[y][x] === 'T') { set(x, y, 'O'); oaks++; }
+  scatter(Math.floor(W * H * 0.045), 'T', (x, y) => at(x, y) === '.');
+  scatter(26, 'r', (x, y) => at(x, y) === '.');
+  scatter(10, 'h', (x, y) => at(x, y) === '.');
+  // The town canvas, stamped at the territory's heart.
+  const cv = generateTownCanvas(rng, character);
+  for (let ly = 0; ly < TOWN_H; ly++) for (let lx = 0; lx < TOWN_W; lx++) {
+    g[BELT + ly][BELT + lx] = cv.grid[ly][lx];
   }
-  return g;
+  // Forage by band — distance from the canvas, Chebyshev, as the
+  // bands are measured everywhere else.
+  const bandD = (x, y) => Math.max(
+    Math.max(BELT - x, 0, x - (BELT + TOWN_W - 1)),
+    Math.max(BELT - y, 0, y - (BELT + TOWN_H - 1))
+  );
+  const forage = (n, ch, dMax) => scatter(n, ch, (x, y) => at(x, y) === '.' && bandD(x, y) >= 1 && bandD(x, y) <= dMax);
+  forage(10, 'b', COMMONS_D); forage(8, 'w', COMMONS_D); forage(8, 'y', COMMONS_D);
+  forage(5, 'b', WILDS_D); forage(4, 'w', WILDS_D); forage(4, 'y', WILDS_D);
+  // Great oaks in the near and middle country — the acorn's source.
+  let oaks = 0, oakTries = 0;
+  while (oaks < 5 && oakTries++ < 3000) {
+    const x = 2 + Math.floor(rng() * (W - 4)), y = 2 + Math.floor(rng() * (H - 4));
+    if (at(x, y) === 'T' && bandD(x, y) >= 1 && bandD(x, y) <= WILDS_D) { set(x, y, 'O'); oaks++; }
+  }
+  return {
+    grid: g,
+    green: { x: BELT + cv.green.x, y: BELT + cv.green.y },
+    board: { x: BELT + cv.board.x, y: BELT + cv.board.y },
+    chest: { x: BELT + cv.chest.x, y: BELT + cv.chest.y },
+    plots: cv.plots.map((pl) => ({ x: BELT + pl.x, y: BELT + pl.y })),
+    streetY: BELT + cv.streetY,
+  };
 }
 
 // Carve a road across a composed grid: least-cost path (Dijkstra over
@@ -787,9 +853,16 @@ function createServer(overrides = {}) {
     gateHoldMs: overrides.gateHoldMs ?? GATE_HOLD_MS,
     gateOpenMs: overrides.gateOpenMs ?? GATE_OPEN_MS,
     ticketTtlMs: overrides.ticketTtlMs ?? TICKET_TTL_MS,
-    growMs: overrides.growMs ?? 30 * 3600_000, // one growth stage ≈ 30 h; grown ≈ 2½ days
-    waterBonusMs: overrides.waterBonusMs ?? 6 * 3600_000,
-    waterCooldownMs: overrides.waterCooldownMs ?? 8 * 3600_000,
+    growMs: overrides.growMs ?? 30 * 3600_000, // one growth stage ≈ 30 h; grown ≈ 2½ days of WATERED growth
+    // The garden law's water: a planting grows only while it has
+    // water. One deep drink (a single square, watered by hand) lasts
+    // a day; watering the whole garden at once gives every plant a
+    // shorter drink; a fresh planting starts with damp soil. A dry
+    // plant's growth pauses — it never wilts and never dies.
+    waterSpanMs: overrides.waterSpanMs ?? 24 * 3600_000, // a deep drink
+    waterAllSpanMs: overrides.waterAllSpanMs ?? 12 * 3600_000, // the whole garden at once
+    plantWaterMs: overrides.plantWaterMs ?? 1 * 3600_000, // the damp soil a seed is planted into
+    produceMs: overrides.produceMs ?? 8 * 3600_000, // a thriving grown plant yields on this timer
     ripenMs: overrides.ripenMs ?? 15 * 60_000, // orchard fruit ripens again
     forageRegrowMs: overrides.forageRegrowMs ?? { garden: FORAGE.garden.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs, arrow: FORAGE.arrow.regrowMs },
     authorCredIds: overrides.authorCredIds ?? [],
@@ -857,6 +930,9 @@ function createServer(overrides = {}) {
       character: 'vale', seed: 20261230, chest_x: 26, chest_y: 28,
       board_x: BOARD_POS.x, board_y: BOARD_POS.y, road_x: 52, road_y: 30,
       created_at: Date.now(), created_for: null,
+      // The founding country: its territory is its whole grid — the
+      // older, tighter measure, kept exactly as it was founded.
+      tox: 0, toy: 0, tw: WORLD_W, th: WORLD_H,
     };
     store.transaction(() => {
       persistWorld();
@@ -881,6 +957,32 @@ function createServer(overrides = {}) {
   }
   loadWorld();
 
+  // -- the garden law arrives: the old plantings, settled in place ----
+  // Plantings kept under the old law stored a planting time and a
+  // sum of watering gifts, and their growth was the two added
+  // together. The new keeping settles each one at exactly the growth
+  // the old law had given it — same plant, same ground, same stage —
+  // pours it a fresh drink, and names its planter (its plot's
+  // keeper) and its home town. Runs once, marked in world_meta; a
+  // world already under the new law is never touched again.
+  if (!store.worldMeta('garden_v2')) {
+    const migNow = Date.now();
+    const townOfPlot = new Map(world.plots.map((pl) => [pl.plot_id, pl.town_id]));
+    const ownerOfPlot = new Map(store.allHomesteads().map((h) => [h.plot_id, h.owner_id]));
+    store.transaction(() => {
+      for (const pl of store.allPlantings()) {
+        const growth = Math.max(0, Math.min(2 * cfg.growMs, migNow - pl.planted_at + (pl.water_bonus_ms || 0)));
+        store.setPlantingGarden(pl.id, {
+          planterId: pl.plot_id >= 0 ? (ownerOfPlot.get(pl.plot_id) ?? null) : (pl.planter_id ?? null),
+          homeTownId: pl.plot_id >= 0 ? (townOfPlot.get(pl.plot_id) ?? null) : (pl.home_town_id ?? null),
+          growthMs: growth, anchorAt: migNow,
+          waterUntil: migNow + cfg.waterSpanMs, lastYieldAt: migNow,
+        });
+      }
+      store.setWorldMeta('garden_v2', '1');
+    });
+  }
+
   // Plot lookup over the whole growing world (the Vale's plots are
   // ids 0..23; each new town adds its own ring of 24).
   function plotIdAt(x, y) {
@@ -896,6 +998,38 @@ function createServer(overrides = {}) {
       if (x >= t.ox - 2 && x < t.ox + t.w + 2 && y >= t.oy - 2 && y < t.oy + t.h + 2) return t.name;
     }
     return '';
+  }
+
+  // The town whose COUNTRY a point stands in — canvas and belt
+  // alike belong to their town, belt-to-belt, so every tile of the
+  // world has a home town (the world's rim rock aside). A wild
+  // planting derives its home town from its coordinates this way.
+  function homeTownAt(x, y) {
+    for (const t of world.towns) {
+      const tox = t.tox ?? t.ox, toy = t.toy ?? t.oy, tw = t.tw ?? t.w, th = t.th ?? t.h;
+      if (x >= tox && x < tox + tw && y >= toy && y < toy + th) return t;
+    }
+    return null;
+  }
+  // Distance from a town's canvas, Chebyshev: 0 on the canvas
+  // itself, then outward through the belt's bands.
+  function bandDistToCanvas(t, x, y) {
+    const dx = Math.max(t.ox - x, 0, x - (t.ox + t.w - 1));
+    const dy = Math.max(t.oy - y, 0, y - (t.oy + t.h - 1));
+    return Math.max(dx, dy);
+  }
+  // Which band of its home country a point stands in: 'town' on the
+  // canvas, then commons / wilds / marches through the belt. (In the
+  // Vale every tile is 'town' — its country is all canvas, the old
+  // measure; its named zones are its marches in spirit.)
+  function bandOf(x, y) {
+    const t = homeTownAt(x, y);
+    if (!t) return '';
+    const d = bandDistToCanvas(t, x, y);
+    if (d === 0) return 'town';
+    if (d <= COMMONS_D) return 'commons';
+    if (d <= WILDS_D) return 'wilds';
+    return 'marches';
   }
 
   // -- wilderness zones ------------------------------------------------------
@@ -1098,12 +1232,12 @@ function createServer(overrides = {}) {
   };
 
   // -- remembered country: per-hero seen bitsets, one per town region ------
-  // A town's region is its strip of the world: from the wilds gap
-  // before it to the wilds gap before the next. Founding a new town
-  // never moves an older region's columns, so a hero's memory of one
-  // town is never scrambled by the world growing past it.
-  function regionX0(i) { return i === 0 ? 0 : world.towns[i].ox - TOWN_GAP; }
-  function regionX1(i) { return i + 1 < world.towns.length ? world.towns[i + 1].ox - TOWN_GAP : world.w; }
+  // A town's region is its territory's strip of the world: from its
+  // own western edge to the next town's. Founding a new town never
+  // moves an older region's columns, so a hero's memory of one town
+  // is never scrambled by the world growing past it.
+  function regionX0(i) { return world.towns[i].tox ?? (i === 0 ? 0 : world.towns[i].ox - TOWN_GAP); }
+  function regionX1(i) { return i + 1 < world.towns.length ? regionX0(i + 1) : world.w; }
   function regionOf(x) {
     for (let i = 0; i < world.towns.length; i++) {
       if (x >= regionX0(i) && x < regionX1(i)) return i;
@@ -1173,6 +1307,15 @@ function createServer(overrides = {}) {
   // lit edge is eaten slowly by the dark beyond it. Nothing here ever
   // harms a soul — the Darkness governs sight, not strength.
   function darkTick(now) {
+    // Tended wild plantings hold their light: a lamp in the wild
+    // country, kept while its drink lasts. The stamps are renewed
+    // each dark tick; when the drink runs out they are simply not
+    // renewed, the dark takes the ground back at its own pace, and
+    // the plant sleeps — unharmed, and ready to wake at a watering.
+    for (const pl of store.allPlantings()) {
+      if (pl.plot_id >= 0) continue;
+      if ((pl.water_until || 0) > now) stampLight(pl.x + 0.5, pl.y + 0.5, PLANT_LIGHT_R, now + 45_000);
+    }
     for (const p of players.values()) {
       stampLight(p.x, p.y, ringOf(p), now + cfg.presenceLightMs);
       const hx = Math.floor(p.x), hy = Math.floor(p.y);
@@ -1226,10 +1369,34 @@ function createServer(overrides = {}) {
     return best;
   }
 
-  // Growth stage from stored timestamps: 0 seed, 1 sprout, 2 grown.
+  // Growth under the garden law: a planting gathers growth only
+  // while it has water. growth_ms is what it had gathered when last
+  // settled (at anchor_at); since then it has grown for exactly the
+  // time its drink lasted. A dry plant simply waits — its growth
+  // pauses; it never wilts, never dies, is never punished — and
+  // watering settles the account and pours again. Stage: 0 seed,
+  // 1 sprout, 2 grown.
+  function effGrowthOf(planting, now) {
+    let g = planting.growth_ms || 0;
+    const anchor = planting.anchor_at || planting.planted_at || now;
+    const wet = Math.min(now, planting.water_until || 0);
+    if (wet > anchor) g += wet - anchor;
+    return Math.min(g, 2 * cfg.growMs);
+  }
   function stageOf(planting, now) {
-    const eff = now - planting.planted_at + planting.water_bonus_ms;
-    return Math.max(0, Math.min(2, Math.floor(eff / cfg.growMs)));
+    return Math.max(0, Math.min(2, Math.floor(effGrowthOf(planting, now) / cfg.growMs)));
+  }
+  const isWatered = (planting, now) => (planting.water_until || 0) > now;
+  // Thirsty enough to accept a drink: less than half a deep drink left.
+  const isThirsty = (planting, now) => (planting.water_until || 0) - now < cfg.waterSpanMs / 2;
+  // Settle a planting's gathered growth at `now` (the drink's clock
+  // keeps its own time in water_until; settling only banks growth).
+  function settlePlanting(planting, now) {
+    const g = effGrowthOf(planting, now);
+    store.settlePlanting(planting.id, g, now);
+    planting.growth_ms = g;
+    planting.anchor_at = now;
+    return planting;
   }
 
   const players = new Map(); // playerId -> runtime player
@@ -1318,6 +1485,24 @@ function createServer(overrides = {}) {
     x >= pl.x - 1 && x < pl.x + PLOT_W + 1 && y >= pl.y - 1 && y < pl.y + PLOT_H + 1);
   const townCheb = (x, y) => Math.min(...world.towns.map((t) => Math.max(Math.abs(x - t.cx), Math.abs(y - t.cy))));
   let trollFlip = 0;
+  // Daniel's law for the new towns (Dec 31, 2026): no bad guys in
+  // town. A belted town's canvas holds no monster spawn points at
+  // all, and its Commons stays uncamped too — lairs lair in the
+  // Marches, wanderers wander the Wilds and the Marches. (The Vale
+  // keeps its older shape: its zones were founded inside its one
+  // grid, before the measuring.) Whether hostiles may WANDER across
+  // town ground is a movement question for a later round; nothing
+  // generated here may start there.
+  function townCampFree(x, y) {
+    for (const t of world.towns) {
+      if (!(t.tw > t.w)) continue; // belted towns only
+      if (x >= t.ox && x < t.ox + t.w && y >= t.oy && y < t.oy + t.h) return false;
+      const d = bandDistToCanvas(t, x, y);
+      if (d >= 1 && d <= COMMONS_D) return false;
+    }
+    return true;
+  }
+
   function monsterSpawnPos(kindIdx, zone = null) {
     for (let tries = 0; tries < 500; tries++) {
       let x, y;
@@ -1333,6 +1518,7 @@ function createServer(overrides = {}) {
       if (!FLOOR.has(t)) continue;
       if (t === 'd' || t === '=') continue; // roads are traveled country — never camped, never spawned on
       if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue; // homesteads stay safe
+      if (!townCampFree(x, y)) continue; // no bad guys in town: not the canvas, not the Commons
       if (kindIdx !== 3 && inNook(x, y)) continue;
       const d = townCheb(x, y);
       if (zone) { if (d < 7) continue; } // even named country keeps off the greens
@@ -1480,7 +1666,10 @@ function createServer(overrides = {}) {
     });
     p.ws.send(JSON.stringify({
       t: 'inv', gear,
-      stack: { sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers, arrow: p.arrows, acorn: p.pouch },
+      stack: {
+        sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers, arrow: p.arrows, acorn: p.pouch,
+        berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
+      },
     }));
   }
 
@@ -1531,50 +1720,61 @@ function createServer(overrides = {}) {
     const seed = crypto.randomInt(1, 2 ** 30);
     const rng = mulberry32(seed);
     const character = TOWN_CHARACTERS[Math.floor(rng() * TOWN_CHARACTERS.length)];
-    const cv = generateTownCanvas(rng, character);
-    const ox = world.w + TOWN_GAP;
-    const oy = 4 + Math.floor(rng() * 5);
-    const newW = ox + TOWN_W;
-    // Compose the new cloth: the old world, a wilds strip, and the
-    // town canvas stamped over the strip's east — then the road.
-    const strip = generateWilds(rng, TOWN_GAP + TOWN_W);
-    const grid = terrain.grid.map((row, y) => {
-      const out = row.slice();
-      for (let x = 0; x < TOWN_GAP + TOWN_W; x++) out.push(strip[y][x]);
-      return out;
-    });
-    for (let ly = 0; ly < TOWN_H; ly++) for (let lx = 0; lx < TOWN_W; lx++) {
-      grid[oy + ly][ox + lx] = cv.grid[ly][lx];
+    // The whole country as ONE cloth: the territory (canvas + its
+    // 44-tile belt) is generated entire, then appended east of
+    // everything that stands. The world also grows south the first
+    // time, to the territory's full height; south of the elder
+    // country is the world's rim rock. What already stands is
+    // copied tile for tile — a founding never re-rolls the elder
+    // country, the Vale least of all.
+    const terr = generateTerritory(rng, character);
+    const tox = world.w, toy = 0;
+    const ox = tox + BELT, oy = toy + BELT;
+    const newW = tox + TERR_W;
+    const newH = Math.max(world.h, TERR_H);
+    const grid = [];
+    for (let y = 0; y < newH; y++) {
+      const row = [];
+      for (let x = 0; x < newW; x++) {
+        if (x < world.w && y < world.h) row.push(terrain.grid[y][x]);
+        else if (x >= tox && y >= toy && y < toy + TERR_H) row.push(terr.grid[y - toy][x - tox]);
+        else row.push('H');
+      }
+      grid.push(row);
     }
     const prev = world.towns[world.towns.length - 1];
-    carveRoad(grid, newW, world.h, { x: prev.road_x, y: prev.road_y }, { x: ox, y: oy + cv.streetY });
+    carveRoad(grid, newW, newH, { x: prev.road_x, y: prev.road_y }, { x: ox, y: toy + terr.streetY });
     const town = {
-      id, name, cx: ox + cv.green.x, cy: oy + cv.green.y, ox, oy, w: TOWN_W, h: TOWN_H,
-      character, seed, chest_x: ox + cv.chest.x, chest_y: oy + cv.chest.y,
-      board_x: ox + cv.board.x, board_y: oy + cv.board.y, road_x: ox + TOWN_W - 1, road_y: oy + cv.streetY,
+      id, name, cx: tox + terr.green.x, cy: toy + terr.green.y, ox, oy, w: TOWN_W, h: TOWN_H,
+      character, seed, chest_x: tox + terr.chest.x, chest_y: toy + terr.chest.y,
+      board_x: tox + terr.board.x, board_y: toy + terr.board.y, road_x: ox + TOWN_W - 1, road_y: toy + terr.streetY,
       created_at: Date.now(), created_for: newcomerId ?? null,
+      tox, toy, tw: TERR_W, th: TERR_H,
     };
-    const newPlots = cv.plots.map((pl, j) => ({ plot_id: (id - 1) * 24 + j, town_id: id, x: ox + pl.x, y: oy + pl.y }));
-    // Notables of the new lands: one or two, on open ground — never
-    // on a road, a plot, or a green, and a real walk from anywhere.
+    const newPlots = terr.plots.map((pl, j) => ({ plot_id: (id - 1) * 24 + j, town_id: id, x: tox + pl.x, y: toy + pl.y }));
+    // Notables of the new lands: one or two, and they keep to the
+    // Commons — the near country, a real walk from the green but
+    // never out in the marches. Never on a road or a plot.
     const notables = [];
     const wantNotables = 1 + (rng() < 0.6 ? 1 : 0);
     const usedNames = new Set(world.notables.map((n) => n.name));
-    for (let tries = 0; tries < 600 && notables.length < wantNotables; tries++) {
-      const x = world.w + 2 + Math.floor(rng() * (TOWN_GAP + TOWN_W - 4));
-      const y = 3 + Math.floor(rng() * (world.h - 6));
+    for (let tries = 0; tries < 900 && notables.length < wantNotables; tries++) {
+      const x = tox + 2 + Math.floor(rng() * (TERR_W - 4));
+      const y = toy + 2 + Math.floor(rng() * (TERR_H - 4));
+      const d = bandDistToCanvas(town, x, y);
+      if (d < 2 || d > COMMONS_D) continue;
       const t = grid[y][x];
       if (!FLOOR.has(t) || t === 'd') continue;
-      if (newPlots.some((pl) => x >= pl.x - 1 && x < pl.x + PLOT_W + 1 && y >= pl.y - 1 && y < pl.y + PLOT_H + 1)) continue;
       if (Math.max(Math.abs(x - town.cx), Math.abs(y - town.cy)) < 7) continue;
       if (notables.some((n) => Math.abs(n.x - x) + Math.abs(n.y - y) < 10)) continue;
-      const def = NOTABLE_DEFS.find((d) => !usedNames.has(d.name)) || NOTABLE_DEFS[Math.floor(rng() * NOTABLE_DEFS.length)];
+      const def = NOTABLE_DEFS.find((d2) => !usedNames.has(d2.name)) || NOTABLE_DEFS[Math.floor(rng() * NOTABLE_DEFS.length)];
       usedNames.add(def.name);
       notables.push({ town_id: id, kind: def.kind, name: def.name, x, y });
     }
     store.transaction(() => {
       terrain.grid = grid;
       world.w = newW;
+      world.h = newH;
       rebuildTerrainStr();
       persistWorld();
       store.addTown(town);
@@ -1584,27 +1784,42 @@ function createServer(overrides = {}) {
     world.towns = store.allTowns();
     world.plots = store.allPlots();
     world.notables = store.allNotables();
-    // Named country rolls with the new lands: two zones — one in the
-    // wilds the road crosses, one on the new town's outskirts — each
-    // with a lair and an alpha, persisted like everything generated.
+    // Named country rolls with the new lands: two zones, and they
+    // lair in the Marches — the outer band of the new town's own
+    // country, an expedition from its green. A zone's whole rect
+    // must lie beyond the Wilds: the measure is the rect's nearest
+    // approach to the canvas, and every tile of it is at least that
+    // far out. Each zone keeps its lair and its alpha, persisted
+    // like everything generated.
     {
       const usedNames = new Set(zones.map((z) => z.name));
       const templates = TOWN_ZONE_TEMPLATES.filter((tp) => !usedNames.has(tp.name));
-      const oldW = ox - TOWN_GAP;
-      const spots = [
-        { x0: oldW + 2, x1: ox - 14, y0: 3, y1: world.h - 18 },
-        { x0: ox + 1, x1: ox + TOWN_W - 14, y0: oy + 1, y1: oy + TOWN_H - 16 },
-      ];
+      // The Marches ring is ~14 deep, so a zone hugs one outer edge
+      // of the territory: its depth into the ring is at most ~11,
+      // its length along the edge as long as the country allows.
+      // Every tile of the rect then stands at band distance ≥ 31.
+      const sideRect = () => {
+        const side = Math.floor(rng() * 4); // 0 E, 1 W, 2 S, 3 N
+        const deep = 9 + Math.floor(rng() * 3);  // 9..11 into the ring
+        const along = 12 + Math.floor(rng() * 7); // 12..18 along the edge
+        if (side === 0 || side === 1) {
+          const x0 = side === 0
+            ? tox + TERR_W - 3 - deep
+            : tox + 2;
+          const y0 = toy + 2 + Math.floor(rng() * Math.max(1, TERR_H - along - 5));
+          return { x0, y0, x1: x0 + deep, y1: y0 + along };
+        }
+        const y0 = side === 2
+          ? toy + TERR_H - 3 - deep
+          : toy + 2;
+        const x0 = tox + 2 + Math.floor(rng() * Math.max(1, TERR_W - along - 5));
+        return { x0, y0, x1: x0 + along, y1: y0 + deep };
+      };
       for (let zi = 0; zi < 2 && templates.length; zi++) {
         const tp = templates.splice(Math.floor(rng() * templates.length), 1)[0];
-        const sp = spots[zi];
         let rect = null;
-        for (let tries = 0; tries < 60 && !rect; tries++) {
-          const w = 12, h = 14;
-          const x0 = sp.x0 + Math.floor(rng() * Math.max(1, sp.x1 - sp.x0));
-          const y0 = sp.y0 + Math.floor(rng() * Math.max(1, sp.y1 - sp.y0));
-          const cand = { x0, y0, x1: x0 + w, y1: y0 + h };
-          if (Math.max(Math.abs(x0 + w / 2 - town.cx), Math.abs(y0 + h / 2 - town.cy)) < 13) continue;
+        for (let tries = 0; tries < 160 && !rect; tries++) {
+          const cand = sideRect();
           if (zones.some((z) => cand.x0 <= z.x1 + 2 && cand.x1 >= z.x0 - 2 && cand.y0 <= z.y1 + 2 && cand.y1 >= z.y0 - 2)) continue;
           rect = cand;
         }
@@ -1920,6 +2135,35 @@ function createServer(overrides = {}) {
     });
   });
 
+  // The author's eye on the plantings of the world: every garden
+  // row and wild lamp — what it is, where it stands, whose hand
+  // planted it, which town's country holds it, and whether it
+  // drinks or sleeps. And the author's hand: a planting may be
+  // removed, which returns its tile to the wild, exactly as if it
+  // had never been planted. (This keeping, and this power, are
+  // disclosed on /privacy in the same words.)
+  app.get('/author/api/plantings', requireAuthor, (req, res) => {
+    const now = Date.now();
+    const rows = store.allPlantings().map((pl) => {
+      const town = (pl.home_town_id && world.towns.find((t) => t.id === pl.home_town_id)) || homeTownAt(pl.x, pl.y);
+      const planter = pl.planter_id ? store.getPlayer(pl.planter_id) : null;
+      return {
+        id: pl.id, kind: pl.plot_id >= 0 ? 'garden' : 'wild', type: pl.type,
+        x: pl.x, y: pl.y, town: town ? town.name : '',
+        planter: planter ? planter.name : null,
+        stage: stageOf(pl, now), watered: isWatered(pl, now),
+      };
+    });
+    res.json({ plantings: rows });
+  });
+
+  app.post('/author/api/plantings/remove', requireAuthor, (req, res) => {
+    const pl = store.plantingById(Number(req.body?.id));
+    if (!pl) return res.status(404).json({ error: 'No such planting.' });
+    store.removePlanting(pl.id);
+    res.json({ ok: true, id: pl.id });
+  });
+
   // The pipeline, driven by the author's hand: approve (which asks
   // for payment — minting a Stripe checkout link when Stripe is
   // configured and priced), mark payment received (which posts the
@@ -2124,6 +2368,10 @@ function createServer(overrides = {}) {
       doAct(p, now);
     } else if (msg.t === 'seed') {
       if (PLANT_TYPES.includes(msg.pt)) p.seed = msg.pt;
+    } else if (msg.t === 'waterall') {
+      waterWholeGarden(p, now);
+    } else if (msg.t === 'release') {
+      releaseWildPlanting(p);
     } else if (msg.t === 'hname') {
       nameHome(p, msg.text);
     } else if (msg.t === 'board') {
@@ -2317,8 +2565,9 @@ function createServer(overrides = {}) {
       if (planting) {
         const stage = stageOf(planting, now);
         if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + planting.type };
-        if (now - planting.last_watered_at >= cfg.waterCooldownMs) return { kind: 'water', label: 'Water your planting' };
-        return { kind: 'note', label: stage === 0 ? 'A seed, sleeping' : 'Still growing', note: stage === 0 ? 'A seed, sleeping in the soil.' : 'A sprout, reaching up. Not ready yet.' };
+        if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your planting — it is dry' };
+        if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your planting' };
+        return { kind: 'note', label: stage === 0 ? 'A seed, drinking deep' : 'Growing, and watered', note: stage === 0 ? 'A seed, sleeping in damp soil.' : 'A sprout, reaching up. Its drink is fresh — no need to water yet.' };
       }
       if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) {
         return { kind: 'note', label: 'This plot is full', note: 'This plot is full — harvest something first.' };
@@ -2333,14 +2582,203 @@ function createServer(overrides = {}) {
     }
     // A neighbor's plot: watering is the kindness the Vale remembers.
     if (planting) {
-      if (now - planting.last_watered_at >= cfg.waterCooldownMs) return { kind: 'water', label: 'Water the garden' };
-      return { kind: 'note', label: 'Watered not long ago', note: 'It was watered not long ago.' };
+      if (isThirsty(planting, now)) return { kind: 'water', label: 'Water the garden' };
+      return { kind: 'note', label: 'It drinks deep still', note: 'Its drink is fresh — no need to water yet.' };
     }
     const owner = store.getPlayer(hs.owner_id);
     return {
       kind: 'note', label: `${owner ? owner.name : 'A neighbor'}’s homestead`,
       note: `This is ${owner ? owner.name : 'a neighbor'}’s homestead${hs.home_name ? ` — “${hs.home_name}”` : ''}.`,
     };
+  }
+
+  // -- wild planting ---------------------------------------------------
+  // A seed may also go into the wild country itself: open grass or
+  // forest floor, beyond every town's heart, off the paths and the
+  // plots and the kept places. A wild planting is a lamp in the
+  // making — while it is tended and watered it holds a little light
+  // against the dark; untended, it sleeps, and wakes when watered.
+  // Anyone's can may water it; only its planter may release it.
+  function wildGroundRefusal(x, y) {
+    const t = tileAt(x, y);
+    if (t !== '.' && t !== 'f') return 'Seeds want open grass or forest floor — not path, water, rock, or worked ground.';
+    if (objSolidAt(x, y)) return 'Something stands here already.';
+    if (store.plantingAt(x, y)) return 'Something is already planted here.';
+    if (inNook(x, y)) return 'Not here — this is the troll’s country, and the fellowship’s.';
+    if ((x === STONE_POS.x && y === STONE_POS.y) || (x === GATE_TILE.x && y === GATE_TILE.y)
+      || STONES.some((s) => s.x === x && s.y === y)) {
+      return 'Not here — this ground is kept for the promise and the fellowship.';
+    }
+    for (const t2 of world.towns) {
+      const dx = x - t2.cx, dy = y - t2.cy;
+      if (dx * dx + dy * dy <= HEART_R * HEART_R) return 'Too close to the green — the wilds begin beyond the town’s heart.';
+    }
+    return '';
+  }
+  function wildSpacingRefusal(x, y) {
+    for (const pl of store.allPlantings()) {
+      if (Math.max(Math.abs(pl.x - x), Math.abs(pl.y - y)) < WILD_SPACING) {
+        return 'Too close to another planting — wild things need breathing room, a couple of tiles at least.';
+      }
+    }
+    return '';
+  }
+  function wildAction(p, planting, now) {
+    if (isThirsty(planting, now)) {
+      return { kind: 'water', label: isWatered(planting, now) ? 'Water the wild ' + planting.type : 'Water the wild ' + planting.type + ' — it sleeps, dry' };
+    }
+    const whose = planting.planter_id === p.id
+      ? 'Your wild ' + planting.type
+      : planting.planter_id ? 'A wild ' + planting.type + ', planted by another hand' : 'A wild ' + planting.type + ', growing free';
+    return { kind: 'note', label: whose, note: whose + ' — it drinks deep still, and holds its light.' };
+  }
+  // What Use offers on open wild ground: the planting of the seed in
+  // hand, or the plain reason it cannot be — no seed, no room, or
+  // the planter's measure already full.
+  function wildPlantAction(p, tx, ty) {
+    if (wildGroundRefusal(tx, ty)) return null;
+    if (p.seeds[p.seed] <= 0) {
+      return {
+        kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} here — needs ${SEED_NEED[p.seed]}`,
+        note: `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`,
+      };
+    }
+    const sp = wildSpacingRefusal(tx, ty);
+    if (sp) return { kind: 'note', label: 'Too close to another planting', note: sp };
+    if (store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
+      return {
+        kind: 'note', label: 'Your wild plantings are at their measure',
+        note: `You tend ${wildCapFor(p.level)} wild plantings — the measure for a hero of your level. Release one back to the wild (the panel offers it, standing on the planting) to plant another.`,
+      };
+    }
+    return { kind: 'wildplant', label: 'Plant ' + PLANT_LABEL[p.seed] + ' in the wild' };
+  }
+
+  // The garden's order, computed from where things stand: a tree
+  // with a free square beside it somewhere grows GREAT; a garden
+  // row with flowers beside it is BRIGHTENED. Shown, never scored —
+  // the flags ride the state feed, and the yield keeps the rest.
+  function gardenOrder(all) {
+    const at = new Map(all.map((pl) => [pl.x + ',' + pl.y, pl]));
+    const out = new Map();
+    for (const pl of all) {
+      let n = 0, bright = false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const q = at.get((pl.x + dx) + ',' + (pl.y + dy));
+        if (q) { n++; if (pl.type === 'garden' && q.type === 'flowers') bright = true; }
+      }
+      out.set(pl.id, { great: pl.type === 'sapling' && n < 8, bright });
+    }
+    return out;
+  }
+
+  // One square, watered by hand: a deep drink. The account of
+  // growth is settled first (it grew while the last drink lasted),
+  // then the can pours a full span from now — deepened by the
+  // waterer's own gift for it (the water boons). Watering another's
+  // planting, plot or wild, is the kindness the Vale remembers;
+  // watering your own is just tending.
+  function waterPlanting(p, planting, now) {
+    settlePlanting(planting, now);
+    const span = Math.round(cfg.waterSpanMs * (1 + (p.fx && p.fx.water ? p.fx.water : 0)));
+    store.drinkPlanting(planting.id, planting.growth_ms, now, now + span, now);
+    planting.water_until = now + span;
+    let own;
+    if (planting.plot_id >= 0) {
+      const hs = store.homesteadByPlot(planting.plot_id);
+      own = !!hs && hs.owner_id === p.id;
+    } else {
+      own = planting.planter_id === p.id;
+    }
+    if (!own) {
+      awardStanding(p, 8, now);
+      return sendNote(p, planting.plot_id >= 0
+        ? 'You water a neighbor’s planting. A small kindness, remembered.'
+        : 'You water a wild planting. A small kindness, remembered — its light will hold the longer for it.');
+    }
+    return sendNote(p, planting.plot_id >= 0
+      ? 'Watered deep. It will grow the faster for it.'
+      : 'Watered deep. Its light will hold while the drink lasts.');
+  }
+
+  // The whole garden at once, from the panel: every plant on your
+  // own plot drinks — a shorter drink than a hand-watered square's,
+  // and never cutting short a drink already deeper. Standing on
+  // your plot is the asking.
+  function waterWholeGarden(p, now) {
+    const plotId = plotIdAt(Math.floor(p.x), Math.floor(p.y));
+    const hs = plotId >= 0 ? store.homesteadByPlot(plotId) : null;
+    if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Stand on your own plot to water the whole garden.');
+    const rows = store.plantingsByPlot(plotId);
+    if (!rows.length) return sendNote(p, 'Nothing is planted here yet — the garden is bare soil.');
+    for (const pl of rows) {
+      settlePlanting(pl, now);
+      const until = Math.max(pl.water_until || 0, now + cfg.waterAllSpanMs);
+      store.drinkPlanting(pl.id, pl.growth_ms, now, until, now);
+      pl.water_until = until;
+    }
+    return sendNote(p, 'You water the whole garden — every plant drinks.');
+  }
+
+  // Release: the planter gives a wild planting back to the wild.
+  // The plant stays in the ground; it simply stops being theirs —
+  // no longer counted against their measure, no longer theirs to
+  // command. Untended, it sleeps when its drink runs out, like any
+  // wild growth, and any passing can may wake it.
+  function releaseWildPlanting(p) {
+    const planting = store.plantingAt(Math.floor(p.x), Math.floor(p.y));
+    if (!planting || planting.plot_id >= 0 || planting.planter_id !== p.id) {
+      return sendNote(p, 'Stand on one of your own wild plantings to release it.');
+    }
+    store.releasePlanting(planting.id);
+    return sendNote(p, 'Released. The ' + planting.type + ' grows free now — no longer yours, and the wild may keep it or let it sleep.');
+  }
+
+  // Fruitfulness for giving: a grown plant that is THRIVING —
+  // watered, in its season — yields produce on its timer, into its
+  // keeper's pouch, whether or not the keeper is in the world to
+  // see it fall. Garden rows give baskets of berries (double from a
+  // brightened row), flowers give cut blooms, and a tree lets fall
+  // a golden acorn now and then — oftener when it stands great,
+  // with elbow room. Produce rides the pouch and the chest like
+  // seeds do: it exists to be given.
+  function yieldTick(now) {
+    const all = store.allPlantings();
+    if (!all.length) return;
+    const order = gardenOrder(all);
+    const ownerOfPlot = new Map(store.allHomesteads().map((h) => [h.plot_id, h.owner_id]));
+    for (const pl of all) {
+      if (pl.plot_id < 0) continue; // wild plantings are lamps, not orchards
+      if (stageOf(pl, now) < 2) continue;
+      if (!isWatered(pl, now)) continue; // only a thriving plant yields
+      if (now - (pl.last_yield_at || 0) < cfg.produceMs) continue;
+      store.yieldPlanting(pl.id, now);
+      const ownerId = ownerOfPlot.get(pl.plot_id);
+      if (ownerId == null) continue;
+      const ord = order.get(pl.id) || {};
+      let item = null, n = 0;
+      if (pl.type === 'garden') { item = 'berries'; n = ord.bright ? 2 : 1; }
+      else if (pl.type === 'flowers') { item = 'blooms'; n = 1; }
+      else if (pl.type === 'sapling' && Math.random() < (ord.great ? 0.8 : 0.3)) { item = 'acorn'; n = 1; }
+      if (!item) continue;
+      const p = players.get(ownerId);
+      if (item === 'acorn') {
+        const row = store.gatherAcorn(ownerId);
+        if (p) p.pouch = row.acorn_pouch ?? row.acorns;
+      } else {
+        store.addSeed(ownerId, item, n);
+        if (p) p.seeds = store.seedsOf(ownerId);
+      }
+      if (p) {
+        sendInv(p);
+        sendNote(p, item === 'acorn'
+          ? 'A golden acorn has fallen from your tree — ripe for the giving.'
+          : item === 'berries'
+            ? `Your garden row has yielded ${n > 1 ? 'two baskets' : 'a basket'} of berries — fruit for giving.`
+            : 'Your flowers have yielded cut blooms — beauty for giving.');
+      }
+    }
   }
 
   // The barn's plaque still names its builders — the raising is
@@ -2371,6 +2809,10 @@ function createServer(overrides = {}) {
     if (fn) return { kind: 'forage', label: FORAGE[fn.type].verb, node: fn };
     const plotId = plotIdAt(tx, ty);
     if (plotId >= 0) return plotAction(p, plotId, tx, ty, now);
+    const standing = store.plantingAt(tx, ty);
+    if (standing && standing.plot_id < 0) return wildAction(p, standing, now);
+    const wildOffer = wildPlantAction(p, tx, ty);
+    if (wildOffer) return wildOffer;
     if (nearTileType(p, 'N', 1.8) || nearTileType(p, 'n', 1.8)) {
       return { kind: 'note', label: 'The harvest barn', note: barnNote() };
     }
@@ -2418,9 +2860,35 @@ function createServer(overrides = {}) {
           return sendNote(p, `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`);
         }
         p.seeds = store.seedsOf(p.id);
-        store.addPlanting(plotId, tx, ty, p.seed, now);
+        const row = store.addPlanting(plotId, tx, ty, p.seed, now);
+        const plot = world.plots.find((pl) => pl.plot_id === plotId);
+        store.setPlantingGarden(row.id, {
+          planterId: p.id, homeTownId: plot ? plot.town_id : null,
+          growthMs: 0, anchorAt: now, waterUntil: now + cfg.plantWaterMs, lastYieldAt: now,
+        });
         awardStanding(p, 10, now);
-        return sendNote(p, 'Planted. It grows on real days, even while you are gone.');
+        return sendNote(p, 'Planted. It grows while it has water — tend it, and it will grow on real days, even while you are gone.');
+      }
+      case 'wildplant': {
+        // The offer was judged when it was made (currentAction);
+        // judge it once more at the deed, for the world may have
+        // changed underfoot — then spend the seed and set the plant.
+        if (wildGroundRefusal(tx, ty) || wildSpacingRefusal(tx, ty)
+          || store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
+          return sendNote(p, 'The ground will not take a seed here, not now.');
+        }
+        if (!store.takeSeed(p.id, p.seed)) {
+          return sendNote(p, `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`);
+        }
+        p.seeds = store.seedsOf(p.id);
+        const row = store.addPlanting(-1, tx, ty, p.seed, now);
+        const home = homeTownAt(tx, ty);
+        store.setPlantingGarden(row.id, {
+          planterId: p.id, homeTownId: home ? home.id : null,
+          growthMs: 0, anchorAt: now, waterUntil: now + cfg.plantWaterMs, lastYieldAt: now,
+        });
+        awardStanding(p, 10, now);
+        return sendNote(p, `Planted in the wild country${home ? ' of ' + home.name : ''}. While it is tended and watered, it will hold a little light against the dark.`);
       }
       case 'harvest': {
         const planting = store.plantingAt(tx, ty);
@@ -2430,13 +2898,7 @@ function createServer(overrides = {}) {
       case 'water': {
         const planting = store.plantingAt(tx, ty);
         if (!planting) return;
-        const hs = store.homesteadByPlot(plotIdAt(tx, ty));
-        store.waterPlanting(planting.id, cfg.waterBonusMs, now);
-        if (hs && hs.owner_id !== p.id) {
-          awardStanding(p, 8, now);
-          return sendNote(p, 'You water a neighbor’s planting. A small kindness, remembered.');
-        }
-        return sendNote(p, 'Watered. It will grow the faster for it.');
+        return waterPlanting(p, planting, now);
       }
       default: return sendNote(p, a.note || 'Nothing asks for your hands here.');
     }
@@ -2457,10 +2919,14 @@ function createServer(overrides = {}) {
   // need goes in the chest on its green, for whoever needs it. Giving
   // earns a whisper of standing (daily-capped); taking earns nothing
   // and can never exceed what the chest actually holds.
-  const CHEST_ITEMS = ['sapling', 'garden', 'flowers', 'acorn'];
+  const CHEST_ITEMS = ['sapling', 'garden', 'flowers', 'acorn', 'berries', 'blooms'];
   const itemNoun = (item, n) => (item === 'acorn'
     ? (n === 1 ? 'golden acorn' : 'golden acorns')
-    : SEED_NOUN[item][n === 1 ? 0 : 1]);
+    : item === 'berries'
+      ? (n === 1 ? 'basket of berries' : 'baskets of berries')
+      : item === 'blooms'
+        ? 'cut blooms'
+        : SEED_NOUN[item][n === 1 ? 0 : 1]);
 
   const gearWire = (g) => {
     const isW = !!WEAPON_BY_ID[g.def];
@@ -2480,7 +2946,10 @@ function createServer(overrides = {}) {
     });
     p.ws.send(JSON.stringify({
       t: 'chest', town: town.name, items: store.chestContents(town.id),
-      pouch: { ...store.seedsOf(p.id), acorn: p.pouch }, ledger,
+      pouch: {
+        ...store.seedsOf(p.id), acorn: p.pouch,
+        berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
+      }, ledger,
       gear: store.chestGear(town.id).map(gearWire),
       myGear: store.gearOf(p.id).map(gearWire),
     }));
@@ -2821,10 +3290,26 @@ function createServer(overrides = {}) {
   function buildState(now) {
     if (now - lbCache.at > 2000) lbCache = { at: now, rows: store.top(8).map((r) => [r.name, r.renown]) };
     const plantings = store.allPlantings();
+    const order = gardenOrder(plantings);
     const byPlot = new Map();
+    const wild = [];
     for (const pl of plantings) {
-      if (!byPlot.has(pl.plot_id)) byPlot.set(pl.plot_id, []);
-      byPlot.get(pl.plot_id).push([pl.x, pl.y, PLANT_TYPES.indexOf(pl.type), stageOf(pl, now)]);
+      // Flags, shown not scored: 1 = watered (thriving), 2 = a great
+      // tree (grown, with elbow room), 16 = a brightened row. Wild
+      // plantings ride their own list and add, per viewer below:
+      // 4 = holding light, 8 = the viewer's own.
+      const ord = order.get(pl.id) || {};
+      let flags = 0;
+      if (isWatered(pl, now)) flags |= 1;
+      if (ord.great && stageOf(pl, now) >= 2) flags |= 2;
+      if (ord.bright) flags |= 16;
+      const row = [pl.x, pl.y, PLANT_TYPES.indexOf(pl.type), stageOf(pl, now), flags];
+      if (pl.plot_id >= 0) {
+        if (!byPlot.has(pl.plot_id)) byPlot.set(pl.plot_id, []);
+        byPlot.get(pl.plot_id).push(row);
+      } else {
+        wild.push([...row, pl.planter_id ?? 0]);
+      }
     }
     const hs = store.allHomesteads().map((h) => [h.plot_id, h.owner_name, h.home_name, byPlot.get(h.plot_id) || []]);
     const ripe = [];
@@ -2845,7 +3330,7 @@ function createServer(overrides = {}) {
     const fg = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type), (forageReady.get(n.x + ',' + n.y) ?? 0) <= now ? 1 : 0]);
     return {
       t: 's', ps, ms, pj, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
-      st: gate.stones || [0, 0], hs,
+      st: gate.stones || [0, 0], hs, wp: wild,
     };
   }
 
@@ -2908,6 +3393,12 @@ function createServer(overrides = {}) {
         pj: near(base.pj, 0, 1, 0).filter((e) => litE(e[0], e[1])),
         fg: near(base.fg, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now)),
         or: base.or.filter((e) => isLitAt(e[0], e[1], now)),
+        // Wild plantings are world things, seen like forage: only
+        // nearby, and only where the viewer's light reaches. The
+        // planter column is spent here — it becomes the "mine" flag
+        // (8) and the "holding light" flag (4), and never rides on.
+        wp: near(base.wp, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
+          .map((e) => [e[0], e[1], e[2], e[3], e[4] | (e[4] & 1 ? 4 : 0) | (e[5] === p.id ? 8 : 0)]),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
           rn: p.renown, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
@@ -2927,6 +3418,7 @@ function createServer(overrides = {}) {
   const darkTimer = setInterval(() => {
     const now = Date.now();
     darkTick(now);
+    yieldTick(now);
     if (darkDirty && now - lastDarkSave > 30_000) { persistDark(); lastDarkSave = now; }
     if (now - lastSeenSave > 60_000) { flushSeen(); lastSeenSave = now; }
     if (now - lastPosSave > 30_000) { for (const p of players.values()) savePos(p); lastPosSave = now; }
@@ -2971,6 +3463,7 @@ function createServer(overrides = {}) {
       maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
+      homeTownAt, bandOf, bandDistToCanvas, wildCapFor, effGrowthOf, isWatered, gardenOrder,
       stripeInfo: () => ({ configured: stripeConfigured(), priced: stripePriced(), ready: stripeReady(), priceCents: cfg.adPriceCents }),
       project: () => project,
       STONE_POS,
@@ -2998,6 +3491,10 @@ if (require.main === module) {
     presenceLightMs: Number(process.env.PRESENCE_LIGHT_MS || PRESENCE_LIGHT_MS),
     killLightMs: Number(process.env.KILL_LIGHT_MS || KILL_LIGHT_MS),
     alphaPeaceMs: Number(process.env.ALPHA_PEACE_MS || ALPHA_PEACE_MS),
+    waterSpanMs: Number(process.env.WATER_SPAN_MS || 24 * 3600_000),
+    waterAllSpanMs: Number(process.env.WATER_ALL_SPAN_MS || 12 * 3600_000),
+    plantWaterMs: Number(process.env.PLANT_WATER_MS || 1 * 3600_000),
+    produceMs: Number(process.env.PRODUCE_MS || 8 * 3600_000),
     authorCredIds: (process.env.AUTHOR_CREDENTIAL_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
     stripeSecretKey: process.env.STRIPE_SECRET_KEY || null,
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || null,
@@ -3015,6 +3512,7 @@ module.exports = {
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
   TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,
+  BELT, TERR_W, TERR_H, COMMONS_D, WILDS_D, wildCapFor,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
   PULSE_DANGER_MS, PULSE_RECHECK_MS, PULSE_DEFER_CAP_MS,
 };

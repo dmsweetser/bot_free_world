@@ -1219,9 +1219,148 @@ async function pwaJourney(browser) {
   }
 }
 
+async function gardenJourney(browser) {
+  // The garden round: grid planting on the plot, the panel's
+  // whole-garden can, wild planting on open ground, and release —
+  // against its own server, like the darkness journey.
+  const PORT6 = 3223;
+  const BASE6 = `http://localhost:${PORT6}`;
+  const DB6 = '/tmp/bfw-e2e-garden.db';
+  for (const f of [DB6, DB6 + '-wal', DB6 + '-shm']) { try { fs.unlinkSync(f); } catch { /* fresh */ } }
+  const server = spawn('node', ['server.js'], {
+    cwd: repo,
+    env: {
+      ...process.env, PORT: String(PORT6), RP_ID: 'localhost',
+      ORIGIN: BASE6, DB_PATH: DB6, PULSE_INTERVAL_MS: '600000',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  server.stderr.on('data', (d) => process.stderr.write('[garden] ' + d));
+  try {
+    for (let i = 0; i < 60; i++) {
+      try { const r = await fetch(BASE6 + '/healthz'); if (r.ok) break; } catch { /* not yet */ }
+      await sleep(250);
+    }
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    watchConsole(page, errors);
+    await addAuthenticator(page);
+    // Note history, as the darkness journey keeps it: notes are the
+    // game's own voice confirming what a deed did.
+    await page.addInitScript(() => {
+      window.__noteHist = [];
+      const iv = setInterval(() => {
+        const n = document.getElementById('note');
+        if (!n) return;
+        clearInterval(iv);
+        new MutationObserver(() => window.__noteHist.push(n.textContent))
+          .observe(n, { childList: true, characterData: true, subtree: true });
+      }, 10);
+    });
+    await registerAndEnter(page, 'E2E Gardener', 'gardener', BASE6);
+    // Claim the plot south of the green, as the desktop journey does.
+    await walkTo(page, 28.5, 37.5);
+    await waitPrompt(page, 'Claim this plot');
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
+    ok(true, 'garden: claimed a homestead');
+    // Seeds are found, not given: an acorn from beneath a great oak
+    // for the wild planting, garden seeds from a berry bush for the
+    // plot — the retry walks are the older journeys' own.
+    let oakStand = null;
+    for (let attempt = 0; attempt < 3 && !oakStand; attempt++) {
+      const s = await forageStand(page, 'O', 1.9);
+      if (!s) break;
+      await walkTo(page, s.x, s.y, 40000);
+      try { await waitPrompt(page, 'Gather fallen acorns', 8000); oakStand = s; } catch { /* waylaid — walk again */ }
+    }
+    ok(!!oakStand, 'garden: a great oak stands in the Vale');
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => (S.me.sd || [0])[0] >= 1, null, { timeout: 8000 });
+    ok(true, 'garden: foraged an acorn for the wild planting');
+    let gathered = false, skip = '';
+    for (let attempt = 0; attempt < 4 && !gathered; attempt++) {
+      const stand = await forageStand(page, 'b', 1.9, skip);
+      if (!stand) break;
+      skip = stand.bx + ',' + stand.by;
+      await walkTo(page, stand.x, stand.y, 45000);
+      try { await waitPrompt(page, 'Gather garden seeds', 3500); gathered = true; } catch { /* shadowed stand — try the next bush */ }
+    }
+    ok(gathered, 'garden: a berry bush offered its seeds');
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => S.me.sd[1] >= 1, null, { timeout: 8000 });
+    ok(true, 'garden: foraged garden seeds for the plot');
+    // Home again: plant a garden row on a chosen square of the plot.
+    await walkTo(page, 28.5, 37.5, 40000);
+    await page.click('#seeds button[data-s="garden"]');
+    await page.waitForFunction(() => {
+      const tx = document.getElementById('promptTxt').textContent;
+      return tx.includes('Plant') && !tx.includes('needs');
+    }, null, { timeout: 9000 });
+    await sleep(450); // the server's act cooldown, as a player waits it out
+    await page.keyboard.press('KeyE');
+    const planted = () => S.hs.some((h) => h[0] === S.me.plot && h[3].length > 0);
+    try { await page.waitForFunction(planted, null, { timeout: 3000 }); }
+    catch { await page.keyboard.press('KeyE'); await page.waitForFunction(planted, null, { timeout: 8000 }); }
+    ok(true, 'garden: planted a garden row on the plot’s grid');
+    // The whole-garden can, from the panel.
+    await page.click('#waterAllBtn');
+    await page.waitForFunction(
+      (w) => window.__noteHist.some((t) => t.includes(w)),
+      'You water the whole garden', { timeout: 8000 });
+    ok(true, 'garden: the panel’s whole-garden can watered every plant');
+    // Out into the wild country: plant the acorn on open ground,
+    // clear of the town's heart and with breathing room from the
+    // plot's plantings — the nearest such ground to where she stands.
+    const spot = await page.evaluate(() => {
+      const mine = S.hs.find((h) => h[0] === S.me.plot);
+      const plantedAt = (mine ? mine[3] : []).map((pl) => [pl[0], pl[1]]);
+      let best = null;
+      for (let y = 20; y < 56; y++) for (let x = 8; x < 40; x++) {
+        const c = grid[y * MW + x];
+        if (c !== '.' && c !== 'f') continue;
+        if (Math.hypot(x + 0.5 - 28.5, y + 0.5 - 30.5) < 11.5) continue; // clear of the town's heart
+        if (plantedAt.some(([px, py]) => Math.max(Math.abs(px - x), Math.abs(py - y)) < 3)) continue; // breathing room
+        const d = Math.hypot(x + 0.5 - myPos.x, y + 0.5 - myPos.y);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+      return best;
+    });
+    ok(!!spot, 'garden: open wild ground waits beyond the town’s heart');
+    await page.click('#seeds button[data-s="sapling"]');
+    await walkTo(page, spot.x + 0.5, spot.y + 0.5, 45000);
+    await waitPrompt(page, 'in the wild', 9000);
+    await sleep(450);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => (S.wp || []).some((w) => (w[4] & 8) !== 0), null, { timeout: 8000 });
+    ok(true, 'garden: planted in the wild — the state feed carries it, marked as the planter’s own');
+    await page.screenshot({ path: path.join(shots, 'garden.png') });
+    // Release it back to the wild from the panel: the plant stays in
+    // the ground on the feed, but no longer marked as hers.
+    await page.click('#releaseBtn');
+    await page.waitForFunction(
+      (s) => (S.wp || []).some((w) => w[0] === s.x && w[1] === s.y)
+        && (S.wp || []).every((w) => (w[4] & 8) === 0),
+      spot, { timeout: 8000 });
+    ok(true, 'garden: released the wild planting — still in the ground, no longer hers');
+    ok(errors.length === 0, 'garden: no page errors' + (errors.length ? ' — ' + errors.join(' | ') : ''));
+    await ctx.close();
+  } finally {
+    server.kill('SIGTERM');
+  }
+}
+
 async function main() {
   // E2E_ONLY=darkness runs just that journey against its own server
   // — for iterating on one journey without the whole suite's walk.
+  if (process.env.E2E_ONLY === 'garden') {
+    const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
+    try { await gardenJourney(browser); }
+    finally { await browser.close(); }
+    console.log(failures ? `\nE2E (garden only): ${failures} failure(s)` : '\nE2E (garden only): all checks passed');
+    process.exit(failures ? 1 : 0);
+  }
   if (process.env.E2E_ONLY === 'darkness') {
     const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
     try { await darknessJourney(browser); }
@@ -1424,6 +1563,8 @@ async function main() {
       await darknessJourney(browser);
       // ---------- the installable shell: entry under a service worker ----------
       await pwaJourney(browser);
+      // ---------- the garden: grid planting, the can, the wilds, release ----------
+      await gardenJourney(browser);
     } finally {
       await browser.close();
     }

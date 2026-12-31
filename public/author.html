@@ -25,6 +25,9 @@ a{color:#ffd23e}
   <div id="requested"></div>
   <h2>The record</h2>
   <div id="recent"></div>
+  <h2>Plantings of the world</h2>
+  <p class="small">Every garden row and wild planting: what it is, where it stands, whose hand planted it, which town's country holds it, and whether it drinks or sleeps. Removing a planting returns its tile to the wild, as if it had never been planted. (This keeping, and this power, are disclosed on the privacy page.)</p>
+  <div id="plantings"></div>
 </div>
 </div>
 <script>
@@ -58,6 +61,15 @@ async function refresh(){
   $('review').innerHTML=o.review.length?o.review.map(a=>`<div class="card"><div>${esc(a.text)}</div><div class="small">— ${who(a)} · offered ${when(a.submitted_at)}</div><button onclick="decide(${a.id},'approve')">Approve · ask payment</button> <button class="rej" onclick="decide(${a.id},'reject')">Reject</button></div>`).join(''):'<div class="small">Nothing waiting.</div>';
   $('requested').innerHTML=o.requested.length?o.requested.map(a=>`<div class="card"><div>${esc(a.text)}</div><div class="small">— ${who(a)} · approved ${when(a.decided_at)}</div>${a.stripe_url?`<div class="small">Payment link: <a href="${esc(a.stripe_url)}" target="_blank" rel="noopener">${esc(a.stripe_url)}</a></div>`:'<div class="small">No Stripe link for this one — payment is between you and the sponsor.</div>'}<button onclick="decide(${a.id},'paid')">Payment received · run 7 days</button> <button class="rej" onclick="decide(${a.id},'reject')">Reject</button></div>`).join(''):'<div class="small">Nothing awaiting payment.</div>';
   $('recent').innerHTML=o.ads.length?o.ads.map(a=>`<div class="card"><div>${esc(a.text)}</div><div class="small">— ${who(a)} · ${a.status}${a.paid_at?(' · paid '+when(a.paid_at)):''}${a.run_until?(' · runs until '+when(a.run_until)):''}</div></div>`).join(''):'<div class="small">No submissions yet.</div>';
+  refreshPlantings();
 }
 async function decide(id,action){try{const o=await post('/author/api/decide',{id,action},token);if(o.note)$('err').textContent=o.note;refresh()}catch(err){$('err').textContent=err.message}}
+async function refreshPlantings(){
+  const r=await fetch('/author/api/plantings',{headers:{Authorization:'Bearer '+token}});
+  const o=await r.json();
+  const rows=o.plantings||[];
+  const stage=['a seed','a sprout','grown'];
+  $('plantings').innerHTML=rows.length?rows.map(pl=>`<div class="card"><div>${esc(pl.type)} — ${esc(pl.kind==='wild'?'wild planting':'garden planting')} at ${pl.x}, ${pl.y}${pl.town?` · the country of ${esc(pl.town)}`:''}</div><div class="small">planted by ${pl.planter?esc(pl.planter):'no one — released to the wild'} · ${stage[pl.stage]||'growing'} · ${pl.watered?'drinking (watered)':'dry, asleep — unharmed'}</div><button class="rej" onclick="removePlanting(${pl.id})">Remove · return to the wild</button></div>`).join(''):'<div class="small">Nothing is planted anywhere yet.</div>';
+}
+async function removePlanting(id){try{await post('/author/api/plantings/remove',{id},token);refreshPlantings()}catch(err){$('err').textContent=err.message}}
 </script>

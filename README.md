@@ -42,10 +42,19 @@ held by the game, nothing sold.
 - **Homesteads are the core loop.** A ring of 24 tilled plots surrounds
   the village. Stand on an empty plot and press **E** to claim it —
   one homestead per player, enforced by your passkey identity. Name
-  it, plant saplings, garden rows, or flowers, and walk away: **plants
-  grow on wall-clock time** (seed → sprout → grown over roughly 2½
-  real days, computed from stored timestamps), so the world grows
-  while you're gone. Five minutes to tend things is the whole rhythm.
+  it, plant saplings, garden rows, or flowers, square by chosen
+  square, and walk away: **plants grow on wall-clock time** (seed →
+  sprout → grown over roughly 2½ real days of *watered* growth), so
+  the world grows while you're gone. A plant grows only while it has
+  water — water one square deeply by hand, or the whole garden at
+  once from the panel — and a dry plant simply pauses, unharmed,
+  until someone waters it; nothing wilts, nothing dies. Order is
+  shown, never scored: a tree with a free square beside it grows
+  great, flowers brighten the garden row beside them, and thriving
+  grown plants yield produce (baskets of berries, cut blooms, the
+  occasional golden acorn) into the owner's pouch — fruit for
+  giving, giftable at the chest like seeds. Five minutes to tend
+  things is the whole rhythm.
   **Nothing grows from nothing:** planting spends a seed from your
   pouch, and every seed is *found* — acorns beneath the great oaks,
   garden seeds at the berry bushes, flower seeds in the wildflower
@@ -53,8 +62,13 @@ held by the game, nothing sold.
   by a nuisance you drive off. The pouch persists in the database,
   like everything else the Vale remembers.
   Anyone can admire everyone's homes; watering a *neighbor's* plant is
-  a small kindness the Vale remembers (it speeds the plant along and
-  earns you standing).
+  a small kindness the Vale remembers (it earns you standing). And a
+  seed may be planted in the **wild country** itself — open ground
+  beyond the towns' hearts, with breathing room from its neighbors:
+  a wild planting is yours to tend (their measure grows with your
+  level: 6, then +3 a level, never past 24), anyone may water it, it
+  can be released back to the wild, and while it is tended it
+  **holds a little light** against the Darkness.
 - **Progression is standing, not a grind.** Your class (chosen at
   creation: **Wayfarer**, balanced and quicker-stepping; **Lorekeeper**,
   fragile but hardest-hitting; **Warden**, tanky; **Gardener**, modest
@@ -102,7 +116,8 @@ held by the game, nothing sold.
   Boulderback): bigger than its kin, worth triple standing, slow to
   return, and the likeliest source of the finest gear. Roads are
   traveled country — nothing hostile spawns or camps on them. New
-  towns roll two zones of their own as they are founded.
+  towns roll two zones of their own as they are founded, out in
+  their Marches (see the world grows, below).
 - **Golden acorns** are orchard fruit: they ripen on the orchard trees
   on real-time timers and are gathered by walking up to a ripe tree.
   Gardens and saplings yield them at harvest too. There is no race and
@@ -120,13 +135,23 @@ held by the game, nothing sold.
   generated once, persisted in SQLite, and never re-rolled: a green
   with its own ring of 24 plots, its own character (river, hill,
   forest, or lake country), a road walked back to the nearest town,
-  and one or two named **notables** in its wilds (a widow's tower, a
-  sunken chapel…) whose plaques keep a small cache for whoever finds
-  them first. Everyone online hears the founding; the newcomer wakes
-  on the new town's green, as every newcomer wakes in the newest
-  town. Names are drawn in order and never reused: Miller's Hollow,
-  Brambleford, Eastmere, Thistledown, Alderwick, Willowmere,
-  Barrowfield, Copse End, Fenwick Hollow, Rook's Perch.
+  and one or two named **notables** in its near country (a widow's
+  tower, a sunken chapel…) whose plaques keep a small cache for
+  whoever finds them first. Everyone online hears the founding; the
+  newcomer wakes on the new town's green, as every newcomer wakes in
+  the newest town. Names are drawn in order and never reused:
+  Miller's Hollow, Brambleford, Eastmere, Thistledown, Alderwick,
+  Willowmere, Barrowfield, Copse End, Fenwick Hollow, Rook's Perch.
+  Each new town is founded with its **whole country**: a prescribed
+  wildland belt of 44 tiles on every side of the town — a territory
+  of 134 × 140 — sorted into the Commons (forage, notables, wild
+  planting), the Wilds (wandering monsters, caches), and the
+  Marches, where its two zones lair with their alphas. No bad guys
+  in town: no monster spawn point is ever generated inside a new
+  town's canvas or its Commons. Territories
+  meet belt-to-belt, so every tile belongs to some town's country.
+  The Vale keeps its older, tighter shape: the founding country,
+  measured before the measuring.
 - **Every town keeps a community chest** on its green — the barn
   project's successor. It holds that town's own store of seeds,
   golden acorns, and gear given as gifts: take what you need, leave
@@ -351,9 +376,9 @@ frontend framework, SQLite on a Docker named volume, config via
 monsters, the gate, the orchard, and the pulse deadlines; clients are
 dumb renderers that send intents (`mv`, `hit`, `act`, …). Durable
 facts — players and their standing/gear, credentials, homesteads and
-plantings (timestamps only; growth is computed at read), seed
-pouches, project progress and contributors, ad submissions — live
-in SQLite. Sessions,
+plantings (growth gathered and water state; growth is computed at
+read), seed pouches, project progress and contributors, ad
+submissions — live in SQLite. Sessions,
 tickets, challenges, and pulse state are in-memory only and die with
 the process, which is fine: presence must be re-proven anyway. Each
 player's per-tick state is filtered to an area of interest (~24

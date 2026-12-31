@@ -81,7 +81,7 @@ test('homesteads: one plot per player, and an owned plot cannot be taken', async
 });
 
 test('plants grow on wall-clock timestamps: seed → sprout → grown → harvest', async (t) => {
-  const { handle, base, wsBase } = await startTestServer({ growMs: 60, waterCooldownMs: 0 });
+  const { handle, base, wsBase } = await startTestServer({ growMs: 60 });
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Gardener');
   Object.assign(a.p, plotCenter(2));
@@ -119,7 +119,11 @@ test('plants grow on wall-clock timestamps: seed → sprout → grown → harves
 });
 
 test('watering a neighbor’s plant is a kindness the Vale remembers', async (t) => {
-  const { handle, base, wsBase } = await startTestServer({ growMs: 3_600_000, waterCooldownMs: 0, waterBonusMs: 5000 });
+  // The garden law: a plant grows only while it has water. The seed
+  // goes into damp soil (a short first drink); a hand-watering is a
+  // deep drink of waterSpanMs. Growth gathers while the drink
+  // lasts, pauses when it runs out, and resumes at the next can.
+  const { handle, base, wsBase } = await startTestServer({ growMs: 3_600_000, plantWaterMs: 1000, waterSpanMs: 5000 });
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Planter');
   const b = await joinPlayer(handle, base, wsBase, makeCredential(), 'Neighbor');
@@ -132,11 +136,25 @@ test('watering a neighbor’s plant is a kindness the Vale remembers', async (t)
   await sleep(300);
   act(a.conn); // plant a sapling (default seed) underfoot
   await waitFor(() => handle.store.plantingsByPlot(3).length === 1);
-  // Ben steps onto Ada's plant and waters it.
+  const fresh = handle.store.allPlantings()[0];
+  // The damp soil's drink is short, and when it is gone the growth
+  // simply stops — paused, not punished.
+  assert.ok(fresh.water_until - fresh.planted_at <= 1000, 'a fresh planting starts with damp soil only');
+  assert.equal(
+    handle.internals.effGrowthOf(fresh, fresh.water_until + 60_000),
+    handle.internals.effGrowthOf(fresh, fresh.water_until),
+    'a dry plant gathers no more growth'
+  );
+  // Ben steps onto Ada's plant and waters it: a deep drink lands.
   Object.assign(b.p, { x: a.p.x, y: a.p.y });
   act(b.conn);
-  await waitFor(() => handle.store.allPlantings()[0].water_bonus_ms > 0);
-  assert.equal(handle.store.allPlantings()[0].water_bonus_ms, 5000);
+  await waitFor(() => handle.store.allPlantings()[0].water_until > Date.now() + 4000);
+  const watered = handle.store.allPlantings()[0];
+  assert.ok(watered.water_until - Date.now() <= 5000, 'one hand-watering is one deep drink, no more');
+  assert.ok(
+    handle.internals.effGrowthOf(watered, Date.now() + 4000) > handle.internals.effGrowthOf(watered, Date.now()),
+    'growth resumes under the new drink'
+  );
   assert.ok(handle.store.getPlayer(b.p.id).renown >= 8, 'watering a neighbor earns standing');
   a.conn.ws.close(); b.conn.ws.close();
 });
