@@ -32,6 +32,23 @@ async function joinHero(t, overrides = {}) {
   assert.equal(conn.opened, true);
   const p = [...ctx.handle.internals.players.values()][0];
   assert.ok(p, 'hero is in the world');
+  // The staging ground is the wilds, not the green: since the
+  // combat & camera round, town ground is absolute sanctuary and a
+  // hero standing on it is in no danger at all — so a fight staged
+  // there could never hold a pulse, which is the law working, not
+  // the deferral failing. The hero steps out to open country, and
+  // every monster is parked far away, so the only danger in these
+  // tests is the danger each test stages for itself. (Assertions
+  // below are unchanged from the round that built the deferral.)
+  p.x = 20.5; p.y = 20.5;
+  {
+    let i = 0;
+    const until = Date.now() + 600_000;
+    for (const m of ctx.handle.internals.monsters) {
+      m.x = 3.5 + (i % 8); m.y = 3.5; i++;
+      m.moveCdUntil = until; m.biteCdUntil = until;
+    }
+  }
   // Park the cadence: nothing is due until the test says so.
   p.nextPulseAt = Date.now() + 600_000;
   p.pulseDeferredSince = 0;
@@ -45,7 +62,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('pulse deferral: a safe hero is asked on the normal cadence', async (t) => {
   const { handle, p, pulses } = await joinHero(t);
-  assert.equal(handle.internals.inDanger(p, Date.now()), false, 'the green is not danger');
+  assert.equal(handle.internals.inDanger(p, Date.now()), false, 'open country with no foe near is not danger');
   p.nextPulseAt = Date.now(); // due now
   await waitFor(() => pulses() === 1, 3000);
 });

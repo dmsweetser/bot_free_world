@@ -1007,18 +1007,42 @@ async function darknessJourney(browser) {
         }, 50);
         setTimeout(() => { clearInterval(iv); resolve(null); }, 25000);
       }), [cand.idx, rn0]).catch(() => null);
-      for (let swing = 0; swing < 10 && !killTile; swing++) {
-        const dir = await w.page.evaluate((idx) => {
-          const m = S.ms.find((q) => q[0] === idx);
-          if (!m) return 'KeyD';
-          const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
-          return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW');
-        }, cand.idx);
-        await w.page.keyboard.down(dir);
-        await sleep(130);
-        await w.page.keyboard.up(dir);
-        await sleep(110);
+      // The directional law (combat & camera round): a swing lands
+      // only on what stands in the arc the hero faces, so the
+      // driving fights the way a player now must — face the beast
+      // and close to reach BEFORE swinging, and spend a beat
+      // re-facing when the brawl has carried it out of the arc
+      // rather than swinging air. The aim is the nearest beast, as
+      // in any real brawl (the fatal swing may land on a packmate,
+      // as the watcher above already allows); the tracked goblin
+      // still anchors the kill's ground. The verdict (the kill,
+      // by renown) is unchanged.
+      let swings = 0;
+      for (let step = 0; step < 18 && swings < 12 && !killTile; step++) {
+        const aim = await w.page.evaluate(() => {
+          let swingable = false, nearKey = null, nearD = Infinity;
+          for (const m of S.ms) {
+            const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
+            const d = Math.hypot(dx, dy);
+            const dot = d > 0.01 ? (dx * myFace[0] + dy * myFace[1]) / d : 1;
+            if (d <= 1.3 && dot >= 0.55) swingable = true;
+            if (d < nearD) {
+              nearD = d;
+              nearKey = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW');
+            }
+          }
+          return { swingable, nearKey };
+        });
+        if (!aim.nearKey) break;
+        if (!aim.swingable) {
+          await w.page.keyboard.down(aim.nearKey);
+          await sleep(130);
+          await w.page.keyboard.up(aim.nearKey);
+          await sleep(120);
+          continue;
+        }
         await w.page.keyboard.press('Space');
+        swings++;
         await sleep(420);
         const rn = await w.page.evaluate(() => S.me.rn);
         if (rn > rn0) killTile = await Promise.race([killWatch, sleep(1500).then(() => null)]);
@@ -1351,9 +1375,85 @@ async function gardenJourney(browser) {
   }
 }
 
+async function cameraJourney(browser) {
+  // The combat & camera round: the hero is the exact center of the
+  // screen, always — proven at the world's rim, where the old
+  // edge-clamped camera used to slide them aside. Beyond the rim
+  // the view runs out into the unseen dark, never a false field.
+  // Against its own server, like the garden journey.
+  const PORT7 = 3224;
+  const BASE7 = `http://localhost:${PORT7}`;
+  const DB7 = '/tmp/bfw-e2e-camera.db';
+  for (const f of [DB7, DB7 + '-wal', DB7 + '-shm']) { try { fs.unlinkSync(f); } catch { /* fresh */ } }
+  const server = spawn('node', ['server.js'], {
+    cwd: repo,
+    env: {
+      ...process.env, PORT: String(PORT7), RP_ID: 'localhost',
+      ORIGIN: BASE7, DB_PATH: DB7, PULSE_INTERVAL_MS: '600000',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  server.stderr.on('data', (d) => process.stderr.write('[camera] ' + d));
+  try {
+    for (let i = 0; i < 60; i++) {
+      try { const r = await fetch(BASE7 + '/healthz'); if (r.ok) break; } catch { /* not yet */ }
+      await sleep(250);
+    }
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    watchConsole(page, errors);
+    await addAuthenticator(page);
+    await registerAndEnter(page, 'E2E Camerawork', 'wayfarer', BASE7);
+    const center = () => page.evaluate(() => ({
+      dx: Math.abs((myPos.x - camX) * TILE - VW / 2),
+      dy: Math.abs((myPos.y - camY) * TILE - VH / 2),
+      camX, camY, mx: myPos.x, my: myPos.y,
+    }));
+    const c0 = await center();
+    ok(c0.dx < 2 && c0.dy < 2, `camera: at the green, the hero is the screen's exact center (off by ${c0.dx.toFixed(1)}, ${c0.dy.toFixed(1)} px)`);
+    // West, the whole length of the street, to the world's rim.
+    await walkTo(page, 3.2, 30.5, 60000);
+    await sleep(400);
+    const c1 = await center();
+    ok(c1.mx < 4, `camera: the hero reached the rim country (x=${c1.mx.toFixed(1)})`);
+    ok(c1.camX < 0, `camera: the camera ran past the rim rather than clamping (camX=${c1.camX.toFixed(1)})`);
+    ok(c1.dx < 2 && c1.dy < 2, `camera: at the rim, the hero is STILL the exact center (off by ${c1.dx.toFixed(1)}, ${c1.dy.toFixed(1)} px)`);
+    // And what lies beyond the rim is the unseen dark itself.
+    const px = await page.evaluate(() => {
+      const c = document.getElementById('cv');
+      const t = document.createElement('canvas');
+      t.width = c.width; t.height = c.height;
+      const g = t.getContext('2d');
+      g.drawImage(c, 0, 0);
+      const k = c.width / VW;
+      const at = (sx, sy) => {
+        const d = g.getImageData(Math.round(sx * k), Math.round(sy * k), 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      return { corner: at(6, 6), mid: at(6, VH / 2) };
+    });
+    const dark = ([r, g, b]) => r < 30 && g < 40 && b < 30;
+    ok(dark(px.corner), `camera: beyond the rim's corner is unseen dark (rgb ${px.corner.join(',')})`);
+    ok(dark(px.mid), `camera: beyond the rim's edge is unseen dark (rgb ${px.mid.join(',')})`);
+    await page.screenshot({ path: path.join(shots, 'camera-rim.png') });
+    ok(errors.length === 0, 'camera: no page errors' + (errors.length ? ' — ' + errors.join(' | ') : ''));
+    await ctx.close();
+  } finally {
+    server.kill('SIGTERM');
+  }
+}
+
 async function main() {
   // E2E_ONLY=darkness runs just that journey against its own server
   // — for iterating on one journey without the whole suite's walk.
+  if (process.env.E2E_ONLY === 'camera') {
+    const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
+    try { await cameraJourney(browser); }
+    finally { await browser.close(); }
+    console.log(failures ? `\nE2E (camera only): ${failures} failure(s)` : '\nE2E (camera only): all checks passed');
+    process.exit(failures ? 1 : 0);
+  }
   if (process.env.E2E_ONLY === 'garden') {
     const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
     try { await gardenJourney(browser); }
@@ -1565,6 +1665,8 @@ async function main() {
       await pwaJourney(browser);
       // ---------- the garden: grid planting, the can, the wilds, release ----------
       await gardenJourney(browser);
+      // ---------- the camera: the hero is the center, even at the rim ----------
+      await cameraJourney(browser);
     } finally {
       await browser.close();
     }

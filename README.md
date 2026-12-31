@@ -95,11 +95,16 @@ held by the game, nothing sold.
   caches, and they are the *only* gear that may be gifted through
   a town chest — all other gear is earned, never traded. Gear is
   only ever *found* — dropped by monsters, hidden in notable
-  caches, cut loose by alphas. There is no shop and no currency. Melee
-  strikes swing a real arc with the equipped blade drawn in it;
-  bows loose server-simulated arrows (one per shot, stopped by
-  trees and walls), and arrows themselves are found things — cut at
-  **coppices**, dropped by goblins and wolves, cached at notables.
+  caches, cut loose by alphas. There is no shop and no currency. Combat
+  is **directional**: a melee strike lands only on what stands in
+  the arc the striker faces (±60°, the drawn sweep is exactly that
+  cone), a monster's bite obeys the same law, and nothing behind
+  the striker is ever hit; bows loose server-simulated arrows (one
+  per shot, stopped by trees and walls), and arrows themselves are
+  found things — cut at **coppices**, dropped by goblins and
+  wolves, cached at notables. And **no bad guys in town**: town
+  ground is absolute sanctuary — nothing hostile spawns there,
+  steps there, bites there, or carries a chase across its border.
 - **Boons.** A hero's type is their calling alone (an earlier
   design's kits folded into the classes). At levels 2, 3, and 4
   the level-up *waits in the panel* until the hero picks one of
@@ -284,7 +289,10 @@ runs against the live server on every entry, exactly as before.
 
 What the client draws and does:
 
-- **A scrolling, camera-follow world** rendered at ~48 px tiles,
+- **A scrolling world with the hero pinned to its exact center** —
+  the camera never slides them aside, not even at the world's rim,
+  where the view simply runs out into the unseen dark — rendered at
+  ~48 px tiles,
   devicePixelRatio-aware, static terrain pre-rendered to offscreen
   sprites: varied grass with swaying tufts, dirt roads, animated
   water with sandy shores, trees you can walk behind (everything is

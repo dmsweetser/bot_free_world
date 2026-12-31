@@ -25,6 +25,15 @@ const { b64uEncode, b64uDecode } = require('./lib/b64u');
 const wa = require('./lib/webauthn');
 
 const TICK_MS = 100; // 10 Hz simulation
+// Daniel's law (Dec 31, 2026): attacks are directional. A blow
+// lands only on what stands in the arc the striker faces — within
+// the weapon's reach, and within ±60° of the facing. Nothing
+// behind the striker is ever hit: no exceptions, and no
+// point-blank mercy for a foe at the striker's back. The law is
+// the same for a hero's swing and a monster's bite, and the
+// client's drawn sweep covers exactly this cone, so what a
+// player sees is what the server judges.
+const ARC_DOT = 0.5; // cos(60°): the half-angle of every blow's arc
 const TICKET_TTL_MS = 60_000; // entry tickets: single-use, 60 seconds
 const CHALLENGE_TTL_MS = 5 * 60_000; // register/enter/author ceremonies
 const PULSE_INTERVAL_MS = 5 * 60_000; // presence pulse cadence (default 5 min)
@@ -1170,6 +1179,71 @@ function createServer(overrides = {}) {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) add(STONE_POS.x + dx, STONE_POS.y + dy);
   }
   rebuildPermLight();
+
+  // -- no bad guys in town -------------------------------------------------
+  // Daniel's law (Dec 31, 2026): town ground is absolute sanctuary.
+  // For a belted town, town ground is its whole canvas — the belt
+  // beyond, Commons and all, is country where monsters may wander.
+  // For the founding measure (the Vale), it is the ground the
+  // permanent light already keeps as the town's own: the heart
+  // about the green, the chest and the board, and every homestead
+  // plot with its apron. The set is derived from the world's stored
+  // shape alone; nothing new is kept. Hostiles never spawn on it
+  // (monsterSpawnPos refuses it), never step onto it (the bar in
+  // moveMonsterAxis), never bite or chase across its border
+  // (tickMonsters), and a hero standing on it is in no danger the
+  // pulse need respect (inDanger).
+  let townGround = new Set(); // "x,y" tiles no hostile may occupy
+  function rebuildTownGround() {
+    townGround = new Set();
+    const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) townGround.add(x + ',' + y); };
+    for (const t of world.towns) {
+      if (t.tw > t.w) {
+        // A belted town: its canvas is its town ground.
+        for (let y = t.oy; y < t.oy + t.h; y++)
+          for (let x = t.ox; x < t.ox + t.w; x++) add(x, y);
+      } else {
+        // The founding measure: the heart, the chest, the board.
+        for (let y = Math.floor(t.cy - HEART_R); y <= t.cy + HEART_R; y++)
+          for (let x = Math.floor(t.cx - HEART_R); x <= t.cx + HEART_R; x++) {
+            const dx = x + 0.5 - (t.cx + 0.5), dy = y + 0.5 - (t.cy + 0.5);
+            if (dx * dx + dy * dy <= HEART_R * HEART_R) add(x, y);
+          }
+        add(t.chest_x, t.chest_y); add(t.board_x, t.board_y);
+        // And every homestead of the town, with its apron.
+        for (const pl of world.plots) {
+          if (pl.town_id !== t.id) continue;
+          for (let y = pl.y - 1; y < pl.y + PLOT_H + 1; y++)
+            for (let x = pl.x - 1; x < pl.x + PLOT_W + 1; x++) add(x, y);
+        }
+      }
+    }
+  }
+  rebuildTownGround();
+  const isTownGround = (x, y) => townGround.has(x + ',' + y);
+  // Does a circle at (x, y) with radius r touch town ground? The
+  // same circle-against-tiles geometry canStand uses, so the bar
+  // and the collision agree about where a body stands.
+  function circleOnTown(x, y, r) {
+    const x0 = Math.floor(x - r), x1 = Math.floor(x + r);
+    const y0 = Math.floor(y - r), y1 = Math.floor(y + r);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (!isTownGround(tx, ty)) continue;
+      const cx = Math.max(tx, Math.min(x, tx + 1));
+      const cy = Math.max(ty, Math.min(y, ty + 1));
+      const dx = x - cx, dy = y - cy;
+      if (dx * dx + dy * dy < r * r) return true;
+    }
+    return false;
+  }
+  // Any town ground within `rad` tiles (Chebyshev) of a point?
+  function nearTownGround(x, y, rad) {
+    const tx = Math.floor(x), ty = Math.floor(y);
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++)
+      if (isTownGround(tx + dx, ty + dy)) return true;
+    return false;
+  }
+
   try {
     const now0 = Date.now();
     for (const [x, y, exp] of JSON.parse(store.worldMeta('dark') || '[]')) {
@@ -1485,14 +1559,15 @@ function createServer(overrides = {}) {
     x >= pl.x - 1 && x < pl.x + PLOT_W + 1 && y >= pl.y - 1 && y < pl.y + PLOT_H + 1);
   const townCheb = (x, y) => Math.min(...world.towns.map((t) => Math.max(Math.abs(x - t.cx), Math.abs(y - t.cy))));
   let trollFlip = 0;
-  // Daniel's law for the new towns (Dec 31, 2026): no bad guys in
-  // town. A belted town's canvas holds no monster spawn points at
-  // all, and its Commons stays uncamped too — lairs lair in the
-  // Marches, wanderers wander the Wilds and the Marches. (The Vale
-  // keeps its older shape: its zones were founded inside its one
-  // grid, before the measuring.) Whether hostiles may WANDER across
-  // town ground is a movement question for a later round; nothing
-  // generated here may start there.
+  // Daniel's law (Dec 31, 2026): no bad guys in town. A belted
+  // town's canvas holds no monster spawn points at all, and its
+  // Commons stays uncamped too — lairs lair in the Marches,
+  // wanderers wander the Wilds and the Marches. (The Vale keeps its
+  // older shape: its zones were founded inside its one grid, before
+  // the measuring.) The movement side of the law — the bar at the
+  // border, in moveMonsterAxis — completes it: nothing generated
+  // here may start on town ground, and nothing living may cross
+  // onto it either.
   function townCampFree(x, y) {
     for (const t of world.towns) {
       if (!(t.tw > t.w)) continue; // belted towns only
@@ -1517,6 +1592,7 @@ function createServer(overrides = {}) {
       const t = tileAt(x, y);
       if (!FLOOR.has(t)) continue;
       if (t === 'd' || t === '=') continue; // roads are traveled country — never camped, never spawned on
+      if (isTownGround(x, y)) continue; // no bad guys in town: nothing hostile appears on town ground
       if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue; // homesteads stay safe
       if (!townCampFree(x, y)) continue; // no bad guys in town: not the canvas, not the Commons
       if (kindIdx !== 3 && inNook(x, y)) continue;
@@ -1539,6 +1615,7 @@ function createServer(overrides = {}) {
       if (Math.hypot(x - zone.lair.x, y - zone.lair.y) > 3.5) continue;
       const t = tileAt(x, y);
       if (!FLOOR.has(t) || t === 'd' || t === '=') continue;
+      if (isTownGround(x, y)) continue; // no bad guys in town, alphas included
       if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue;
       if (zone.alphaKind !== 3 && inNook(x, y)) continue;
       return { x, y };
@@ -1837,6 +1914,7 @@ function createServer(overrides = {}) {
     rebuildObjects();
     rebuildDerived();
     rebuildPermLight();
+    rebuildTownGround();
     topUpMonsters();
     ensureZoneMonsters();
     // Everyone online hears of it, and their maps grow with the world.
@@ -2409,6 +2487,17 @@ function createServer(overrides = {}) {
   // one arrow from the pack. A sling throws the stones that lie free
   // where they fall. Cooldown, reach, and range are the weapon's own.
   const projectiles = [];
+  // The cosine of the angle between a facing (fx, fy) and the
+  // direction to a target (dx, dy). A target standing in the
+  // striker's own spot has no direction to miss by.
+  function arcDot(fx, fy, dx, dy) {
+    const d = Math.hypot(dx, dy);
+    if (d <= 0.01) return 1;
+    let fl = Math.hypot(fx, fy);
+    if (fl <= 0.01) { fx = 0; fy = 1; fl = 1; } // an unformed facing faces south, as at spawn
+    return (dx * fx + dy * fy) / (d * fl);
+  }
+
   function strike(p, now) {
     if (now < p.atkCdUntil) return;
     const w = p.wDef || FISTS;
@@ -2434,17 +2523,18 @@ function createServer(overrides = {}) {
     }
     p.atkCdUntil = now + Math.round(w.cd * (1 - haste));
     p.swingAt = now;
-    // Reach is a real distance; the facing arc is preferred, but a
-    // monster at your elbow can be struck whichever way you face.
+    // Reach is a real distance, and the arc is a hard law: only a
+    // monster inside the facing cone can be struck at all. Among
+    // those the swing takes the nearest, the truest-aimed first.
     let target = null, bestScore = Infinity;
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
       const dx = m.x - p.x, dy = m.y - p.y;
       const d = Math.hypot(dx, dy);
       if (d > w.reach) continue;
-      const dot = d > 0.01 ? (dx * p.face.x + dy * p.face.y) / d : 1;
-      if (dot < 0.1 && d > 0.95) continue; // behind you, and not point-blank
-      const score = d - (dot > 0.5 ? 0.45 : 0);
+      const dot = arcDot(p.face.x, p.face.y, dx, dy);
+      if (dot < ARC_DOT) continue; // outside the arc — behind you, it is simply not hit
+      const score = d - dot * 0.25;
       if (score < bestScore) { bestScore = score; target = m; }
     }
     if (!target) return;
@@ -3148,6 +3238,10 @@ function createServer(overrides = {}) {
   // danger window, or a living monster close enough to be hunting
   // this hero (the same reach that makes it chase in tickMonsters).
   function inDanger(p, now) {
+    // Sanctuary is absolute: a hero standing on town ground is in
+    // no danger the pulse need respect — no hostile can follow
+    // them in, bite them there, or even keep them as a quarry.
+    if (isTownGround(Math.floor(p.x), Math.floor(p.y))) return false;
     if (now - p.lastCombatAt < cfg.pulseDangerMs) return true;
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
@@ -3164,6 +3258,13 @@ function createServer(overrides = {}) {
     const tx = Math.floor(nx), ty = Math.floor(ny);
     if (m.kind === 3 && !inNook(tx, ty)) return; // the troll keeps to its nook
     if (m.kind !== 3 && inNook(tx, ty)) return; // …and nothing else enters it
+    // The town bar — no bad guys in town. Every step a hostile
+    // takes in the world passes through this one door (chases,
+    // wanders, drifts), and the door is shut against town ground:
+    // a body that would come to touch sanctuary does not move.
+    // One already standing there — a relic of the world before the
+    // law — is not trapped by it: the bar refuses entry, never exit.
+    if (!circleOnTown(m.x, m.y, r) && circleOnTown(nx, ny, r)) return;
     if (canStand(nx, ny, r, true, now)) { m.x = nx; m.y = ny; }
   }
 
@@ -3174,11 +3275,16 @@ function createServer(overrides = {}) {
       if (m.hp <= 0) { m.hp = m.maxHp; m.deadUntil = 0; } // respawn restores
       if (now < (m.dazedUntil || 0)) continue; // conked: it neither chases nor bites
       const spec = MONSTER_KINDS[m.kind];
-      // Contact damage, on a per-monster cooldown.
+      // Contact damage, on a per-monster cooldown — and directional,
+      // like every blow in the world: a bite lands only on a hero
+      // standing in front of the beast, and never on a hero standing
+      // on town ground, whose sanctuary no teeth may cross into.
       if (now >= m.biteCdUntil) {
         for (const p of players.values()) {
           const dx = p.x - m.x, dy = p.y - m.y;
           if (dx * dx + dy * dy > 1.3 * 1.3) continue;
+          if (isTownGround(Math.floor(p.x), Math.floor(p.y))) continue; // sanctuary: no bad guys in town
+          if (arcDot(m.fx, m.fy, dx, dy) < ARC_DOT) continue; // behind the beast, its teeth find nothing
           p.hp -= Math.max(1, spec.atk + (m.alpha ? 3 : 0) - effDef(p));
           p.lastCombatAt = now; // a blow taken is combat, for the pulse's sake
           m.biteCdUntil = now + 1000;
@@ -3193,15 +3299,27 @@ function createServer(overrides = {}) {
       if (now < m.moveCdUntil) continue; // a hold placed by tests or spawn
       // Chase a nearby player a little; otherwise wander slowly. The
       // troll never leaves its nook, and nothing but players may
-      // cross the fellowship gate (canStand enforces both).
+      // cross the fellowship gate (canStand enforces both). A hero
+      // standing on town ground is no target at all: no aggro is
+      // carried into town, and a chase that reaches the border
+      // simply ends there — the bar in moveMonsterAxis does the
+      // stopping, and the drift below does the leaving.
       let target = null, bestD = Infinity;
       for (const p of players.values()) {
+        if (isTownGround(Math.floor(p.x), Math.floor(p.y))) continue;
         const d = Math.hypot(p.x - m.x, p.y - m.y);
         if (d <= spec.aggro && d < bestD) { bestD = d; target = p; }
       }
       let vx = 0, vy = 0;
       if (target) {
         if (bestD > 0.85) { vx = (target.x - m.x) / bestD * spec.spd; vy = (target.y - m.y) / bestD * spec.spd; }
+        else if (bestD > 0.01) { m.fx = (target.x - m.x) / bestD; m.fy = (target.y - m.y) / bestD; } // in teeth's reach: it turns to face its quarry
+      } else if (nearTownGround(m.x, m.y, 2)) {
+        // No quarry, and sanctuary is close: drift back toward home
+        // country rather than lurking on the town's edge.
+        const hx = m.home.x + 0.5 - m.x, hy = m.home.y + 0.5 - m.y;
+        const hl = Math.hypot(hx, hy);
+        if (hl > 0.5) { vx = (hx / hl) * spec.spd * 0.45; vy = (hy / hl) * spec.spd * 0.45; }
       } else {
         if (now >= m.wanderUntil) {
           m.wanderUntil = now + 1500 + Math.random() * 2500;
@@ -3459,7 +3577,7 @@ function createServer(overrides = {}) {
     listen: (...args) => server.listen(...args),
     internals: {
       players, monsters, projectiles, gate, pulses, tickets, pending, terrain, tileAt, passable,
-      inDanger,
+      inDanger, isTownGround, moveMonsterAxis,
       maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
@@ -3513,6 +3631,7 @@ module.exports = {
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
   TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,
   BELT, TERR_W, TERR_H, COMMONS_D, WILDS_D, wildCapFor,
+  ARC_DOT,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
   PULSE_DANGER_MS, PULSE_RECHECK_MS, PULSE_DEFER_CAP_MS,
 };
