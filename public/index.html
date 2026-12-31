@@ -7,6 +7,7 @@
 <style>
 html,body{margin:0;padding:0;background:#17251a;color:#e8e4d8;font:14px/1.45 system-ui,sans-serif;overscroll-behavior:none}
 button{cursor:pointer;background:#37503a;color:#e8e4d8;border:1px solid #4a5d43;border-radius:6px;padding:6px 8px;font:inherit}
+#game button{border:2px solid #0d1409;box-shadow:2px 2px 0 rgba(6,10,4,.35)}
 button:hover{background:#446549}
 button.on{background:#8a6d1f}
 input,select{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-radius:6px;padding:6px 8px;font:inherit}
@@ -44,14 +45,14 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #grade{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(255,176,84,.10),rgba(0,0,0,0) 34%,rgba(10,16,48,.15))}
 #vig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(22,14,2,.48) 100%)}
-.panelbox{background:rgba(14,22,12,.78);border:1px solid rgba(255,255,255,.16);border-radius:10px;backdrop-filter:blur(2px)}
+.panelbox{background:#14220e;border:2px solid #0d1409;border-radius:10px;box-shadow:4px 4px 0 rgba(6,10,4,.35)}
 #hud{position:absolute;top:10px;left:10px;z-index:5;padding:7px 10px;pointer-events:none;font-size:12.5px;max-width:47vw}
 .hearts{position:relative;font-size:15px;letter-spacing:2px;line-height:1.1;color:rgba(255,255,255,.22);white-space:nowrap}
 .hearts>i{position:absolute;left:0;top:0;color:#e5484d;overflow:hidden;white-space:nowrap;font-style:normal}
 #hudStats{margin-top:2px;color:#e8e4d8}
 #mapbox{position:absolute;top:10px;right:10px;z-index:5;text-align:right}
-#mm{width:112px;height:112px;border-radius:10px;border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 10px rgba(0,0,0,.35);background:#22301f}
-#panelBtn{margin-top:6px;background:rgba(20,32,18,.85)}
+#mm{width:112px;height:112px;border-radius:10px;border:2px solid #0d1409;box-shadow:3px 3px 0 rgba(6,10,4,.35);background:#22301f}
+#panelBtn{margin-top:6px;background:#14220e}
 #obj{position:absolute;top:158px;right:10px;z-index:5;max-width:236px;padding:7px 26px 7px 10px;font-size:12.5px}
 #objX{position:absolute;top:2px;right:4px;background:none;border:none;color:#b9bfae;font-size:15px;padding:2px 5px}
 #note{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:6;max-width:88vw;text-align:center;color:#ffe9a8;font-size:14.5px;text-shadow:0 1px 4px #000,0 0 2px #000;pointer-events:none;transition:opacity .6s}
@@ -69,7 +70,7 @@ body.touch #btns{display:flex}
 #btnHit{width:64px;height:64px;font-size:12px}
 #btnAct{width:74px;height:74px;font-size:12.5px;border-color:rgba(255,210,62,.65)}
 #btns button:active{background:rgba(96,128,62,.9)}
-#drawer{position:absolute;top:0;right:0;height:100%;width:min(302px,86vw);background:rgba(18,28,16,.97);border-left:1px solid #4a5d43;z-index:8;transform:translateX(106%);transition:transform .22s;overflow-y:auto;padding:14px;box-sizing:border-box}
+#drawer{position:absolute;top:0;right:0;height:100%;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow-y:auto;padding:14px;box-sizing:border-box}
 #drawer.open{transform:none}
 #drawer h3{margin:4px 0 8px}
 #lb div{display:flex;justify-content:space-between}
@@ -98,6 +99,15 @@ body.touch #btns{display:flex}
 #death{position:fixed;inset:0;background:rgba(16,6,4,.82);display:none;align-items:center;justify-content:center;z-index:12}
 #deathCard{background:#2b1a12;border:1px solid #8a5a3a;border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
 #deathCard h3{color:#f0b429;margin:2px 0 10px}
+/* paper-flat furniture: solid stock, dark cut edges, offset shadows */
+#startCard,#boardCard,#chestCard{border:2px solid #0d1409;box-shadow:6px 6px 0 rgba(6,10,4,.45)}
+#deathCard{border:2px solid #170c04;box-shadow:6px 6px 0 rgba(6,4,2,.5)}
+.crow,.ad{border:2px solid #0d1409}
+#menu{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:11}
+#menuCard{background:#22301f;border:2px solid #0d1409;border-radius:10px;box-shadow:6px 6px 0 rgba(6,10,4,.45);max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
+#menuCard h4{margin:13px 0 3px;color:#ffd23e;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+#menuCard p{margin:3px 0;font-size:13.5px;color:#ddd8c6}
+#menuCard a{color:#ffd23e}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #55663f;border-radius:8px;padding:7px 9px;margin:7px 0;background:#2b3d24}
 .crow .cb{display:flex;gap:6px}
 .ledger{font-size:12.5px;color:#b9bfae;margin-top:4px}
@@ -157,7 +167,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="btns"><button id="btnAct">Use</button><button id="btnHit">Strike</button></div>
 
 <div id="drawer">
-  <div class="row" style="justify-content:space-between"><h3>The Vale</h3><button id="drawerX">Close ✕</button></div>
+  <div class="row" style="justify-content:space-between"><h3>The Vale</h3><span><button id="menuBtn">☰ Menu</button> <button id="drawerX">Close ✕</button></span></div>
   <div id="meLine" class="small"></div>
   <div class="bar"><i id="xpf" style="width:0%"></i></div>
   <div id="boonBox"></div>
@@ -169,33 +179,41 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
     <button data-s="garden">2 Garden row</button>
     <button data-s="flowers">3 Flowers</button>
   </div>
-  <div class="small" style="margin-top:8px">The garden drinks, or it waits — it never dies. Water one square deeply with Use, or the whole garden at once:</div>
   <div class="row">
     <button id="waterAllBtn">Water whole garden</button>
     <button id="gardenBtn">Tend the garden</button>
     <button id="releaseBtn">Release this wild planting</button>
   </div>
-  <div class="small">Tend the garden opens the plot you stand on, full-screen, square by square — plant in a chosen square, water one square or the whole garden, gather what is grown. It answers at any plot; planting is for your own.</div>
-  <div class="small">The Release button answers when you stand on a wild planting of your own: the plant stays in the ground and grows free, no longer counted as yours. Wild plantings hold a little light while they are tended.</div>
   <div class="row">
     <input id="hname" placeholder="Name your home" maxlength="24" size="15">
     <button id="hbtn">Set name</button>
   </div>
-  <div class="row"><button id="boardBtn">Notice board</button><button id="helpBtn">How to play</button></div>
-  <div class="row"><a href="/privacy" target="_blank" rel="noopener" style="color:#ffd23e">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener" style="color:#ffd23e">Source code</a></div>
-  <h3 style="margin:12px 0 4px">Start over</h3>
-  <div id="restartBox" class="small"></div>
-  <h3 style="margin:12px 0 4px">Leaving for good</h3>
-  <div id="delBox" class="small"></div>
+  <div class="row"><button id="boardBtn">Notice board</button></div>
   <div id="townLine" class="small" style="margin:8px 0"></div>
   <h3 style="margin:10px 0 4px">Standing in the Vale</h3>
   <div id="lb"></div>
-  <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
-  Strike: Space · Use: E · Seeds: 1–3.<br><br>
-  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while it has water: a planting drinks, and while its drink lasts it grows; dry, it simply waits — nothing here wilts or dies for want of you. Water one square deeply with Use, or the whole garden at once from this panel. A tree with a free square beside it grows great; flowers beside a garden row brighten it, and a brightened row yields double. Grown, thriving plants yield produce — baskets of berries, cut blooms, the odd golden acorn — into your pouch, and produce can be given at the chest like seeds. Water a neighbor's planting for kindness.<br><br>
-You may also plant in the wild country itself, beyond the towns' hearts, wherever open grass or forest floor offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it from this panel, standing on it, and it grows free. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.<br><br>
-  Gear is found, never bought: monsters drop it, caches hide it. Your pack (this panel) equips it — any hand may take up any weapon or armor, but heft tells: a thing serves at full strength at or below your calling's native heft (Wardens Heavy, Wayfarers Medium, Lorekeepers and Gardeners Light), less above it, and the pack shows the number that truly serves in your hands. Each calling also has two marked treasures — a weapon and an armor no other calling may bear — found only from greater beasts and in caches; those alone may be gifted through a town's chest, so they can reach the hands they were made for. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
 </div>
+
+<div id="menu"><div id="menuCard">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
+  <h4>How to play</h4>
+  <p>Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use. Strike: Space · Use: E · Seeds: 1–3.</p>
+  <p>Claim a tilled plot with Use. Levels 2, 3 and 4 wait in the panel until you choose their boon. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
+  <h4>The garden</h4>
+  <p>Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while it has water: a planting drinks, and while its drink lasts it grows; dry, it simply waits — nothing here wilts or dies for want of you. Water one square deeply with Use, or the whole garden at once from the panel. A tree with a free square beside it grows great; flowers beside a garden row brighten it, and a brightened row yields double. Grown, thriving plants yield produce — baskets of berries, cut blooms, the odd golden acorn — into your pouch, and produce can be given at the chest like seeds. Water a neighbor's planting for kindness.</p>
+  <p>You may also plant in the wild country itself, beyond the towns' hearts, wherever open grass or forest floor offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it from the panel, standing on it, and it grows free.</p>
+  <h4>Gear and heft</h4>
+  <p>Gear is found, never bought: monsters drop it, caches hide it. Your pack equips it — any hand may take up any weapon or armor, but heft tells: a thing serves at full strength at or below your calling's native heft (Wardens Heavy, Wayfarers Medium, Lorekeepers and Gardeners Light), less above it, and the pack shows the number that truly serves in your hands. Each calling also has two marked treasures — a weapon and an armor no other calling may bear — found only from greater beasts and in caches; those alone may be gifted through a town's chest, so they can reach the hands they were made for. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches.</p>
+  <h4>The darkness</h4>
+  <p>Beyond the towns' light, the Vale is dark, and the dark is honest: you see what your own light touches — the ring your presence carries. Ground you have walked stays in memory, dim but not gone. Where a beast falls, the light lingers a while; where beasts prowl, the dark creeps back. A tended wild planting holds a little light of its own. Light here is lent — by presence, by victory, by growing things — never owned.</p>
+  <h4>Fellowship &amp; gifts</h4>
+  <p>Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together: some doors in the Vale open only for fellowship.</p>
+  <div class="row" style="margin-top:12px"><a href="/privacy" target="_blank" rel="noopener">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">Source code</a></div>
+  <h3 style="margin:14px 0 4px">Start over</h3>
+  <div id="restartBox" class="small"></div>
+  <h3 style="margin:12px 0 4px">Leaving for good</h3>
+  <div id="delBox" class="small"></div>
+</div></div>
 
 <div id="start"><div id="startCard">
   <h3 style="margin:2px 0">Welcome to the Vale</h3>
@@ -503,50 +521,99 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
     document.querySelectorAll('#clsgrid .clscard').forEach(x=>x.classList.toggle('on',x===c));
   });
   paintCards();
-  // The painted vale over the door — the same world, drawn small,
-  // in layers: a dawn sky with slow clouds, three hills in
-  // atmospheric fade, the river banked and bridged, burrows with
-  // lit windows and chimney smoke, an orchard row in perspective,
-  // and one small figure walking the path — someone lives here.
+  // The painted vale over the door — the same world, drawn small
+  // and FLAT, in the paper grammar: bands of dusk sky, paper hills,
+  // the river banked and bridged, burrows with lit windows, an
+  // orchard row — and the cast about their business: a Wayfarer
+  // waddling the path, a Warden watching by the standing stones,
+  // a Lorekeeper at the lamplit burrow door, a Gardener among the
+  // orchard trees with his pot; a goblin peeking from the tree
+  // line, and wolf eyes watching from the dark's edge.
   // It repaints while the gate stands open and rests once hidden.
   const g=$('gateArt').getContext('2d'),W=660,H=190;
   const gRng=s=>{let a=(s>>>0)||1;return()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296}};
   const blob=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
-  const gTree=(x,y,s,seed)=>{const r=gRng(seed);
+  const gEdge='rgba(16,22,10,0.35)';
+  const gCirc=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle=gEdge;g.lineWidth=1;g.stroke()};
+  const gTree=(x,y,s,seed)=>{ // a paper tree: a straight trunk, round canopy sheets
     g.fillStyle='#563d26';g.fillRect(x-2*s,y-9*s,4*s,11*s);
-    blob(x,y-17*s,13*s,'#23492b');blob(x-6*s,y-12*s,9.5*s,'#23492b');blob(x+6*s,y-12*s,9*s,'#23492b');
-    blob(x-3*s,y-20*s,9*s,'#295830');blob(x+4*s,y-16*s,7.5*s,'#295830');
-    blob(x-5*s,y-24*s,4.6*s,'#356f39');blob(x+1*s,y-22*s,3.6*s,'#356f39');
-    for(let i=0;i<4;i++){g.fillStyle='rgba(255,246,190,0.15)';g.beginPath();g.arc(x+(r()*2-1)*8*s,y-20*s+r()*7*s,1.1*s,0,7);g.fill()}};
+    gCirc(x,y-16*s,12*s,'#23492b');gCirc(x-7*s,y-11*s,8.5*s,'#295830');gCirc(x+7*s,y-11*s,8*s,'#295830');
+    gCirc(x-2*s,y-19*s,7.5*s,'#356f39');
+  };
   const gClouds=[{x:60,y:22,s:1.1,v:.5},{x:210,y:12,s:.7,v:.8},{x:330,y:30,s:1.3,v:.35},{x:470,y:16,s:.8,v:.65},{x:590,y:34,s:.6,v:.9}];
   const gBurrow=(x,y,s,t,ph)=>{
     g.fillStyle='#447b3b';g.beginPath();g.ellipse(x,y,26*s,20*s,0,Math.PI,0);g.fill();
+    g.strokeStyle=gEdge;g.lineWidth=1;g.beginPath();g.ellipse(x,y,26*s,20*s,0,Math.PI,0);g.stroke();
     g.fillStyle='#508b48';g.beginPath();g.ellipse(x-6*s,y-4*s,15*s,11*s,0,Math.PI,0);g.fill();
     g.fillStyle='#4b3d2c';g.fillRect(x+13*s,y-21*s,5*s,9*s); // the chimney
     for(let i=0;i<3;i++){const u=((t*0.011+ph+i*0.33)%1);g.fillStyle=`rgba(238,236,228,${0.5*(1-u)})`;g.beginPath();g.arc(x+15.5*s+Math.sin(u*5+ph)*2.4*s,y-24*s-u*17*s,(1.6+u*2.6)*s,0,7);g.fill()}
-    g.fillStyle='#6d472c';g.beginPath();g.arc(x,y-1,8*s,0,7);g.fill();
-    g.fillStyle='#7e5333';g.beginPath();g.arc(x,y,6.2*s,0,7);g.fill();
+    gCirc(x,y-1,8*s,'#6d472c');gCirc(x,y,6.2*s,'#7e5333'); // the round door
     g.fillStyle='#ffe564';g.beginPath();g.arc(x+3.4*s,y,1.1*s,0,7);g.fill();
-    const wg=g.createRadialGradient(x-13*s,y-6*s,0.4,x-13*s,y-6*s,5*s);wg.addColorStop(0,'rgba(255,220,120,0.95)');wg.addColorStop(1,'rgba(255,220,120,0)');
-    g.fillStyle=wg;g.beginPath();g.arc(x-13*s,y-6*s,5*s,0,7);g.fill();
-    g.fillStyle='#fff8db';g.beginPath();g.arc(x-13*s,y-6*s,1.7*s,0,7);g.fill()}; // a round lit window
+    blob(x-13*s,y-6*s,4.8*s,'rgba(255,220,120,0.30)');blob(x-13*s,y-6*s,1.9*s,'#fff8db'); // the lamplit window, flat now
+    g.strokeStyle='#4b3d2c';g.lineWidth=1;g.beginPath();g.moveTo(x-14.9*s,y-6*s);g.lineTo(x-11.1*s,y-6*s);g.moveTo(x-13*s,y-7.9*s);g.lineTo(x-13*s,y-4.1*s);g.stroke()};
+  // the cast, paper-small: feet at (x,y), s=1 stands about 30 tall
+  const gHero=(x,y,s,kind,t)=>{
+    g.fillStyle='rgba(30,40,18,0.30)';g.beginPath();g.ellipse(x,y+1,7*s,2.2*s,0,0,7);g.fill();
+    const bob=kind==='wayf'?(Math.abs(Math.sin(t*0.014))*1.1):0;
+    g.save();g.translate(x,y-bob*s);if(kind==='wayf')g.rotate(Math.sin(t*0.014)*0.07);g.scale(s,s);
+    const body=col=>{g.fillStyle=col;g.beginPath();g.moveTo(-4.4,0);g.lineTo(-4.9,-11);g.lineTo(4.9,-11);g.lineTo(4.4,0);g.closePath();g.fill();g.strokeStyle=gEdge;g.lineWidth=0.9;g.stroke()};
+    const head=(hood)=>{if(hood)gCirc(0,-16,6.7,hood);gCirc(0,-16.2,5.6,'#e0ac81')};
+    if(kind==='wayf'){
+      body('#3d6b35');head('#3d6b35');
+      g.strokeStyle='#33542c';g.lineWidth=1.4;g.beginPath();g.arc(0,-16.2,5.9,Math.PI*1.05,Math.PI*1.95);g.stroke(); // the hood's rim
+      g.strokeStyle='#5a4028';g.lineWidth=1.5;g.beginPath();g.arc(7,-8,5,0.5,5.8);g.stroke(); // the bow, unstrung hand
+      g.strokeStyle='rgba(240,238,230,0.8)';g.lineWidth=0.6;g.beginPath();g.arc(7,-8,5,0.5,5.8);g.stroke();
+      g.fillStyle='#62452a';g.fillRect(-8.4,-12,3,6);g.fillStyle='#e8e2d2';g.fillRect(-8,-13.4,0.9,2.4);g.fillRect(-6.6,-13.4,0.9,2.4); // the quiver, arrows up
+    }else if(kind==='warden'){
+      body('#5a5148');head(null);
+      g.fillStyle='#93a2b2';g.beginPath();g.arc(0,-16,6,Math.PI,0);g.closePath();g.fill();g.strokeStyle=gEdge;g.lineWidth=0.8;g.stroke(); // the helmet dome
+      g.fillStyle='#78879c';g.fillRect(-6,-16.4,12,1.4);
+      g.fillStyle='#8b3a35';g.beginPath();g.ellipse(0,-23.4,1.4,2.6,0,0,7);g.fill(); // the plume
+      gCirc(-8.6,-7.5,4.6,'#aebfd2');gCirc(-8.6,-7.5,3.3,'#3f7a4e'); // the shield, and the tree upon it
+      g.fillStyle='#e8e2d2';g.beginPath();g.moveTo(-8.6,-10.6);g.lineTo(-7.2,-8.2);g.lineTo(-10,-8.2);g.closePath();g.fill();g.fillRect(-9,-8.2,0.9,3);
+      g.strokeStyle='#cfd8e2';g.lineWidth=1.6;g.beginPath();g.moveTo(6.6,-9.5);g.lineTo(10.6,-1.5);g.stroke(); // the sword, point down at rest
+      g.strokeStyle='#d9ba25';g.lineWidth=1.1;g.beginPath();g.moveTo(5.2,-7.6);g.lineTo(8,-10.4);g.stroke();
+    }else if(kind==='lore'){
+      body('#36386a');head(null);
+      g.fillStyle='#e8e6df';g.beginPath();g.moveTo(-2.6,-12.6);g.lineTo(2.6,-12.6);g.lineTo(0,-6.2);g.closePath();g.fill(); // the beard
+      g.fillStyle='#36386a';g.beginPath();g.moveTo(-4.6,-19);g.lineTo(4.6,-19);g.lineTo(1.2,-28.6);g.lineTo(3.8,-30.4);g.lineTo(-0.6,-27.2);g.closePath();g.fill();g.strokeStyle=gEdge;g.lineWidth=0.8;g.stroke(); // the bent-tip hat
+      g.fillStyle='#2b2d57';g.beginPath();g.ellipse(0,-19,6.2,1.7,0,0,7);g.fill();
+      blob(7.6,-14.5,3.4,'rgba(255,215,106,0.30)');gCirc(7.6,-14.5,1.7,'#ffd76a'); // the staff's lit orb
+      g.strokeStyle='#5a4632';g.lineWidth=1.5;g.beginPath();g.moveTo(7.6,-13);g.lineTo(9,1);g.stroke();
+    }else{ // gardener
+      body('#7a6248');head(null);
+      g.fillStyle='#ecd284';g.beginPath();g.arc(0,-18.6,3.4,Math.PI,0);g.closePath();g.fill();
+      g.fillStyle='#e2c96b';g.beginPath();g.ellipse(0,-18.2,7,1.9,0,0,7);g.fill();g.strokeStyle=gEdge;g.lineWidth=0.7;g.stroke(); // the straw brim
+      gCirc(8.6,-5.5,3.6,'#33302c');g.fillStyle='#4a443c';g.fillRect(5.4,-9.2,6.4,1.6); // the Iron Pot, carried at the hand
+      g.strokeStyle='#4a443c';g.lineWidth=1;g.beginPath();g.arc(8.6,-9.4,2.6,Math.PI,0);g.stroke();
+    }
+    g.restore();
+  };
   const paintGate=t=>{
-    const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#2b3763');sky.addColorStop(0.35,'#63496b');sky.addColorStop(0.62,'#d98a4e');sky.addColorStop(1,'#b39a5e');
-    g.fillStyle=sky;g.fillRect(0,0,W,H);
-    const sg=g.createRadialGradient(556,40,4,556,40,64);sg.addColorStop(0,'rgba(255,196,120,0.90)');sg.addColorStop(0.35,'rgba(255,170,90,0.45)');sg.addColorStop(1,'rgba(255,170,90,0)');
-    g.fillStyle=sg;g.fillRect(486,0,150,110);
-    g.fillStyle='#ffd9a3';g.beginPath();g.arc(556,40,17,0,7);g.fill();
+    // the dusk sky in flat paper strips — the Dusk stops, unblended,
+    // laid one over the next the way paper skies are made
+    g.fillStyle='#2b3763';g.fillRect(0,0,W,54);
+    g.fillStyle='#463a66';g.fillRect(0,54,W,32);
+    g.fillStyle='#63496b';g.fillRect(0,86,W,28);
+    g.fillStyle='#a05f63';g.fillRect(0,114,W,20);
+    g.fillStyle='#d98a4e';g.fillRect(0,134,W,20);
+    g.fillStyle='#b39a5e';g.fillRect(0,154,W,36);
+    const sr=gRng(99); // paper stars in the top band, twinkling slow
+    for(let i=0;i<16;i++){const sx=sr()*W,sy=sr()*54+4,a=0.35+0.4*Math.abs(Math.sin(t*0.0009+i*1.7));g.fillStyle=`rgba(255,244,205,${a})`;g.fillRect(sx,sy,1.8,1.8)}
     for(const c of gClouds){const cx0=((c.x+t*0.006*c.v)%(W+110))-55,cy=c.y;
       g.fillStyle='rgba(96,74,104,0.40)';g.beginPath();g.ellipse(cx0,cy+4*c.s,17*c.s,5*c.s,0,0,7);g.fill();
       g.fillStyle='rgba(255,205,160,0.72)';g.beginPath();g.ellipse(cx0,cy,16*c.s,5.4*c.s,0,0,7);g.ellipse(cx0-9*c.s,cy+1.4*c.s,10*c.s,4*c.s,0,0,7);g.ellipse(cx0+10*c.s,cy+1.2*c.s,11*c.s,4.4*c.s,0,0,7);g.fill()}
+    blob(556,40,30,'rgba(255,196,120,0.25)');blob(556,40,17,'#ffd9a3'); // the low sun, a flat paper disc, over the clouds
     g.fillStyle='rgba(94,116,112,0.8)';g.beginPath();g.moveTo(0,106);g.quadraticCurveTo(170,58,340,92);g.quadraticCurveTo(520,118,660,84);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // far hills, paled by the air
     g.fillStyle='rgba(70,100,80,0.92)';g.beginPath();g.moveTo(0,130);g.quadraticCurveTo(190,84,430,118);g.quadraticCurveTo(570,136,660,112);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // mid hills
     g.fillStyle='#3a6b32';g.beginPath();g.moveTo(0,152);g.quadraticCurveTo(210,116,430,146);g.quadraticCurveTo(570,162,660,144);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // the near green
     gTree(96,102,0.5,11);gTree(624,98,0.45,12); // far trees, small in the haze
+    // wolf eyes at the dark's edge, under the far right trees
+    blob(628,112,5,'rgba(255,182,62,0.14)');blob(644,112,5,'rgba(255,182,62,0.14)');
+    blob(628,112,1.5,'#ffb63e');blob(644,112,1.5,'#ffb63e');
     // the river: sand banks first, then the water, then its sparkle
     g.strokeStyle='rgba(201,177,131,0.85)';g.lineWidth=21;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
-    const wgr=g.createLinearGradient(0,94,0,190);wgr.addColorStop(0,'#456896');wgr.addColorStop(1,'#274063');
-    g.strokeStyle=wgr;g.lineWidth=15;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
+    g.strokeStyle='#3d5a80';g.lineWidth=15;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
     for(let i=0;i<7;i++){const u=i*0.13+((t*0.0004+i*0.13)%0.2),rx=492-20*Math.sin(u*Math.PI)+((i*53)%13)-6,ry=100+u*84;g.fillStyle=`rgba(255,255,246,${0.25+0.45*Math.abs(Math.sin(t*0.0016+i*1.7))})`;g.beginPath();g.arc(rx,ry,1.3,0,7);g.fill()}
     // the path, in two reaches, and the little bridge between
     g.strokeStyle='#866847';g.lineWidth=7;g.beginPath();g.moveTo(56,190);g.quadraticCurveTo(240,142,462,138);g.stroke();
@@ -555,6 +622,11 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
     g.save();g.translate(480,139);g.rotate(-0.04);g.fillStyle='#60482a';g.fillRect(-23,-4,46,11);
     g.fillStyle='#6e543b';for(let i=0;i<5;i++)g.fillRect(-22+i*9.4,-3.4,8,9.6);
     g.fillStyle='#563d26';g.fillRect(-24,-6.4,48,2.6);g.fillRect(-24,5.4,48,2.2);g.restore();
+    // a goblin peeking from the left tree line — ears and amber eyes
+    // first, so the canopy hangs over him
+    g.fillStyle='#46a146';g.beginPath();g.moveTo(52,104);g.lineTo(44,100);g.lineTo(51,110);g.closePath();g.fill();
+    g.fillStyle='#46a146';g.beginPath();g.moveTo(68,104);g.lineTo(76,100);g.lineTo(69,110);g.closePath();g.fill();
+    gCirc(60,108,6.4,'#46a146');blob(57.8,107,1.2,'#ffb63e');blob(62.2,107,1.2,'#ffb63e');
     gTree(70,122,1.05,13);gTree(112,134,0.8,14);gTree(610,130,1.15,15);gTree(576,144,0.85,16);gTree(430,118,0.68,17);
     // mid-ground furniture: two standing stones above the path, and
     // a fence run along the lower field — the vale is kept, not wild
@@ -567,17 +639,16 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
     gTree(508,134,0.5,18);gTree(532,142,0.66,19);gTree(560,152,0.86,20);
     g.fillStyle='#bc3e2e';for(const[ox,oy]of[[503,124],[514,128],[527,131],[540,136],[553,140],[568,144],[520,120]]){g.beginPath();g.arc(ox,oy,2,0,7);g.fill()}
     gBurrow(196,152,1,t,0);gBurrow(252,158,0.8,t,0.45);
-    // one small figure on the path, going somewhere unhurried
+    // the cast, about their business
+    gHero(374,138,1,'warden',t); // the Warden, watching by the standing stones
+    gHero(230,168,0.95,'lore',t); // the Lorekeeper, at the lamplit burrow door
+    gHero(518,166,0.95,'gard',t); // the Gardener, among the orchard trees, pot in hand
     const uu=(t*0.000011)%2,u=uu<1?uu:2-uu,fx=(1-u)*(1-u)*70+2*(1-u)*u*250+u*u*452,fy=(1-u)*(1-u)*186+2*(1-u)*u*146+u*u*139;
-    const bob=Math.abs(Math.sin(t*0.014))*1.1,dir=uu<1?1:-1;
-    g.fillStyle='rgba(30,40,18,0.3)';g.beginPath();g.ellipse(fx,fy+1.8,6,2,0,0,7);g.fill();
-    g.fillStyle='#335436';g.beginPath();g.moveTo(fx-4.4,fy-1);g.lineTo(fx,fy-12.4-bob);g.lineTo(fx+4.4,fy-1);g.closePath();g.fill();
-    g.fillStyle='rgba(255,244,205,0.25)';g.beginPath();g.moveTo(fx-4.4,fy-1);g.lineTo(fx,fy-12.4-bob);g.lineTo(fx-1.2,fy-1);g.closePath();g.fill();
-    g.fillStyle='#e0ac81';g.beginPath();g.arc(fx+dir*0.7,fy-13.8-bob,2.8,0,7);g.fill();
-    g.fillStyle='#563d26';g.beginPath();g.arc(fx+dir*0.7,fy-14.2-bob,2.85,Math.PI,0);g.fill();
-    const fg=g.createLinearGradient(0,H-34,0,H);fg.addColorStop(0,'rgba(10,16,24,0)');fg.addColorStop(1,'rgba(10,16,24,0.34)');
-    g.fillStyle=fg;g.fillRect(0,H-34,W,34);
-    g.fillStyle='rgba(51,39,15,0.7)';g.font='italic 13px Georgia,serif';g.textAlign='center';
+    g.save();if(uu>=1){g.translate(fx,0);g.scale(-1,1);g.translate(-fx,0)} // the Wayfarer walks it both ways
+    gHero(fx,fy,1.12,'wayf',t);
+    g.restore();
+    g.fillStyle='rgba(10,16,24,0.25)';g.fillRect(0,H-34,W,34);
+    g.fillStyle='rgba(255,240,205,0.88)';g.font='italic 13px Georgia,serif';g.textAlign='center';
     g.fillText('a place, not a race — five minutes a visit is the whole rhythm',W/2,H-8);
   };
   const gateLoop=t=>{if(!$('gate').hidden)paintGate(t||0);requestAnimationFrame(gateLoop)};
@@ -600,7 +671,7 @@ function setInput(x,y){
 setInterval(()=>{if(!document.hidden&&ws&&ws.readyState===1)send({t:'mv',x:+srvVec.x.toFixed(3),y:+srvVec.y.toFixed(3)})},1500); // input heartbeat
 addEventListener('keydown',ev=>{
   if(ev.target.tagName==='INPUT'||ev.target.tagName==='SELECT'||ev.target.tagName==='TEXTAREA')return;
-  if(ev.code==='Escape'){closeBoard();closeChest();closeDrawer();hideStart();return}
+  if(ev.code==='Escape'){closeBoard();closeChest();closeDrawer();hideStart();$('menu').style.display='none';return}
   if(DIRS[ev.code]){keys[ev.code]=1;const v=keyVec();setInput(v.x,v.y);ev.preventDefault()}
   else if(ev.code==='Space'){doStrike();ev.preventDefault()}
   else if(ev.code==='KeyE'){send({t:'act'})}
@@ -686,7 +757,9 @@ $('boardBtn').onclick=()=>{closeDrawer();send({t:'board'})};
 $('panelBtn').onclick=()=>$('drawer').classList.toggle('open');
 $('drawerX').onclick=()=>closeDrawer();
 function closeDrawer(){$('drawer').classList.remove('open')}
-$('helpBtn').onclick=()=>{closeDrawer();$('start').style.display='flex'};
+$('menuBtn').onclick=()=>{closeDrawer();$('menu').style.display='flex'};
+$('menuX').onclick=()=>{$('menu').style.display='none'};
+$('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').style.display='none'});
 $('startGo').onclick=()=>hideStart();
 function hideStart(){if($('start').style.display==='flex'){localStorage.setItem('bfwSeen','1');$('start').style.display='none'}}
 $('objX').onclick=()=>{objOff=true;$('obj').style.display='none'};
