@@ -24,8 +24,10 @@ Privacy is part of the design, and it is written down in full at
 table the server keeps, what a passkey does and does not share, the
 five-minute presence check that stores nothing, the one cookieless
 counter (GoatCounter), the honest paragraph about server logs, and how
-to have your hero deleted. Short version: no email, no real names, no
-passwords, no payment details, nothing sold.
+to delete your own hero — in the game, by your own hand, no asking
+anyone. Short version: no email for players (sponsors give one, for
+their payment link), no real names, no passwords, no payment details
+held by the game, nothing sold.
 
 ## The place
 
@@ -66,10 +68,12 @@ passwords, no payment details, nothing sold.
   unique gear instances, with a weapon and an armor equipped from
   the panel. Twelve weapons and six armors, each with its own
   damage, cooldown, and reach — blades, a hatchet, a shepherd's
-  crook, staves, a sling, and two bows. Pieces carry **class marks**:
-  any hand may take a thing, but bearing it is law (a Gardener who
-  taps the Warden's Broadsword is told, in so many words, that a
-  Gardener may not bear it). Gear is only ever *found* — dropped by
+  crook, staves, a sling, and two bows. **Weapons are free to every
+  hand** — a calling is its kit and boons, not a lock on what it may
+  pick up. Armor still carries **class marks**: any hand may take a
+  thing, but wearing marked armor is law (a Gardener who taps the
+  Star-silver Mail is told, in so many words, that a Gardener may not
+  wear it). Gear is only ever *found* — dropped by
   monsters, hidden in notable caches, cut loose by alphas, or gifted
   through a town chest. There is no shop and no currency. Melee
   strikes swing a real arc with the equipped blade drawn in it;
@@ -152,17 +156,26 @@ passwords, no payment details, nothing sold.
 ## The notice board (sponsored, text-only)
 
 A notice board stands at the village green. Any verified player may
-submit a notice of up to 140 characters from the board panel. Notices
-are **sponsored**, text only — links are rejected server-side — and
+submit a notice of up to 140 characters from the board panel, and any
+visitor may offer one from the public sponsor page at `/sponsor`
+(a name, an email for the payment link, and the text). Notices are
+**sponsored**, text only — links are rejected server-side — and
 **nothing reaches the board without the author's hand**: submissions
-land as PENDING, and the author approves or rejects each one from a
-separate console page at `/author`, gated by the same passkey login
-plus an allowlist (`AUTHOR_CREDENTIAL_IDS` in `.env`) naming the
-author's credential. Approved notices run for 7 days, labeled
-"Sponsored" with the sponsor's character name. **Payment is out-of-band
-in v1** — the author settles with sponsors directly; the natural next
-step is a Stripe hook in front of the approval queue. The author page
-is a separate tool page and is *not* part of the 128 KB client budget.
+land as PENDING REVIEW, and the author approves or rejects each one
+from a separate console page at `/author`, gated by the same passkey
+login plus an allowlist (`AUTHOR_CREDENTIAL_IDS` in `.env`) naming
+the author's credential. Approval asks for payment; when payment
+lands, the notice runs for 7 days, labeled "Sponsored" with the
+sponsor's name, then expires on its own. Payment runs through
+**Stripe Checkout** when the host has configured it
+(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `AD_PRICE_CENTS` in
+the deployment's `.env` — the keys live only there): approving mints
+a checkout link for that notice alone, and Stripe's signed webhook
+(`POST /stripe/webhook`) is what posts it when the money lands. With
+no Stripe configured, the author marks payment received by hand and
+the same posting follows. The game itself never sees a card number.
+The author page is a separate tool page and is *not* part of the
+128 KB client budget.
 
 ## Why no bot can get in (and none can stay)
 

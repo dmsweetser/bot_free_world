@@ -40,7 +40,7 @@ a{color:#8a6d1f;font-weight:600}
 <p>Everything in this section lives in <b>one SQLite database file</b> on the game's server. It is the game's memory — the Vale remembers you so your home and garden are still there when you return.</p>
 
 <h3>Your hero (<code>players</code>)</h3>
-<p>Your hero's name <b>as you chose it</b> (invented names, please — we never ask your real one), your cloak color (stored as a number), your calling (class) and kit, your level, experience and standing, your lifetime and spendable golden acorns, the boons you've chosen, a marker that you've entered the world at least once, which weapon and piece of armor you have equipped (heroes from the game's first days also carry the older gear-tier numbers those items replaced), and the date your hero was created.</p>
+<p>Your hero's name <b>as you chose it</b> (invented names, please — we never ask your real one), your cloak color (stored as a number), your calling (class) and kit, your level, experience and standing, your lifetime and spendable golden acorns, the boons you've chosen, a marker that you've entered the world at least once, which weapon and piece of armor you have equipped (heroes from the game's first days also carry the older gear-tier numbers those items replaced), the date your hero was created — and <b>the last place your hero stood</b>: two numbers, east and north, kept so that when you return, you return to that spot. It is the one place, never a path: nothing records where you walked between standings.</p>
 
 <h3>Your home and garden</h3>
 <ul>
@@ -63,9 +63,9 @@ a{color:#8a6d1f;font-weight:600}
 
 <h3>The notice board</h3>
 <ul>
-<li><code>ad_submissions</code> — sponsored notices: the submitting hero's name, the notice text, whether it is pending, approved, or rejected, when it was submitted and decided, and when an approved notice stops running. Rejected notices stay on record as rejected.</li>
+<li><code>ad_submissions</code> — sponsored notices and their journey: the notice text; who offered it — a hero's name, for notices offered in the world, or the name and <b>email address</b> a visitor gave on the <a href="/sponsor">sponsor page</a> (the email is kept so the author can send the payment link, and for no other purpose); where the notice stands — awaiting review, awaiting payment, live, expired, or rejected — and the date of each step; when a live notice stops running; and, when its payment link was minted, the <b>Stripe checkout session's identifier and link</b>, so a payment and its notice can be matched. Rejected notices stay on record as rejected.</li>
 </ul>
-<p>Payment for a sponsored notice happens <b>outside the game, directly with the author</b>. The game never sees, takes, or stores payment details of any kind.</p>
+<p>Payment for a sponsored notice is handled by <b>Stripe</b>: approving a notice creates a checkout page on Stripe's own site, the sponsor pays there, and Stripe tells the game the money landed — that word is what puts the notice on the board. (The author can also mark a payment received by hand, for the cases Stripe doesn't cover.) <b>The game never sees, takes, or stores card numbers or any other payment details</b> — Stripe's own privacy policy governs the paying itself.</p>
 
 <h3>The world itself</h3>
 <ul>
@@ -82,7 +82,7 @@ a{color:#8a6d1f;font-weight:600}
 <ul>
 <li><b>The presence check.</b> Every five minutes, the Vale asks your passkey to prove you're still here. The challenge for that check exists only in the server's memory and is erased the moment you answer, the moment it times out, or the moment you leave. Nothing about the checks is stored.</li>
 <li><b>Sign-in challenges and entry tickets</b> — likewise memory only, each used once and discarded.</li>
-<li><b>Where you are standing and what you are doing right now</b> — held in memory while you play, gone when you disconnect. The database remembers your home and garden, not your footsteps.</li>
+<li><b>Where you are standing moment to moment, and what you are doing</b> — held in memory while you play. When you disconnect, only the last place you stood is written down (see “Your hero”, above) so you can return to it; your footsteps between standings are never recorded anywhere.</li>
 </ul>
 
 <h2>Counting visitors</h2>
@@ -94,7 +94,7 @@ a{color:#8a6d1f;font-weight:600}
 
 <h2>Never collected, never done</h2>
 <ul>
-<li><b>No email address</b> — the game never asks for one.</li>
+<li><b>No email address for playing</b> — the game never asks a player for one. The single exception is the sponsor page: offering a notice asks for an email so the payment link can reach you (see the notice board, above).</li>
 <li><b>No real name</b> — hero names are chosen by players.</li>
 <li><b>No password</b> — none exists anywhere in the system.</li>
 <li><b>No payment details</b> — see the notice board, above.</li>
@@ -102,7 +102,7 @@ a{color:#8a6d1f;font-weight:600}
 </ul>
 
 <h2>Deleting your hero</h2>
-<p>Ask the author — open an issue in the <a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">public code repository</a>, or ask in the world (the author plays as Daniel and reads the notice board) — and he will delete your hero and the records tied to it: your passkeys, your homestead and its plantings, your pack and gear, your entries in the chest ledgers, your notice submissions, and your hero's remembered map of the world. The world keeps its shape — towns and roads stay — but your name comes out of it.</p>
+<p>Your hero is yours to erase, yourself, in the moment — no asking anyone. In the game, open the panel (<b>☰ The Vale</b>) and choose <b>Delete my hero</b>; one clear warning later, it is done. Deleting removes your passkeys, your hero's record, your homestead (the plot returns to the pool for the next newcomer) and its plantings, your pack and gear and seed counts, your entries in the chest ledgers and the standing they earned, your notice submissions, your cache claims, and your hero's remembered map of the world. The world keeps its shape — towns and roads stay, and a town your arrival founded keeps standing — but your name comes out of it: even the founder's mark on such a town is removed. The same passkey can afterwards begin again with a fresh hero.</p>
 
 <h2>Read the code yourself</h2>
 <p>Every line of this game — client and server — is public at <a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">github.com/dmsweetser/bot_free_world</a>. It is published so anyone can check this page's claims. <b>No license is granted with it:</b> reading is welcome; copying and reuse are not permitted. The game itself lives at <b>botfreeworld.com</b> — the domain is the game; the code is just how it works.</p>

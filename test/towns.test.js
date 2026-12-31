@@ -214,11 +214,11 @@ test('one shared board: town 2’s post opens the same board as the Vale’s', a
   t.after(() => handle.close());
   handle.internals.foundTown(null);
   const town2 = handle.internals.world.towns[1];
-  // An approved notice exists (the author flow is covered elsewhere;
-  // the store path stands in for the author's decision).
+  // A live notice exists (the pipeline is covered elsewhere; the
+  // store path stands in for payment having landed).
   const sponsor = handle.store.createPlayer('Sponsor', 10, 'wayfarer');
-  const ad = handle.store.addAd(sponsor.id, 'Sponsor', 'Fresh pies at the green, Saturdays', Date.now());
-  handle.store.decideAd(ad.id, 'approved', Date.now(), Date.now() + 7 * 24 * 3600_000);
+  const ad = handle.store.addAd(sponsor.id, 'Sponsor', null, 'Fresh pies at the green, Saturdays', Date.now());
+  handle.store.adPaid(ad.id, Date.now(), Date.now() + 7 * 24 * 3600_000);
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Reader');
   Object.assign(a.p, { x: town2.board_x + 0.5, y: town2.board_y + 1.5 });
   send(a.conn, { t: 'board' });

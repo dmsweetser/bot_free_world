@@ -1,0 +1,366 @@
+'use strict';
+// The features round (Dec 31, 2026): heroes return to where they
+// left off; a hero can delete themselves and everything tied to
+// them; and sponsored notices run a real pipeline — review, payment
+// (Stripe Checkout when configured), and only then the board. The
+// Stripe half is proven against a stub client whose webhook
+// verification does the genuine HMAC work, so signatures are really
+// checked and really fail when tampered with. All local, as always.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const {
+  makeCredential, buildAssertion, post, registerPlayer, enterPlayer,
+  tryConnect, waitFor, startTestServer,
+} = require('./helper');
+const { b64uEncode, b64uDecode } = require('../lib/b64u');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const notes = (conn) => conn.msgs.filter((m) => m.t === 'note').map((m) => m.text);
+
+async function joinPlayer(handle, base, wsBase, cred, name, cls = 'wayfarer') {
+  const { ticket, credId } = await registerPlayer(base, cred, name, cls);
+  const conn = await tryConnect(wsBase, ticket);
+  assert.equal(conn.opened, true);
+  const playerId = handle.store.getCredential(credId).player_id;
+  await waitFor(() => handle.internals.players.has(playerId));
+  return { conn, p: handle.internals.players.get(playerId), playerId, credId };
+}
+
+async function authorLogin(base, cred) {
+  const start = await post(base, '/auth/author/start', { credId: b64uEncode(cred.credId) });
+  if (start.status !== 200) return { status: start.status };
+  const challenge = b64uDecode(start.json.publicKey.challenge);
+  const a = buildAssertion(cred, { challenge });
+  const fin = await post(base, '/auth/author/finish', {
+    session: start.json.session,
+    response: {
+      id: b64uEncode(cred.credId),
+      authenticatorData: b64uEncode(a.authenticatorData),
+      clientDataJSON: b64uEncode(a.clientDataJSON),
+      signature: b64uEncode(a.signature),
+    },
+  });
+  return { status: fin.status, token: fin.json?.token };
+}
+const decide = (base, token, id, action) => fetch(base + '/author/api/decide', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+  body: JSON.stringify({ id, action }),
+});
+
+// ---------------------------------------------------------------------------
+// Returning to the spot
+// ---------------------------------------------------------------------------
+
+test('a hero returns to where they left the world', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { conn, p, playerId } = await joinPlayer(handle, base, wsBase, cred, 'Wanderer');
+  // Stand deep in the wilds — open floor, far from any green.
+  const { tileAt } = handle.internals;
+  let spot = null;
+  outer: for (let y = 4; y < 58; y++) for (let x = 4; x < 58; x++) {
+    if (tileAt(x, y) !== '.') continue;
+    if (Math.max(Math.abs(x - 28), Math.abs(y - 30)) < 15) continue;
+    spot = { x: x + 0.5, y: y + 0.5 }; break outer;
+  }
+  assert.ok(spot, 'the Vale has far country to stand in');
+  Object.assign(p, spot);
+  conn.ws.close();
+  await waitFor(() => {
+    const r = handle.store.getPlayer(playerId);
+    return r && r.last_x != null && Math.abs(r.last_x - spot.x) < 0.001 && Math.abs(r.last_y - spot.y) < 0.001;
+  });
+  // Re-enter: the new body stands exactly where the old one left off.
+  const ticket = await enterPlayer(base, cred);
+  const conn2 = await tryConnect(wsBase, ticket);
+  assert.equal(conn2.opened, true);
+  await waitFor(() => handle.internals.players.has(playerId));
+  const p2 = handle.internals.players.get(playerId);
+  assert.ok(Math.abs(p2.x - spot.x) < 0.001 && Math.abs(p2.y - spot.y) < 0.001,
+    `returned to ${p2.x},${p2.y} — the spot was ${spot.x},${spot.y}`);
+  conn2.ws.close();
+});
+
+test('a spot that no longer stands falls back to the green; newcomers are unchanged', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { conn, playerId } = await joinPlayer(handle, base, wsBase, cred, 'Rooted');
+  conn.ws.close();
+  await waitFor(() => handle.store.getPlayer(playerId).last_x != null);
+  // The recorded spot is now inside a tree — no standing there.
+  const { tileAt } = handle.internals;
+  let tree = null;
+  outer: for (let y = 2; y < 62; y++) for (let x = 2; x < 62; x++) {
+    if (tileAt(x, y) === 'T') { tree = { x: x + 0.5, y: y + 0.5 }; break outer; }
+  }
+  assert.ok(tree);
+  handle.store.db.prepare('UPDATE players SET last_x = ?, last_y = ? WHERE id = ?').run(tree.x, tree.y, playerId);
+  const ticket = await enterPlayer(base, cred);
+  const conn2 = await tryConnect(wsBase, ticket);
+  await waitFor(() => handle.internals.players.has(playerId));
+  const p2 = handle.internals.players.get(playerId);
+  assert.ok(Math.hypot(p2.x - 28.5, p2.y - 30.5) < 9, `fell back near the green, not into the tree (${p2.x},${p2.y})`);
+  conn2.ws.close();
+  // A newcomer still wakes on the newest town's green.
+  const fresh = await joinPlayer(handle, base, wsBase, makeCredential(), 'Firststep');
+  const towns = handle.store.allTowns();
+  const home = towns[towns.length - 1];
+  assert.ok(Math.hypot(fresh.p.x - (home.cx + 0.5), fresh.p.y - (home.cy + 0.5)) < 9,
+    'newcomers spawn at the frontier green, as ever');
+  fresh.conn.ws.close();
+});
+
+// ---------------------------------------------------------------------------
+// Self-delete
+// ---------------------------------------------------------------------------
+
+test('delete my hero: every row keyed to the hero goes; the world and others stay', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const store = handle.store;
+  const credA = makeCredential();
+  const a = await joinPlayer(handle, base, wsBase, credA, 'Doomed', 'gardener');
+  const b = await joinPlayer(handle, base, wsBase, makeCredential(), 'Survivor', 'warden');
+  const A = a.playerId, B = b.playerId;
+  // Give A a life worth sweeping: a homestead with a planting, seeds,
+  // gear of their own, a gift resting in the chest, ledger lines,
+  // standing, a cache claim, a notice, a remembered map, a barn trip.
+  const plots = store.allPlots();
+  store.claimPlot(plots[0].plot_id, A);
+  store.addPlanting(plots[0].plot_id, plots[0].x + 1, plots[0].y + 1, 'garden', Date.now());
+  store.claimPlot(plots[1].plot_id, B);
+  store.addSeed(A, 'garden', 3);
+  const ownBlade = store.addGear('vale-longknife', { ownerId: A });
+  const gifted = store.addGear('short-bow', { ownerId: A });
+  store.moveGearToTown(gifted.id, 1); // resting in the Vale's chest — the town's now
+  const bGear = store.addGear('bright-sword', { ownerId: B });
+  store.chestLedgerAdd(1, A, 'Doomed', 'sapling', 1, 'gave', Date.now());
+  store.chestLedgerAdd(1, B, 'Survivor', 'garden', 2, 'gave', Date.now());
+  store.addChestStanding(A, '2026-12-31', 2);
+  // A town A's arrival founded (the second town in this world) —
+  // founded before the cache claim, since notables ride new towns.
+  handle.internals.foundTown(A);
+  const town2 = store.allTowns()[1];
+  assert.equal(town2.created_for, A);
+  const notable = store.allNotables()[0];
+  assert.ok(notable, 'the new town brought notables with it');
+  store.claimNotable(notable.id, A);
+  const adA = store.addAd(A, 'Doomed', null, 'Doomed’s pies, Saturdays', Date.now());
+  const adB = store.addAd(B, 'Survivor', null, 'Survivor’s pies, Sundays', Date.now());
+  store.setSeen(A, 1, Buffer.alloc(64, 1));
+  const proj = handle.internals.project();
+  store.addProjectTrip(proj.id, A);
+  // The deed: one message from inside A's own session.
+  a.conn.ws.send(JSON.stringify({ t: 'delhero' }));
+  await waitFor(() => a.conn.msgs.some((m) => m.t === 'deleted'));
+  await waitFor(() => !handle.internals.players.has(A));
+  await sleep(150);
+  // The hero and every keyed row are gone.
+  assert.equal(store.getPlayer(A), null, 'the hero row is gone');
+  assert.equal(store.getCredential(a.credId), null, 'the passkey record is gone');
+  const count = (sql) => store.db.prepare(sql).get(A).n;
+  assert.equal(count('SELECT COUNT(*) AS n FROM homesteads WHERE owner_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM plantings WHERE plot_id = ?'), 0, 'the planting went with the homestead');
+  assert.equal(count('SELECT COUNT(*) AS n FROM inventory WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM gear_items WHERE owner_id = ?'), 0);
+  assert.equal(store.getGear(ownBlade.id), null, 'their own blade is gone');
+  assert.equal(count('SELECT COUNT(*) AS n FROM chest_ledger WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM chest_standing WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM notable_claims WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM ad_submissions WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM seen_tiles WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM project_contributors WHERE player_id = ?'), 0);
+  // The world keeps its shape; the name comes out of it.
+  assert.equal(store.getGear(gifted.id).town_id, 1, 'the gifted bow stays the town’s');
+  assert.equal(store.allTowns().find((x) => x.id === town2.id).created_for, null, 'the founded town stands, founder unnamed');
+  assert.equal(store.homesteadByPlot(plots[0].plot_id), null, 'the plot is back in the pool');
+  // …and another hero can claim it.
+  const c = await joinPlayer(handle, base, wsBase, makeCredential(), 'Heir', 'wayfarer');
+  store.claimPlot(plots[0].plot_id, c.playerId);
+  assert.equal(store.homesteadByOwner(c.playerId).plot_id, plots[0].plot_id);
+  // B is untouched, in every particular.
+  assert.ok(store.getPlayer(B), 'the other hero remains');
+  assert.equal(store.getGear(bGear.id).owner_id, B);
+  assert.equal(store.getAd(adB.id).player_name, 'Survivor');
+  assert.ok(store.chestLedgerRecent(1, 10).some((e) => e.player_id === B), 'the survivor’s ledger lines remain');
+  assert.equal(store.homesteadByOwner(B).plot_id, plots[1].plot_id);
+  // The same passkey begins again, fresh.
+  const again = await registerPlayer(base, credA, 'Phoenix', 'wayfarer');
+  const newRow = store.getCredential(again.credId);
+  assert.ok(newRow && newRow.player_id !== A, 'a new hero stands where the old one did not remain');
+  b.conn.ws.close(); c.conn.ws.close();
+});
+
+// ---------------------------------------------------------------------------
+// The sponsored pipeline — no Stripe, then a stubbed Stripe
+// ---------------------------------------------------------------------------
+
+test('the pipeline without Stripe: public offer, review, approval, the author’s paid mark', async (t) => {
+  const authorCred = makeCredential();
+  const { handle, base } = await startTestServer({ authorCredIds: [b64uEncode(authorCred.credId)] });
+  t.after(() => handle.close());
+  await registerPlayer(base, authorCred, 'Author', 'lorekeeper');
+  assert.deepEqual(handle.internals.stripeInfo(), { configured: false, priced: false, ready: false, priceCents: null });
+  // The public door, and its refusals.
+  const bad = await post(base, '/ads/submit', { name: 'Shop', contact: 'shop@example.com', text: 'See www.example.com' });
+  assert.equal(bad.status, 400, 'links are refused at the public door too');
+  const noMail = await post(base, '/ads/submit', { name: 'Shop', contact: 'carrier pigeon', text: 'Fine pies' });
+  assert.equal(noMail.status, 400, 'a contact the link cannot reach is refused');
+  const okRes = await post(base, '/ads/submit', { name: 'Pie Shop', contact: 'Pies@Example.com', text: 'Fresh pies at the green, Saturdays' });
+  assert.equal(okRes.status, 201);
+  const ad = handle.store.getAd(okRes.json.id);
+  assert.equal(ad.status, 'pending_review');
+  assert.equal(ad.player_id, 0, 'a visitor’s notice, not a hero’s');
+  assert.equal(ad.contact, 'pies@example.com');
+  // The console sees it in review, with its contact — and no Stripe.
+  const login = await authorLogin(base, authorCred);
+  assert.equal(login.status, 200);
+  const list = await (await fetch(base + '/author/api/list', { headers: { Authorization: 'Bearer ' + login.token } })).json();
+  assert.equal(list.review.length, 1);
+  assert.equal(list.review[0].contact, 'pies@example.com');
+  assert.equal(list.stripe.configured, false);
+  // Approve: payment is requested; nothing posts; no link exists.
+  assert.equal((await decide(base, login.token, ad.id, 'approve')).status, 200);
+  let row = handle.store.getAd(ad.id);
+  assert.equal(row.status, 'payment_requested');
+  assert.equal(row.stripe_url, null);
+  assert.equal(handle.store.liveAds(Date.now()).length, 0);
+  // The author's mark posts it for 7 days.
+  assert.equal((await decide(base, login.token, ad.id, 'paid')).status, 200);
+  row = handle.store.getAd(ad.id);
+  assert.equal(row.status, 'live');
+  assert.ok(row.paid_at > 0 && row.run_until > Date.now());
+  assert.equal(handle.store.liveAds(Date.now()).length, 1);
+  // Rejection works from review, and from awaiting payment.
+  const two = await post(base, '/ads/submit', { name: 'Two', contact: 'two@example.com', text: 'Second notice' });
+  assert.equal((await decide(base, login.token, two.json.id, 'reject')).status, 200);
+  assert.equal(handle.store.getAd(two.json.id).status, 'rejected');
+  const three = await post(base, '/ads/submit', { name: 'Three', contact: 'three@example.com', text: 'Third notice' });
+  await decide(base, login.token, three.json.id, 'approve');
+  assert.equal((await decide(base, login.token, three.json.id, 'reject')).status, 200);
+  assert.equal(handle.store.getAd(three.json.id).status, 'rejected');
+  // Expired notices fall off the board and say so.
+  const old = handle.store.addAd(0, 'Old', 'old@example.com', 'Yesterday’s notice', Date.now() - 8 * 24 * 3600_000);
+  handle.store.adPaid(old.id, Date.now() - 8 * 24 * 3600_000, Date.now() - 1000);
+  assert.equal(handle.store.liveAds(Date.now()).some((x) => x.id === old.id), false);
+  assert.equal(handle.store.getAd(old.id).status, 'expired');
+});
+
+// A stub Stripe whose webhook check does the genuine HMAC work —
+// tampered payloads and wrong secrets really do fail it.
+function stripeStub() {
+  const calls = [];
+  return {
+    calls,
+    checkout: {
+      sessions: {
+        create: async (params) => {
+          calls.push(params);
+          return { id: 'cs_test_123', url: 'https://checkout.stripe.com/c/pay/cs_test_123' };
+        },
+      },
+    },
+    webhooks: {
+      constructEvent: (body, sigHeader, secret) => {
+        const parts = {};
+        for (const kv of String(sigHeader || '').split(',')) {
+          const i = kv.indexOf('=');
+          if (i > 0) parts[kv.slice(0, i)] = kv.slice(i + 1);
+        }
+        const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${body.toString()}`).digest('hex');
+        if (!parts.v1 || parts.v1 !== expected) throw new Error('No signatures found matching the expected signature for payload.');
+        return JSON.parse(body.toString());
+      },
+    },
+  };
+}
+const signStripe = (payload, secret) => {
+  const ts = Math.floor(Date.now() / 1000);
+  const v1 = crypto.createHmac('sha256', secret).update(`${ts}.${payload}`).digest('hex');
+  return `t=${ts},v1=${v1}`;
+};
+const WH_SECRET = 'whsec_test_local_only';
+
+test('the pipeline with Stripe: approval mints the link; the webhook’s word posts the notice', async (t) => {
+  const authorCred = makeCredential();
+  const stub = stripeStub();
+  const { handle, base } = await startTestServer({
+    authorCredIds: [b64uEncode(authorCred.credId)],
+    stripeClient: stub, stripeWebhookSecret: WH_SECRET, adPriceCents: 500,
+  });
+  t.after(() => handle.close());
+  await registerPlayer(base, authorCred, 'Author', 'lorekeeper');
+  assert.deepEqual(handle.internals.stripeInfo(), { configured: true, priced: true, ready: true, priceCents: 500 });
+  const login = await authorLogin(base, authorCred);
+  const sub = await post(base, '/ads/submit', { name: 'Pie Shop', contact: 'pies@example.com', text: 'Fresh pies at the green, Saturdays' });
+  assert.equal(sub.status, 201);
+  const adId = sub.json.id;
+  // Approval mints a checkout session for this notice alone.
+  const decided = await (await decide(base, login.token, adId, 'approve')).json();
+  assert.equal(decided.ad.status, 'payment_requested');
+  assert.equal(decided.ad.stripe_url, 'https://checkout.stripe.com/c/pay/cs_test_123', 'the console can hand the sponsor the link');
+  const row = handle.store.getAd(adId);
+  assert.equal(row.stripe_session, 'cs_test_123');
+  assert.equal(stub.calls.length, 1);
+  assert.equal(stub.calls[0].mode, 'payment');
+  assert.equal(stub.calls[0].metadata.ad_id, String(adId), 'the session names its notice');
+  assert.equal(stub.calls[0].line_items[0].price_data.unit_amount, 500, 'the price comes from configuration');
+  assert.ok(stub.calls[0].success_url.startsWith('http://localhost'), 'returns land on the game’s own origin');
+  // The webhook speaks: signature checked, payment believed, notice posted.
+  const payload = JSON.stringify({
+    id: 'evt_1', type: 'checkout.session.completed',
+    data: { object: { id: 'cs_test_123', metadata: { ad_id: String(adId) } } },
+  });
+  const hook = (body, secret) => fetch(base + '/stripe/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'stripe-signature': signStripe(body, secret) },
+    body,
+  });
+  assert.equal((await hook(payload, 'whsec_wrong_secret')).status, 400, 'a wrongly-signed word is refused');
+  assert.equal(handle.store.getAd(adId).status, 'payment_requested', 'and nothing posted on it');
+  assert.equal((await hook(payload, WH_SECRET)).status, 200);
+  const paid = handle.store.getAd(adId);
+  assert.equal(paid.status, 'live');
+  assert.ok(paid.paid_at > 0 && paid.run_until > Date.now());
+  // A duplicate delivery changes nothing — webhooks repeat.
+  assert.equal((await hook(payload, WH_SECRET)).status, 200);
+  assert.equal(handle.store.getAd(adId).run_until, paid.run_until, 'idempotent: the run is not extended by an echo');
+  // A refund is logged, never an automatic unposting.
+  const refund = JSON.stringify({ id: 'evt_2', type: 'charge.refunded', data: { object: { id: 'ch_1' } } });
+  assert.equal((await hook(refund, WH_SECRET)).status, 200);
+  assert.equal(handle.store.getAd(adId).status, 'live', 'the notice stays; refunds are the author’s judgment');
+  // A session for a notice that never asked for payment posts nothing.
+  const stray = JSON.stringify({
+    id: 'evt_3', type: 'checkout.session.completed',
+    data: { object: { id: 'cs_test_999', metadata: { ad_id: '99999' } } },
+  });
+  assert.equal((await hook(stray, WH_SECRET)).status, 200);
+});
+
+test('the webhook fails closed while Stripe is unconfigured', async (t) => {
+  const { handle, base } = await startTestServer();
+  t.after(() => handle.close());
+  const res = await fetch(base + '/stripe/webhook', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(res.status, 503, 'unconfigured: refused plainly, no crash, no accept');
+});
+
+test('the sponsor page is served, and the landing page links it', async (t) => {
+  const { handle, base } = await startTestServer();
+  t.after(() => handle.close());
+  const page = await fetch(base + '/sponsor');
+  assert.equal(page.status, 200);
+  const txt = await page.text();
+  assert.ok(txt.includes('Sponsor a notice'));
+  assert.ok(txt.includes('payment link'), 'the flow is stated on the page');
+  const landing = await (await fetch(base + '/')).text();
+  assert.ok(landing.includes('href="/sponsor"'), 'the gate links the sponsor page');
+  assert.ok(landing.includes('no password, no API key'), 'the disclaimer explains the how: no other door');
+  assert.ok(landing.includes('two distinct verified humans'), 'the disclaimer explains the how: two bodies');
+});

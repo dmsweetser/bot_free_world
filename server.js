@@ -79,12 +79,13 @@ const CLASSES = {
 const CLASS_NAMES = Object.keys(CLASSES);
 // ---------------------------------------------------------------------------
 // Phase C: gear is a catalog of named things, each with its own stats
-// and its own law. `cls` is the class mark — null means any class may
-// bear it; otherwise the mark is law and the refusal states it. The
-// wire carries def indices, so ORDER HERE IS A WIRE FORMAT — append,
-// never reorder. (The old tier names survive as defs of their own, so
-// the migration in the store hands every hero the named blade their
-// tier always meant.)
+// and its own law. `cls` is the class mark. For ARMOR the mark is
+// still law, and the refusal states it; for WEAPONS the marks are
+// history — Daniel lifted them (Dec 31, 2026), and any hand may bear
+// any weapon now. The wire carries def indices, so ORDER HERE IS A
+// WIRE FORMAT — append, never reorder. (The old tier names survive
+// as defs of their own, so the migration in the store hands every
+// hero the named blade their tier always meant.)
 // ---------------------------------------------------------------------------
 const WEAPON_DEFS = [
   { id: 'hedge-knife',        name: 'Hedge Knife',        kind: 'blade',   dmg: 0,  cd: 350, reach: 1.55, cls: null },
@@ -703,6 +704,15 @@ function createServer(overrides = {}) {
     ripenMs: overrides.ripenMs ?? 15 * 60_000, // orchard fruit ripens again
     forageRegrowMs: overrides.forageRegrowMs ?? { garden: FORAGE.garden.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs, arrow: FORAGE.arrow.regrowMs },
     authorCredIds: overrides.authorCredIds ?? [],
+    // Sponsored notices, paid properly: Stripe Checkout when the host
+    // has configured it (a secret key, a webhook secret, a price in
+    // cents — all from the environment, never the code). Without
+    // them, approvals wait for the author's own mark. Tests inject a
+    // stub client; nothing here ever holds a real key in the repo.
+    stripeSecretKey: overrides.stripeSecretKey ?? null,
+    stripeWebhookSecret: overrides.stripeWebhookSecret ?? null,
+    adPriceCents: overrides.adPriceCents ?? null,
+    stripeClient: overrides.stripeClient ?? null,
     projectGoal: overrides.projectGoal ?? PROJECT.goal,
     xpNeedFn: overrides.xpNeedFn ?? null, // tests may flatten the level curve
     darkTickMs: overrides.darkTickMs ?? DARK_TICK_MS,
@@ -711,6 +721,17 @@ function createServer(overrides = {}) {
     alphaPeaceMs: overrides.alphaPeaceMs ?? ALPHA_PEACE_MS,
   };
   const needFor = (level) => (cfg.xpNeedFn ? cfg.xpNeedFn(level) : xpNeed(level));
+
+  // The Stripe client, when configured. A stub may be injected by
+  // tests; a key with no price (or a price with no key) means
+  // approvals cannot mint checkout links yet — the console says so.
+  let stripe = cfg.stripeClient || null;
+  if (!stripe && cfg.stripeSecretKey) {
+    try { stripe = require('stripe')(cfg.stripeSecretKey); } catch { stripe = null; }
+  }
+  const stripeConfigured = () => !!stripe;
+  const stripePriced = () => Number.isFinite(cfg.adPriceCents) && cfg.adPriceCents > 0;
+  const stripeReady = () => stripeConfigured() && stripePriced();
 
   const store = new Store(cfg.dbPath);
   // The barn project's record persists (its plaque still names the
@@ -903,6 +924,7 @@ function createServer(overrides = {}) {
   let darkDirty = false;
   let lastDarkSave = 0;
   let lastSeenSave = 0;
+  let lastPosSave = 0;
   function rebuildPermLight() {
     permLit = new Set();
     const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) permLit.add(x + ',' + y); };
@@ -1381,9 +1403,11 @@ function createServer(overrides = {}) {
     }));
   }
 
-  // Equip or put away a piece of gear. The class mark is law, and a
-  // refusal states the law — taking a thing is always lawful; bearing
-  // it is another matter.
+  // Equip or put away a piece of gear. Weapons are free to every
+  // hand now (Daniel's revision, Dec 31, 2026 — a hero's calling is
+  // their kit and boons, not a lock on what they may pick up). Armor
+  // keeps its class marks: the law still waits at the pack for armor,
+  // and a refusal states it. Taking a thing was always lawful.
   function equipItem(p, id) {
     const g = store.getGear(Number(id));
     if (!g || g.owner_id !== p.id) return;
@@ -1396,10 +1420,8 @@ function createServer(overrides = {}) {
       if (isW) { p.wItem = null; p.wDef = FISTS; } else { p.aItem = null; p.aDef = NO_ARMOR; }
       sendNote(p, `You put away the ${def.name}.`);
     } else {
-      if (!mayBear(def, p.cls)) {
-        return sendNote(p, isW
-          ? `A ${CLASS_FULL[p.cls]} may not bear the ${def.name}. The law: ${lawOf(def)}.`
-          : `A ${CLASS_FULL[p.cls]} may not wear the ${def.name}. The law: ${lawOf(def)}.`);
+      if (!isW && !mayBear(def, p.cls)) {
+        return sendNote(p, `A ${CLASS_FULL[p.cls]} may not wear the ${def.name}. The law: ${lawOf(def)}.`);
       }
       store.setEquipped(p.id, isW ? 'weapon' : 'armor', g.id);
       if (isW) { p.wItem = g; p.wDef = def; } else { p.aItem = g; p.aDef = def; }
@@ -1537,6 +1559,40 @@ function createServer(overrides = {}) {
 
   // -- HTTP layer -----------------------------------------------------------
   const app = express();
+
+  // Stripe's webhook: the one door money knocks on. It is registered
+  // BEFORE the JSON parser because signature verification needs the
+  // raw body, byte for byte. Unconfigured (no client, no secret) it
+  // fails closed with a 503 and a log line — never a crash, never a
+  // silent accept. A completed checkout whose metadata names a
+  // payment_requested notice marks it paid and puts it on the board;
+  // duplicate deliveries are no-ops, because webhooks repeat.
+  app.post('/stripe/webhook', express.raw({ type: 'application/json', limit: '256kb' }), (req, res) => {
+    if (!stripe || !cfg.stripeWebhookSecret) {
+      console.log('[stripe] webhook called, but Stripe is not configured here — refused.');
+      return res.status(503).json({ error: 'Stripe webhook is not configured.' });
+    }
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], cfg.stripeWebhookSecret);
+    } catch {
+      console.log('[stripe] webhook signature check failed — refused.');
+      return res.status(400).json({ error: 'Signature verification failed.' });
+    }
+    if (event.type === 'checkout.session.completed') {
+      const obj = event.data.object || {};
+      const ad = store.getAd(Number(obj.metadata?.ad_id));
+      if (ad && ad.status === 'payment_requested' && (!ad.stripe_session || ad.stripe_session === obj.id)) {
+        store.adPaid(ad.id, Date.now(), Date.now() + AD_RUN_MS);
+        console.log(`[stripe] notice ${ad.id} is paid (session ${obj.id}) — it is on the board for 7 days.`);
+      }
+    } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+      // Money trouble is the author's to judge — log it, unpost nothing.
+      console.log(`[stripe] ${event.type} — noted for the author; nothing is unposted automatically.`);
+    }
+    res.json({ received: true });
+  });
+
   app.use(express.json({ limit: '64kb' }));
   const publicDir = path.join(__dirname, 'public');
 
@@ -1598,6 +1654,28 @@ function createServer(overrides = {}) {
   app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/author', (req, res) => res.sendFile(path.join(publicDir, 'author.html')));
   app.get('/privacy', (req, res) => res.sendFile(path.join(publicDir, 'privacy.html')));
+  app.get('/sponsor', (req, res) => res.sendFile(path.join(publicDir, 'sponsor.html')));
+
+  // The public sponsor door: anyone may offer a notice — a name, an
+  // email the payment link can reach, and up to 140 characters of
+  // text, links refused as everywhere in the Vale. It lands in the
+  // author's review queue like any hero's submission, marked as a
+  // visitor's (player_id 0). The desk has a size: a handful awaiting
+  // review per email, and a full queue turns new offers politely away.
+  app.post('/ads/submit', (req, res) => {
+    const name = cleanName(req.body?.name);
+    const contact = cleanText(req.body?.contact).slice(0, 120).toLowerCase();
+    const text = cleanText(req.body?.text);
+    if (!name) return res.status(400).json({ error: 'Give the name the notice should carry.' });
+    if (!contact || !contact.includes('@')) return res.status(400).json({ error: 'An email address is needed — the payment link has to reach you.' });
+    if (!text || text.length > 140) return res.status(400).json({ error: 'Notices run from a word to 140 characters.' });
+    if (URL_RE.test(text)) return res.status(400).json({ error: 'Notices are words only — no links, ever.' });
+    if (store.pendingContactCount(contact) >= 3 || store.pendingReviewTotal() >= 50) {
+      return res.status(429).json({ error: 'The author’s desk is full just now — try again in a little while.' });
+    }
+    const ad = store.addAd(0, name, contact, text, Date.now());
+    res.status(201).json({ ok: true, id: ad.id });
+  });
 
   // Register: create a character bound to a fresh passkey.
   app.post('/auth/register/start', (req, res) => {
@@ -1702,24 +1780,70 @@ function createServer(overrides = {}) {
     if (!rec || Date.now() > rec.exp) return res.status(401).json({ error: 'Author sign-in required.' });
     next();
   }
-  const adView = (a) => ({ id: a.id, by: a.player_name, text: a.text, status: a.status, submitted_at: a.submitted_at, run_until: a.run_until });
-
-  app.get('/author/api/list', requireAuthor, (req, res) => {
-    res.json({ pending: store.pendingAds().map(adView), ads: store.recentAds().map(adView) });
+  const adView = (a) => ({
+    id: a.id, by: a.player_name, contact: a.contact || null, hero: a.player_id > 0,
+    text: a.text, status: a.status, submitted_at: a.submitted_at, decided_at: a.decided_at,
+    paid_at: a.paid_at, run_until: a.run_until, stripe_url: a.stripe_url || null,
   });
 
-  app.post('/author/api/decide', requireAuthor, (req, res) => {
+  app.get('/author/api/list', requireAuthor, (req, res) => {
+    res.json({
+      review: store.adsByStatus('pending_review').map(adView),
+      requested: store.adsByStatus('payment_requested').map(adView),
+      ads: store.recentAds().map(adView),
+      stripe: { configured: stripeConfigured(), priced: stripePriced(), priceCents: stripePriced() ? cfg.adPriceCents : null },
+    });
+  });
+
+  // The pipeline, driven by the author's hand: approve (which asks
+  // for payment — minting a Stripe checkout link when Stripe is
+  // configured and priced), mark payment received (which posts the
+  // notice for 7 days), or reject. The webhook can speak the "paid"
+  // word too; both roads end at the same posting.
+  app.post('/author/api/decide', requireAuthor, async (req, res) => {
     const ad = store.getAd(Number(req.body?.id));
     if (!ad) return res.status(404).json({ error: 'No such submission.' });
-    if (ad.status !== 'pending') return res.status(409).json({ error: 'Already decided.' });
     const now = Date.now();
-    if (req.body?.action === 'approve') {
-      res.json({ ad: adView(store.decideAd(ad.id, 'approved', now, now + AD_RUN_MS)) });
-    } else if (req.body?.action === 'reject') {
-      res.json({ ad: adView(store.decideAd(ad.id, 'rejected', now, null)) });
-    } else {
-      res.status(400).json({ error: 'action must be approve or reject.' });
+    const action = req.body?.action;
+    if (action === 'approve') {
+      if (ad.status !== 'pending_review') return res.status(409).json({ error: 'That notice is not awaiting review.' });
+      let updated = store.adRequestPayment(ad.id, now);
+      let note = null;
+      if (stripeReady()) {
+        try {
+          const session = await stripe.checkout.sessions.create({
+            mode: 'payment',
+            line_items: [{
+              quantity: 1,
+              price_data: {
+                currency: 'usd',
+                unit_amount: cfg.adPriceCents,
+                product_data: { name: 'Sponsored notice — Bot-Free World', description: 'Seven days on the notice board of the Vale.' },
+              },
+            }],
+            metadata: { ad_id: String(ad.id) },
+            success_url: `${cfg.origins[0]}/sponsor?paid=1`,
+            cancel_url: `${cfg.origins[0]}/sponsor?paid=0`,
+          });
+          updated = store.adSetSession(ad.id, session.id, session.url);
+        } catch (err) {
+          console.log(`[stripe] checkout session failed for notice ${ad.id}: ${err.message}`);
+          note = 'Stripe would not mint a payment link just now. The notice waits under “awaiting payment” — send word another way, or mark payment received when it lands.';
+        }
+      }
+      return res.json({ ad: adView(updated), note });
     }
+    if (action === 'paid') {
+      if (ad.status !== 'payment_requested') return res.status(409).json({ error: 'That notice is not awaiting payment.' });
+      return res.json({ ad: adView(store.adPaid(ad.id, now, now + AD_RUN_MS)) });
+    }
+    if (action === 'reject') {
+      if (ad.status !== 'pending_review' && ad.status !== 'payment_requested') {
+        return res.status(409).json({ error: 'That notice can no longer be rejected.' });
+      }
+      return res.json({ ad: adView(store.adReject(ad.id, now)) });
+    }
+    res.status(400).json({ error: 'action must be approve, paid, or reject.' });
   });
 
   app.use(express.static(publicDir, { index: false }));
@@ -1741,6 +1865,34 @@ function createServer(overrides = {}) {
     wss.handleUpgrade(req, socket, head, (ws) => attachPlayer(ws, rec.playerId));
   });
 
+  // Remember where a hero stands, so leaving is only ever a pause:
+  // written when they disconnect, on a slow autosave while they play,
+  // and whenever they answer the presence pulse.
+  function savePos(p) {
+    try { store.setLastPos(p.id, p.x, p.y); } catch { /* the world is closing; the last save stands */ }
+  }
+
+  // Self-delete: a hero erases themselves, from inside their own
+  // live, passkey-proven session — no other door exists, and no one
+  // can do it for them or to them. The store sweeps every table; here
+  // we sweep the memory (presence, memory-of-country, outstanding
+  // tickets and ceremonies), tell the client to forget its notes,
+  // and close the door behind them. The same passkey may afterwards
+  // register a fresh hero — nothing of the old one remains to stop it.
+  function deleteHero(p) {
+    const credId = store.credIdForPlayer(p.id);
+    store.deletePlayer(p.id);
+    if (players.get(p.id) === p) players.delete(p.id);
+    pulses.delete(p.id);
+    zoneNotes.delete(p.id);
+    seenByPlayer.delete(p.id);
+    seenDirty.delete(p.id);
+    for (const [t, rec] of tickets) if (rec.playerId === p.id) tickets.delete(t);
+    for (const [id, s] of pending) if ((credId && s.credId === credId) || s.playerId === p.id) pending.delete(id);
+    try { p.ws.send(JSON.stringify({ t: 'deleted' })); } catch { /* already gone */ }
+    try { p.ws.close(); } catch { /* already gone */ }
+  }
+
   function attachPlayer(ws, playerId) {
     const row = store.getPlayer(playerId);
     if (!row) { ws.close(); return; }
@@ -1748,11 +1900,20 @@ function createServer(overrides = {}) {
     if (old) { try { old.ws.terminate(); } catch { /* already gone */ } }
     // Newcomers always spawn in the most recently created town — the
     // frontier, where the unclaimed land is. Returning players wake
-    // at the Vale's green, as they always have.
+    // where they left off (below); the Vale's green is the fallback.
     const fresh = !row.spawned;
     const homeTown = fresh ? world.towns[world.towns.length - 1] : null;
     const pos = spawnPoint(homeTown ? { x: homeTown.cx, y: homeTown.cy } : VILLAGE);
     if (fresh) store.markSpawned(playerId);
+    // A returning hero wakes where they left the world, when the
+    // spot still stands — walkable, inside the world, nothing solid
+    // grown over it. The light there is whatever it is by then;
+    // position is position. Anything doubtful falls back to the
+    // green, as it always has.
+    const lastSpot = !fresh && Number.isFinite(row.last_x) && Number.isFinite(row.last_y)
+      && row.last_x >= 0 && row.last_y >= 0 && row.last_x < world.w && row.last_y < world.h
+      && canStand(row.last_x, row.last_y, ACTOR_R, false, Date.now())
+      ? { x: row.last_x, y: row.last_y } : null;
     const hs = store.homesteadByOwner(playerId);
     // Gear: named things, held as rows. A soul holding no gear at all
     // is new here — the starters are items like everything else in
@@ -1776,7 +1937,7 @@ function createServer(overrides = {}) {
       wItem: wRow, aItem: aRow,
       wDef: wRow ? WEAPON_BY_ID[wRow.def] : FISTS, aDef: aRow ? ARMOR_BY_ID[aRow.def] : NO_ARMOR,
       pouch: row.acorn_pouch ?? row.acorns,
-      x: pos.x + 0.5, y: pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
+      x: lastSpot ? lastSpot.x : pos.x + 0.5, y: lastSpot ? lastSpot.y : pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
       input: { x: 0, y: 0 }, lastMvAt: Date.now(),
       atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0, swingAt: 0,
       seed: 'sapling', seeds: store.seedsOf(playerId), arrows: store.stackCount(playerId, 'arrow'),
@@ -1793,7 +1954,7 @@ function createServer(overrides = {}) {
     }));
     sendInv(p);
     ws.on('message', (data) => onMessage(p, data));
-    ws.on('close', () => { if (players.get(playerId) === p) players.delete(playerId); pulses.delete(playerId); zoneNotes.delete(playerId); try { saveSeen(playerId); } catch { /* the world is closing; the periodic flush has it */ } });
+    ws.on('close', () => { if (players.get(playerId) === p) { players.delete(playerId); savePos(p); } pulses.delete(playerId); zoneNotes.delete(playerId); try { saveSeen(playerId); } catch { /* the world is closing; the periodic flush has it */ } });
     ws.on('error', () => { /* close follows */ });
   }
 
@@ -1839,6 +2000,8 @@ function createServer(overrides = {}) {
       chestTakeGear(p, msg.id);
     } else if (msg.t === 'ad') {
       submitAd(p, msg.text);
+    } else if (msg.t === 'delhero') {
+      deleteHero(p);
     } else if (msg.t === 'pulse') {
       answerPulse(p, msg);
     }
@@ -2306,8 +2469,8 @@ function createServer(overrides = {}) {
     if (!t || t.length > 140) return reply('Notices run from a word to 140 characters.');
     if (URL_RE.test(t)) return reply('Notices are words only — no links, ever.');
     if (store.pendingAdCount(p.id) >= 3) return reply('Three of your notices already await the author.');
-    store.addAd(p.id, p.name, t, Date.now());
-    reply('Thank you. Your notice is with the author, who approves each one by hand before it appears.');
+    store.addAd(p.id, p.name, null, t, Date.now());
+    reply('Thank you. Your notice is with the author, who reviews each one by hand. If he approves it, payment is arranged; once it lands, your notice runs on the board for 7 days.');
   }
 
   // -- the presence pulse ------------------------------------------------------------
@@ -2333,6 +2496,7 @@ function createServer(overrides = {}) {
     }
     store.setSignCount(credId, out.signCount);
     pulses.delete(p.id);
+    savePos(p); // a proven presence is a natural moment to remember the spot
   }
 
   function firePulse(p, now) {
@@ -2579,6 +2743,7 @@ function createServer(overrides = {}) {
     darkTick(now);
     if (darkDirty && now - lastDarkSave > 30_000) { persistDark(); lastDarkSave = now; }
     if (now - lastSeenSave > 60_000) { flushSeen(); lastSeenSave = now; }
+    if (now - lastPosSave > 30_000) { for (const p of players.values()) savePos(p); lastPosSave = now; }
   }, cfg.darkTickMs);
 
   const pulseTimer = setInterval(() => {
@@ -2592,7 +2757,7 @@ function createServer(overrides = {}) {
     clearInterval(darkTimer);
     persistDark();
     flushSeen();
-    for (const p of players.values()) { try { p.ws.terminate(); } catch { /* gone */ } }
+    for (const p of players.values()) { savePos(p); try { p.ws.terminate(); } catch { /* gone */ } }
     try { server.closeAllConnections?.(); } catch { /* older node */ }
     return new Promise((resolve) => { server.close(() => { try { store.close(); } catch { /* already closed */ } resolve(); }); });
   }
@@ -2605,6 +2770,7 @@ function createServer(overrides = {}) {
       maxHp, effAtk, effDef, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
+      stripeInfo: () => ({ configured: stripeConfigured(), priced: stripePriced(), ready: stripeReady(), priceCents: cfg.adPriceCents }),
       project: () => project,
       STONE_POS,
       dark: {
@@ -2632,6 +2798,9 @@ if (require.main === module) {
     killLightMs: Number(process.env.KILL_LIGHT_MS || KILL_LIGHT_MS),
     alphaPeaceMs: Number(process.env.ALPHA_PEACE_MS || ALPHA_PEACE_MS),
     authorCredIds: (process.env.AUTHOR_CREDENTIAL_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    stripeSecretKey: process.env.STRIPE_SECRET_KEY || null,
+    stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || null,
+    adPriceCents: process.env.AD_PRICE_CENTS ? Number(process.env.AD_PRICE_CENTS) : null,
   });
   handle.server.listen(port, () => {
     console.log(`bot_free_world listening on http://localhost:${port} (rpId=${process.env.RP_ID || 'localhost'})`);

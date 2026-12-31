@@ -200,7 +200,7 @@ async function authorLogin(base, cred) {
   return { status: fin.status, token: fin.json?.token };
 }
 
-test('notice board: submissions start pending, never display until the author approves', async (t) => {
+test('notice board: the pipeline — review, then payment, and only then the board', async (t) => {
   const authorCred = makeCredential();
   // The author's credential ID is server config (.env in production).
   const { handle, base, wsBase } = await startTestServer({ authorCredIds: [b64uEncode(authorCred.credId)] });
@@ -211,32 +211,43 @@ test('notice board: submissions start pending, never display until the author ap
   a.conn.ws.send(JSON.stringify({ t: 'ad', text: 'Fresh pies at the green, Saturdays' }));
   await waitFor(() => handle.store.pendingAds().length === 1);
   const ad = handle.store.pendingAds()[0];
-  assert.equal(ad.status, 'pending');
+  assert.equal(ad.status, 'pending_review');
   assert.equal(ad.player_name, 'Sponsor');
   // Links are refused outright — text only on this board.
   a.conn.ws.send(JSON.stringify({ t: 'ad', text: 'Come see www.example.com today' }));
   await sleep(300);
   assert.equal(handle.store.pendingAds().length, 1);
-  // The board shows nothing while the notice is pending.
+  // The board shows nothing while the notice awaits review.
   Object.assign(a.p, { x: 29, y: 27 }); // beside the board at the green
   a.conn.ws.send(JSON.stringify({ t: 'board' }));
   await waitFor(() => a.conn.msgs.some((m) => m.t === 'board'));
   const before = [...a.conn.msgs].reverse().find((m) => m.t === 'board');
   assert.equal(before.ads.length, 0);
-  // Author approves through the console API…
+  // Author approves through the console API — that asks for payment;
+  // it does not post the notice.
   const login = await authorLogin(base, authorCred);
   assert.equal(login.status, 200);
   const decided = await post(base, '/author/api/decide', { id: ad.id, action: 'approve' });
   assert.equal(decided.status, 401, 'decide without a token is refused');
-  const okRes = await fetch(base + '/author/api/decide', {
+  const decideAs = (action) => fetch(base + '/author/api/decide', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + login.token },
-    body: JSON.stringify({ id: ad.id, action: 'approve' }),
+    body: JSON.stringify({ id: ad.id, action }),
   });
-  assert.equal(okRes.status, 200);
+  assert.equal((await decideAs('approve')).status, 200);
+  const approvedAd = handle.store.getAd(ad.id);
+  assert.equal(approvedAd.status, 'payment_requested', 'approval asks for payment — nothing posts yet');
+  assert.equal(approvedAd.run_until, null);
+  a.conn.ws.send(JSON.stringify({ t: 'board' }));
+  await sleep(300);
+  const mid = [...a.conn.msgs].reverse().find((m) => m.t === 'board');
+  assert.equal(mid.ads.length, 0, 'an approved-but-unpaid notice is not on the board');
+  // The author's mark that payment landed posts it, for 7 days…
+  assert.equal((await decideAs('paid')).status, 200);
   const decidedAd = handle.store.getAd(ad.id);
-  assert.equal(decidedAd.status, 'approved');
-  assert.ok(decidedAd.run_until > Date.now(), 'approved ads get a 7-day run window');
+  assert.equal(decidedAd.status, 'live');
+  assert.ok(decidedAd.paid_at > 0, 'the payment moment is on record');
+  assert.ok(decidedAd.run_until > Date.now(), 'paid notices get a 7-day run window');
   assert.ok(decidedAd.run_until <= Date.now() + 7 * 24 * 3600_000 + 5000);
   // …and only now does the board show it, labeled with the sponsor.
   a.conn.ws.send(JSON.stringify({ t: 'board' }));
@@ -350,7 +361,10 @@ test('author console: a player’s passkey is not the author’s', async (t) => 
   const list = await fetch(base + '/author/api/list', { headers: { Authorization: 'Bearer ' + asAuthor.token } });
   assert.equal(list.status, 200);
   const body = await list.json();
-  assert.ok(Array.isArray(body.pending));
+  assert.ok(Array.isArray(body.review), 'the review queue is its own list now');
+  assert.ok(Array.isArray(body.requested), 'the awaiting-payment queue is its own list');
+  assert.ok(Array.isArray(body.ads));
+  assert.equal(body.stripe.configured, false, 'no Stripe in the test world — the console must say so');
   // The console page itself is served (it is not part of the game client).
   const page = await fetch(base + '/author');
   assert.equal(page.status, 200);

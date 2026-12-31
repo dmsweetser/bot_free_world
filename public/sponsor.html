@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot-Free World — Sponsor a notice</title>
+<style>
+html,body{margin:0;padding:0;background:#17251a;color:#e8e4d8;font:14.5px/1.55 system-ui,sans-serif}
+#wrap{max-width:660px;margin:0 auto;padding:16px 12px 40px}
+.sheet{background:linear-gradient(180deg,#f7f0da,#eee0ba);color:#33270f;border:1px solid #a8873c;border-radius:12px;padding:20px 22px 24px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+h1{font-family:Georgia,'Times New Roman',serif;font-size:26px;margin:0 0 2px;text-align:center;color:#33270f}
+.sub{font-family:Georgia,'Times New Roman',serif;font-style:italic;text-align:center;color:#6d5c33;margin:0 0 14px}
+h2{font-family:Georgia,serif;font-size:17px;margin:20px 0 6px;color:#33270f}
+p{margin:6px 0}
+ol{margin:6px 0;padding-left:20px}
+li{margin:4px 0}
+label{display:block;margin:12px 0 2px;font-weight:600}
+input,textarea{width:100%;box-sizing:border-box;background:#fffdf4;color:#33270f;border:1px solid #a8873c;border-radius:6px;padding:8px;font:inherit}
+textarea{resize:vertical}
+button{background:#37503a;color:#f3ecd9;border:1px solid #2c442e;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer;margin-top:14px}
+button:hover{background:#446549}
+a{color:#8a6d1f;font-weight:600}
+.small{font-size:12.5px;color:#6d5c33}
+#msg{margin-top:12px;font-weight:600}
+#err{color:#b03a26;margin-top:12px;font-weight:600}
+.back{display:block;text-align:center;margin-top:14px}
+</style>
+<div id="wrap">
+<div class="sheet">
+<h1>Sponsor a notice</h1>
+<div class="sub">Bot-Free World · the Vale</div>
+<p>One notice board serves the whole world, standing at every town's green. Notices are <b>sponsored</b> and <b>text only</b> — up to 140 characters, no links, ever — and each one is labeled “Sponsored” with the name you give here.</p>
+<h2>How it works</h2>
+<ol>
+<li><b>You offer a notice</b> with the form below. Nothing is posted yet.</li>
+<li><b>The author reviews it by hand.</b> Every notice is read by a person; most are answered within a day or two.</li>
+<li><b>If it's approved, a payment link is emailed to you</b> — a Stripe checkout page made for your notice alone.</li>
+<li><b>When payment lands, your notice goes up</b> on the board for 7 days, and comes down on its own after that.</li>
+</ol>
+<p class="small">Payment itself is handled by Stripe; this site never sees your card. What we keep about a submission — your notice, your name, your email, and its place in the line above — is written down in full on the <a href="/privacy">privacy page</a>.</p>
+
+<form id="f">
+<label for="text">Your notice (up to 140 characters)</label>
+<textarea id="text" rows="3" maxlength="140" required placeholder="Words only — no links"></textarea>
+<label for="name">The name it carries</label>
+<input id="name" maxlength="24" required placeholder="Shown with the notice, as its sponsor">
+<label for="contact">Your email — where the payment link goes</label>
+<input id="contact" type="email" maxlength="120" required placeholder="you@example.com">
+<button type="submit">Offer this notice</button>
+</form>
+<div id="msg"></div>
+<div id="err"></div>
+<a class="back" href="/">← Back to the Vale</a>
+</div>
+</div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+// Arriving back from a checkout page: say what happened, plainly.
+const q=new URLSearchParams(location.search);
+if(q.get('paid')==='1'){$('msg').textContent='Thank you — Stripe has your payment. As soon as it confirms, your notice goes up on the board for 7 days.'}
+if(q.get('paid')==='0'){$('msg').textContent='That checkout was left unfinished — no payment was taken. Your notice still waits with the author; the payment link in your email will work when you’re ready.'}
+$('f').addEventListener('submit',async(ev)=>{
+  ev.preventDefault();$('err').textContent='';$('msg').textContent='';
+  try{
+    const r=await fetch('/ads/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('name').value,contact:$('contact').value,text:$('text').value})});
+    const o=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(o.error||('HTTP '+r.status));
+    $('f').reset();
+    $('msg').textContent='Thank you — your notice is with the author. He reviews each one by hand; if yours is approved, a payment link will arrive at your email, and once payment lands your notice runs on the board for 7 days.';
+  }catch(err){$('err').textContent=err.message}
+});
+</script>
+<script data-goatcounter="https://botfreeworld.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

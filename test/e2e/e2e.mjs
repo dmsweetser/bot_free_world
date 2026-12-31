@@ -1150,6 +1150,21 @@ async function main() {
         await addAuthenticator(page);
         await page.goto(BASE + '/');
         ok(await page.getByText('Built by AI. Unplayable by AI.').isVisible(), 'desktop: entry screen carries the disclaimer');
+        // Legibility is measured, not vibes: the disclaimer's own text
+        // color against its own background must clear WCAG AA (4.5:1).
+        const discContrast = await page.evaluate(() => {
+          const el = document.getElementById('disc');
+          const cs = getComputedStyle(el);
+          const rgb = (s) => { const m = s.match(/[\d.]+/g).map(Number); return m; };
+          const lum = ([r, g, b]) => {
+            const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+          };
+          const fg = lum(rgb(cs.color)), bg = lum(rgb(cs.backgroundColor));
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        });
+        ok(discContrast >= 4.5, `desktop: disclaimer text is legible (contrast ${discContrast.toFixed(1)}:1, needs ≥ 4.5:1)`);
+        ok(await page.getByRole('link', { name: 'Sponsor a notice' }).isVisible(), 'desktop: the gate links the sponsor page');
         await page.click('button.sw[title="Rust"]');
         ok(await page.evaluate(() => document.querySelector('button.sw[title="Rust"]').classList.contains('on')), 'desktop: cloak color is picked by name, from swatches');
         ok(await page.evaluate(() => document.querySelectorAll('#clsgrid .clscard').length === 4), 'desktop: the four callings are presented as cards');

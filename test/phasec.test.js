@@ -1,7 +1,8 @@
 'use strict';
 // Phase C — RPG breadth: named gear and the pack, the swing and the
-// arrow, the class law, kits and the boons that wait, named country
-// with its alphas. All against local throwaway servers, as always.
+// arrow, the armor law (weapons were freed of theirs in the features
+// round), kits and the boons that wait, named country with its
+// alphas. All against local throwaway servers, as always.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -102,27 +103,36 @@ test('starters are items: a new hero holds a Hedge Knife and wears a Cloth Coat'
   conn.ws.close();
 });
 
-test('the class law: a refusal states the law, and the gear stays off', async (t) => {
+test('weapons are free to every hand; armor still answers to its law', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Pell', 'gardener');
   const sword = handle.store.addGear('wardens-broadsword', { ownerId: p.id });
   const mail = handle.store.addGear('star-silver-mail', { ownerId: p.id });
+  // The Warden's Broadsword goes into a Gardener's hand without
+  // argument — weapons carry no class law anymore (Daniel's revision).
   conn.ws.send(JSON.stringify({ t: 'equip', id: sword.id }));
-  await waitFor(() => notes(conn).some((n) => n.includes('may not bear')));
-  const refusal = notes(conn).find((n) => n.includes('may not bear'));
-  assert.ok(refusal.includes("Warden's Broadsword"), refusal);
-  assert.ok(refusal.includes('Warden'), 'the refusal names who may: ' + refusal);
-  assert.equal(handle.store.getPlayer(p.id).weapon_item, p.wItem.id, 'still the starter in hand');
-  assert.equal(p.wDef.id, 'hedge-knife');
+  await waitFor(() => p.wDef.id === 'wardens-broadsword');
+  assert.ok(notes(conn).some((n) => n.includes("You take up the Warden's Broadsword")));
+  assert.ok(!notes(conn).some((n) => n.includes('may not bear')), 'no weapon refusal is spoken');
+  assert.equal(handle.store.getPlayer(p.id).weapon_item, sword.id);
+  // The Long Bow too — formerly the Wayfarer's alone.
+  const bow = handle.store.addGear('long-bow', { ownerId: p.id });
+  conn.ws.send(JSON.stringify({ t: 'equip', id: bow.id }));
+  await waitFor(() => p.wDef.id === 'long-bow');
+  // Armor keeps its marks: the Star-silver Mail refuses, and the
+  // refusal states the law.
   conn.ws.send(JSON.stringify({ t: 'equip', id: mail.id }));
   await waitFor(() => notes(conn).some((n) => n.includes('may not wear')));
-  assert.equal(p.aDef.id, 'cloth-coat');
-  // …and a lawful piece goes on without argument.
-  const knife2 = handle.store.addGear('vale-longknife', { ownerId: p.id });
-  conn.ws.send(JSON.stringify({ t: 'equip', id: knife2.id }));
-  await waitFor(() => p.wDef.id === 'vale-longknife');
-  assert.equal(handle.store.getPlayer(p.id).weapon_item, knife2.id);
+  const refusal = notes(conn).find((n) => n.includes('may not wear'));
+  assert.ok(refusal.includes('Star-silver Mail'), refusal);
+  assert.ok(refusal.includes('Warden'), 'the refusal names who may: ' + refusal);
+  assert.equal(p.aDef.id, 'cloth-coat', 'the refused mail stays off');
+  // …and a lawful piece of armor goes on without argument.
+  const jerkin = handle.store.addGear('leather-jerkin', { ownerId: p.id });
+  conn.ws.send(JSON.stringify({ t: 'equip', id: jerkin.id }));
+  await waitFor(() => p.aDef.id === 'leather-jerkin');
+  assert.equal(handle.store.getPlayer(p.id).armor_item, jerkin.id);
   conn.ws.close();
 });
 
@@ -332,14 +342,24 @@ test('gear rides the chest: given by one hero, taken by another, the ledger nami
   const ledger = handle.store.chestLedgerRecent(town.id, 6);
   assert.ok(ledger.some((e) => e.item === 'vale-longknife' && e.kind === 'gave' && e.player_name === 'Giver'));
   assert.ok(ledger.some((e) => e.item === 'vale-longknife' && e.kind === 'took' && e.player_name === 'Taker'));
-  // Taking is lawful even where bearing is not — the law waits at the pack.
+  // A gifted weapon is free to the taker's hand, whatever their
+  // calling — the Gardener bears the Broadsword the Warden gave.
   const sword = handle.store.addGear('wardens-broadsword', { ownerId: a.p.id });
   a.conn.ws.send(JSON.stringify({ t: 'chestgivegear', id: sword.id }));
   await waitFor(() => handle.store.getGear(sword.id).town_id === town.id);
   b.conn.ws.send(JSON.stringify({ t: 'chesttakegear', id: sword.id }));
   await waitFor(() => handle.store.getGear(sword.id).owner_id === b.p.id);
   b.conn.ws.send(JSON.stringify({ t: 'equip', id: sword.id }));
-  await waitFor(() => notes(b.conn).some((n) => n.includes('may not bear')));
+  await waitFor(() => b.p.wDef.id === 'wardens-broadsword');
+  // …but marked armor still waits at the pack with its law: taking
+  // the Star-silver Mail is lawful; wearing it, for a Gardener, is not.
+  const mail = handle.store.addGear('star-silver-mail', { ownerId: a.p.id });
+  a.conn.ws.send(JSON.stringify({ t: 'chestgivegear', id: mail.id }));
+  await waitFor(() => handle.store.getGear(mail.id).town_id === town.id);
+  b.conn.ws.send(JSON.stringify({ t: 'chesttakegear', id: mail.id }));
+  await waitFor(() => handle.store.getGear(mail.id).owner_id === b.p.id);
+  b.conn.ws.send(JSON.stringify({ t: 'equip', id: mail.id }));
+  await waitFor(() => notes(b.conn).some((n) => n.includes('may not wear')));
   a.conn.ws.close(); b.conn.ws.close();
 });
 

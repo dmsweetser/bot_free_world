@@ -20,8 +20,8 @@ input,select{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-ra
 .sheet input{background:#fffdf4;color:#33270f;border:1px solid #a8873c}
 .sheet button{background:#37503a;color:#f3ecd9;border-color:#2c442e}
 .sheet button:hover{background:#446549}
-#disc{border:1px solid #8a6d1f;background:#2b2413;border-radius:8px;padding:10px 12px;margin:12px 0}
-#disc b{font-size:16px;color:#ffd23e}
+#disc{border:1px solid #8a6d1f;background:#2b2413;border-radius:8px;padding:12px 14px;margin:12px 0;color:#f5efdd;font-size:15px;line-height:1.6}
+#disc b{font-size:16.5px;color:#ffd23e}
 #err{color:#b03a26;min-height:18px}
 .fld{display:block;margin:11px 0;font-family:Georgia,serif;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:#6d5c33}
 .fld input{margin-top:4px;text-transform:none;letter-spacing:0}
@@ -94,8 +94,8 @@ body.touch #btns{display:flex}
 <div class="sub">— the Vale —</div>
 <div class="small" style="text-align:center">A small vale that remembers you. Entry — and staying — requires a passkey with user verification: a present human, or no one.</div>
 <div id="disc"><b>Built by AI. Unplayable by AI.</b><br>
-An AI wrote every line of this world — and no AI can set foot in it. Getting in takes a passkey and a living human's fingerprint, and the Vale checks you're still there every few minutes. No body, no entry.</div>
-<div class="small" style="text-align:center;margin:2px 0 4px"><a href="/privacy" style="color:#8a6d1f;font-weight:600">Privacy — exactly what we keep</a> · <a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener" style="color:#8a6d1f;font-weight:600">Source code</a></div>
+An AI wrote every line of this world — and no AI can set foot in it. Here is how. Getting in takes a passkey, proven by your fingerprint, your face, or your PIN, on your own device: the proof is a person showing up, and a program has no person to show. There is no password, no API key, and no other door — the passkey ceremony is the only way in. Every five minutes the Vale asks again, so nothing unattended stays inside. And some things here take two bodies: the way past the standing stones opens only for two distinct verified humans, standing together.</div>
+<div class="small" style="text-align:center;margin:2px 0 4px"><a href="/privacy" style="color:#8a6d1f;font-weight:600">Privacy — exactly what we keep</a> · <a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener" style="color:#8a6d1f;font-weight:600">Source code</a> · <a href="/sponsor" style="color:#8a6d1f;font-weight:600">Sponsor a notice</a></div>
 <label class="fld">Your name<br>
   <input id="nm" placeholder="What shall the Vale call you?" maxlength="24" size="26">
 </label>
@@ -158,13 +158,15 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   </div>
   <div class="row"><button id="boardBtn">Notice board</button><button id="helpBtn">How to play</button></div>
   <div class="row"><a href="/privacy" target="_blank" rel="noopener" style="color:#ffd23e">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener" style="color:#ffd23e">Source code</a></div>
+  <h3 style="margin:12px 0 4px">Leaving for good</h3>
+  <div id="delBox" class="small"></div>
   <div id="townLine" class="small" style="margin:8px 0"></div>
   <h3 style="margin:10px 0 4px">Standing in the Vale</h3>
   <div id="lb"></div>
   <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
   Strike: Space · Use: E · Seeds: 1–3.<br><br>
   Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.<br><br>
-  Gear is found, never bought: monsters drop it, caches hide it, neighbors gift it through the chest. Your pack (this panel) equips it — some pieces answer only to certain callings, and the law is written on each. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
+  Gear is found, never bought: monsters drop it, caches hide it, neighbors gift it through the chest. Your pack (this panel) equips it — any weapon fits any hand, and its numbers are written on it; some armor answers only to certain callings, and its law is written on it. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
 </div>
 
 <div id="start"><div id="startCard">
@@ -181,7 +183,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
 
 <div id="board"><div id="boardCard">
   <h3 style="margin:2px 0">The Notice Board</h3>
-  <div class="small">One board for the whole world, whichever town's post you open it at. Sponsored notices, text only — the game's author approves each one by hand; sponsors settle with the author directly.</div>
+  <div class="small">One board for the whole world, whichever town's post you open it at. Sponsored notices, text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for 7 days. Anyone may offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#ffd23e">sponsor page</a> — no passkey needed to ask.</div>
   <div id="ads"></div>
   <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
   <div id="admsg" class="small"></div>
@@ -211,11 +213,13 @@ const SPEEDS={wayfarer:5.4,lorekeeper:4.6,warden:4.3,gardener:4.6};
 const FLOOR=new Set(['.','d','f','h','=','S','p','w']);
 const ST=[[50,11],[50,17]], BOARD={x:30,y:27};
 // The gear catalog, mirrored from the server (same order = same idx):
-// weapons carry [name, kind, the law]; armor [name, the law].
+// weapons carry [name, kind, damage, pace-ms, reach-or-range, ranged,
+// spends-arrows] — numbers, not law: any hand may bear any weapon now.
+// Armor carries [name, the law] — its class marks still bind.
 const WCAT=[
- ['Hedge Knife','blade','any hand'],['Woodman\'s Hatchet','blade','any hand'],['Vale Longknife','blade','any hand'],['Huntsman\'s Blade','blade','any hand'],
- ['Shepherd\'s Crook','crook','Gardener or Lorekeeper'],['Thornwood Staff','staff','Lorekeeper'],['Bright Sword','blade','any hand'],['Warden\'s Broadsword','blade','Warden'],
- ['Star-forged Blade','blade','Warden or Wayfarer'],['Sling','sling','any hand'],['Short Bow','bow','Wayfarer or Warden'],['Long Bow','longbow','Wayfarer']];
+ ['Hedge Knife','blade',0,350,1.55,0,0],['Woodman\'s Hatchet','blade',2,280,1.45,0,0],['Vale Longknife','blade',3,330,1.6,0,0],['Huntsman\'s Blade','blade',4,340,1.6,0,0],
+ ['Shepherd\'s Crook','crook',3,380,2.05,0,0],['Thornwood Staff','staff',6,520,1.85,0,0],['Bright Sword','blade',6,360,1.65,0,0],['Warden\'s Broadsword','blade',8,480,1.7,0,0],
+ ['Star-forged Blade','blade',10,400,1.7,0,0],['Sling','sling',2,450,6,1,0],['Short Bow','bow',5,550,8,1,1],['Long Bow','longbow',8,800,11,1,1]];
 const ACAT=[['Cloth Coat','any hand'],['Leather Jerkin','any hand'],['Padded Gambeson','any hand'],['Lorekeeper\'s Robe','Lorekeeper'],['Ring Mail','Warden or Wayfarer'],['Star-silver Mail','Warden']];
 const CLASS_KEYS=['wayfarer','lorekeeper','warden','gardener'];
 const KITN={pathfinder:'Pathfinder',wildbow:'Wildbow',thorns:'Oath of Thorns',roads:'Oath of Roads',chronicler:'Chronicler','star-reader':'Star-reader','orchard-keeper':'Orchard-keeper',herbalist:'Herbalist'};
@@ -308,6 +312,7 @@ function connect(ticket){
     else if(m.t==='chest'){openChest(m)}
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
+    else if(m.t==='deleted'){try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen')}catch(e){} location.reload()}
     else if(m.t==='pulse'){answerPulse(m)}
   };
   ws.onclose=()=>{note('You have left the Vale.')};
@@ -497,22 +502,46 @@ $('adclose').onclick=()=>closeBoard();
 
 // ---------------- the pack, kits, and boons ----------------
 // One inventory: stackables counted, gear as named things. Tapping a
-// piece equips it (or puts it away); the law of each piece is written
-// on it, and the server states the law again if you ask amiss.
+// piece equips it (or puts it away). Weapons carry their numbers —
+// any hand may bear them; armor still carries its law, and the
+// server states the law again if you ask amiss.
 function gearName(kind,idx){return kind===0?(WCAT[idx]?WCAT[idx][0]:'gear'):(ACAT[idx]?ACAT[idx][0]:'gear')}
-function gearLaw(kind,idx){return kind===0?(WCAT[idx]?WCAT[idx][2]:''):(ACAT[idx]?ACAT[idx][1]:'')}
+function gearLaw(kind,idx){return kind===1?(ACAT[idx]?ACAT[idx][1]:''):''}
+function gearStats(idx){const w=WCAT[idx];if(!w)return'';
+  const pace=w[3]<=300?'very quick':w[3]<=420?'quick':w[3]<=560?'steady':'slow and heavy';
+  const dmg=w[2]>0?('damage +'+w[2]):'no damage bonus';
+  return w[5]?`${dmg} · range ${w[4]} · ${pace}${w[6]?' · spends arrows':' · stones lie free'}`:`${dmg} · reach ${w[4]} · ${pace}`}
+function gearLine(kind,idx){return kind===0?gearStats(idx):('The law: '+gearLaw(kind,idx))}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
   let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}</div>`;
   if(!INV.gear.length)h+='<div style="margin-top:4px">No gear yet — the wilds provide.</div>';
   for(const[id,kind,idx,eq]of INV.gear){
-    h+=`<div class="crow"><span>${gearName(kind,idx)}${eq?' <b>· '+(eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">The law: ${gearLaw(kind,idx)}</span></span>`+
+    h+=`<div class="crow"><span>${gearName(kind,idx)}${eq?' <b>· '+(eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">${gearLine(kind,idx)}</span></span>`+
        `<span class="cb"><button data-eq="${id}">${eq?'Put away':'Take up'}</button></span></div>`;
   }
   box.innerHTML=h;
   box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
 }
+// ---------------- leaving for good ----------------
+// Deleting your hero is yours to do, here, in one confirmed step —
+// no asking anyone. The first click explains; the second is the deed.
+function renderDel(stage){
+  const box=$('delBox');if(!box)return;
+  if(stage===1){
+    box.innerHTML=`<div>This deletes your hero and <b>everything tied to them</b>: the passkey record, the homestead and its plantings (the plot returns to the pool for the next newcomer), the pack and gear, chest-ledger entries, notices, cache claims, and your remembered map of the world. <b>It cannot be undone.</b></div>`+
+    `<div class="row" style="margin-top:6px"><button id="delYes" style="background:#5a3230;border-color:#7a423c">Yes — delete my hero</button><button id="delNo">Keep my hero</button></div>`;
+    $('delYes').onclick=()=>send({t:'delhero'});
+    $('delNo').onclick=()=>renderDel(0);
+  }else{
+    box.innerHTML=`<div>If you ever want your hero erased — passkey, home, pack, ledger entries, notices, and remembered map, all of it — you can do it yourself, right here.</div>`+
+    `<div class="row" style="margin-top:6px"><button id="delBtn" style="background:#5a3230;border-color:#7a423c">Delete my hero</button></div>`;
+    $('delBtn').onclick=()=>renderDel(1);
+  }
+}
+renderDel(0);
+
 let lastPbKey='';
 function renderBoon(pb){
   const key=pb?JSON.stringify(pb):'';
@@ -542,7 +571,7 @@ function openChest(m){
       `<span class="cb"><button data-give="${item}" ${inPouch>0?'':'disabled'}>Give 1</button>`+
       `<button data-take="${item}" ${inChest>0?'':'disabled'}>Take 1</button></span></div>`;
   }).join('');
-  const cg=(m.gear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in the chest · the law: ${gearLaw(g[1],g[2])}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
+  const cg=(m.gear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in the chest · ${gearLine(g[1],g[2])}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
   const mg=(m.myGear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in your pack</span></span><span class="cb"><button data-givegear="${g[0]}">Give</button></span></div>`).join('');
   if(cg||mg)$('chestRows').innerHTML+=`<h4 style="margin:12px 0 2px">Gear — given and taken as gifts</h4>`+cg+mg;
   $('chestLedger').innerHTML=(m.ledger&&m.ledger.length)
