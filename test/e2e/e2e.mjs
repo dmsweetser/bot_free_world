@@ -631,7 +631,33 @@ async function phaseCJourney(browser) {
     await pageP.click('#drawerX');
 
     // ---- arrows from the coppice, and a level that waits ----
-    const stand = await forageStand(pageR, 'y', 1.9);
+    // The prompt names the NEAREST ready source, and the coppice
+    // nearest the green has a great oak for a neighbor whose acorns
+    // outbid the shafts whenever both are ripe — so this journey
+    // walks to a coppice that stands alone, the way a player who
+    // wants shafts (not acorns) would choose.
+    const stand = await pageR.evaluate(() => {
+      const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
+      const SRC = new Set(['O', 'b', 'w', 'y']);
+      const nodes = [];
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (SRC.has(grid[y * MW + x])) nodes.push([x, y, grid[y * MW + x]]);
+      const clean = ([nx, ny]) => !nodes.some(([ox, oy]) => (ox !== nx || oy !== ny) && Math.hypot(ox - nx, oy - ny) <= 2.3);
+      const start = [Math.floor(myPos.x), Math.floor(myPos.y)];
+      const seen = new Set([start.join(',')]);
+      const q = [start];
+      while (q.length) {
+        const [x, y] = q.shift();
+        for (const [nx, ny, ch] of nodes) {
+          if (ch !== 'y' || !clean([nx, ny])) continue;
+          if (Math.abs(nx - x) + Math.abs(ny - y) === 1) return { x: x + 0.5, y: y + 0.5 };
+        }
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (!seen.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && FLOOR.has(grid[ny * MW + nx])) { seen.add(k); q.push([nx, ny]); }
+        }
+      }
+      return null;
+    });
     ok(!!stand, 'phasec: a coppice grows in the Vale');
     await walkTo(pageR, stand.x, stand.y, 45000);
     await waitPrompt(pageR, 'Cut arrow shafts');
@@ -677,11 +703,13 @@ async function phaseCJourney(browser) {
     ok(!!gob, 'phasec: a goblin of the Warrens came within bowshot');
     if (gob) {
       // Arrows are honest projectiles and goblins will not hold
-      // still: loose up to three, the way a player would, and count
-      // the one that lands.
+      // still: loose a handful, the way a player would, and count
+      // the one that lands. (Since the Darkness, a target is only
+      // visible inside the light — the shots start closer now, and
+      // a strafing goblin spoils more of them.)
       const arrowsBefore = await pageR.evaluate(() => S.me.sd[3]);
       let hitOk = false, shotsFired = 0;
-      for (let shot = 0; shot < 3 && !hitOk; shot++) {
+      for (let shot = 0; shot < 8 && !hitOk; shot++) {
         const target = await pageR.evaluate(() => {
           let best = null;
           for (const m of S.ms) {
@@ -801,7 +829,305 @@ async function phaseCJourney(browser) {
   }
 }
 
+// The Darkness journey, on its own server with a short presence
+// light (4s, so a walked trail fades to remembered while the camera
+// watches): town light, the light's edge, remembered country, the
+// Stone of the Promise, a kill whose ground stays lit — and then a
+// designs sheet: all eight kits in lawful gear on the green, and
+// the monster variants in the Warrens.
+async function darknessJourney(browser) {
+  const PORT5 = 3221;
+  const BASE5 = `http://localhost:${PORT5}`;
+  const DB5 = '/tmp/bfw-e2e-dark.db';
+  for (const f of [DB5, DB5 + '-wal', DB5 + '-shm']) { try { fs.unlinkSync(f); } catch { /* fresh */ } }
+  const env5 = {
+    ...process.env, PORT: String(PORT5), RP_ID: 'localhost',
+    ORIGIN: BASE5, DB_PATH: DB5, PULSE_INTERVAL_MS: '600000', PRESENCE_LIGHT_MS: '4000',
+  };
+  const boot = (stdio) => spawn('node', ['server.js'], { cwd: repo, env: env5, stdio });
+  const waitUp = async () => {
+    for (let i = 0; i < 60; i++) {
+      try { const r = await fetch(BASE5 + '/healthz'); if (r.ok) return; } catch { /* not yet */ }
+      await sleep(250);
+    }
+    throw new Error('darkness server did not come up');
+  };
+  const noteWatch = (page) => page.addInitScript(() => {
+    window.__noteHist = [];
+    const iv = setInterval(() => {
+      const n = document.getElementById('note');
+      if (!n) return;
+      clearInterval(iv);
+      new MutationObserver(() => window.__noteHist.push(n.textContent))
+        .observe(n, { childList: true, characterData: true, subtree: true });
+    }, 10);
+  });
+  const noteHas = (page, txt, timeout = 12000) => page.waitForFunction(
+    (w) => window.__noteHist.some((t) => t.includes(w)), txt, { timeout });
+  const registerKit = async (page, name, cls, kitName) => {
+    await page.goto(BASE5 + '/');
+    await page.fill('#nm', name);
+    await page.click(`.clscard[data-cls="${cls}"]`);
+    if (kitName) await page.click(`#kitgrid button:has-text("${kitName}")`);
+    await page.click('#reg');
+    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    if (await page.isVisible('#start')) await page.click('#startGo');
+    await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
+  };
+  const enterHero = async (page) => {
+    await page.goto(BASE5 + '/');
+    await page.click('#ent');
+    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    if (await page.isVisible('#start')) await page.click('#startGo');
+    await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null && typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
+  };
+  // A walkable tile in genuinely dark country near (tx, ty): not in a
+  // town heart, not on a plot's apron — the kind of ground the
+  // Darkness actually owns.
+  const darkStand = (page, tx, ty) => page.evaluate(([x0, y0]) => {
+    const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
+    const perm = (x, y) => {
+      for (const t of TW) { const dx = x - t[0], dy = y - t[1]; if (dx * dx + dy * dy <= 10.5 * 10.5) return true; }
+      for (const a of PL) if (x >= a[0] - 1 && x < a[0] + 6 && y >= a[1] - 1 && y < a[1] + 5) return true;
+      for (const o of OBJL) if ((o[0] >= 1 && o[0] <= 5) || o[0] === 7) { if (Math.max(Math.abs(x - o[1]), Math.abs(y - o[2])) <= 2) return true; }
+      return false;
+    };
+    for (let r = 0; r < 8; r++) for (let y = y0 - r; y <= y0 + r; y++) for (let x = x0 - r; x <= x0 + r; x++)
+      if (x >= 0 && y >= 0 && x < MW && y < MH && FLOOR.has(grid[y * MW + x]) && !perm(x, y) && !OBJL.some((o) => o[1] === x && o[2] === y)) return { x, y };
+    return null;
+  }, [tx, ty]);
+
+  let server = boot('ignore');
+  await waitUp();
+  const heroes = []; // {page, ctx, errors, name}
+  const mkHero = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    watchConsole(page, errors);
+    await noteWatch(page);
+    await addAuthenticator(page);
+    const h = { page, ctx, errors };
+    heroes.push(h);
+    return h;
+  };
+  try {
+    // ---- one hero walks out of the light ----
+    const w = await mkHero();
+    await registerKit(w.page, 'E2E Thornward', 'warden', 'Oath of Thorns');
+    ok(await w.page.evaluate(() => S.me.kit === 'thorns'), 'darkness: the gate honored the Oath of Thorns');
+    ok(await w.page.evaluate(() => shadeAt(28, 30) === 2), 'darkness: the green is lit');
+    ok(await w.page.evaluate(() => shadeAt(5, 55) === 0), 'darkness: Wolfwood is black — never seen');
+    await w.page.screenshot({ path: path.join(shots, 'dark-town.png') });
+    const stand = await darkStand(w.page, 16, 26);
+    ok(!!stand, 'darkness: found dark country west of the green');
+    await walkTo(w.page, stand.x + 0.5, stand.y + 0.5, 60000);
+    await w.page.screenshot({ path: path.join(shots, 'dark-edge.png') });
+    ok(await w.page.evaluate((s) => shadeAt(s.x, s.y) === 2, stand), 'darkness: the ground at the hero’s feet is lit by his own ring');
+    const north = await darkStand(w.page, stand.x, stand.y - 7);
+    await walkTo(w.page, north.x + 0.5, north.y + 0.5, 45000);
+    await w.page.waitForFunction((s) => shadeAt(s.x, s.y) === 1, stand, { timeout: 20000 });
+    ok(true, 'darkness: the walked ground faded from lit to remembered behind him');
+    await w.page.screenshot({ path: path.join(shots, 'dark-remembered.png') });
+
+    // ---- the Stone of the Promise ----
+    await walkTo(w.page, 47.5, 14.5, 90000);
+    await waitPrompt(w.page, 'Read the Stone of the Promise');
+    ok(true, 'darkness: the prompt at the Stone offers only reading');
+    await w.page.screenshot({ path: path.join(shots, 'dark-stone.png') });
+    await w.page.keyboard.press('KeyE');
+    await noteHas(w.page, 'The Light One will return, and banish all shadow.');
+    ok(true, 'darkness: the Stone speaks the promise — and offers nothing else');
+
+    // ---- a kill, and the ground stays lit ----
+    // Hunt from the lair, deep in the zone — fights at the zone's
+    // south edge can end on a homestead's apron, and aprons are lit
+    // by rule and take no stamp.
+    let lairApproach = await darkStand(w.page, 42, 6);
+    try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000); }
+    catch {
+      // Wedged on the Warrens' rough north edge — come at the zone
+      // from its west side instead, as a player who met a thicket
+      // would.
+      lairApproach = await darkStand(w.page, 37, 5);
+      await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000);
+    }
+    const rn0 = await w.page.evaluate(() => S.me.rn);
+    let killTile = null;
+    for (let round = 0; round < 4 && !killTile; round++) {
+      // A lone goblin, not the pack's heart: a level-1 warden wins
+      // a fair fight and loses a brawl, and there is no mending
+      // this side of a level. Choose the visible goblin with the
+      // fewest packmates about it, as any careful hunter would.
+      const cand = await w.page.evaluate(() => {
+        const gobs = S.ms.filter((m) => m[1] === 0);
+        let best = null;
+        for (const m of gobs) {
+          const pack = gobs.filter((o) => o !== m && Math.hypot(o[2] - m[2], o[3] - m[3]) <= 4).length;
+          const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y);
+          const score = pack * 100 + d;
+          if (!best || score < best.score) best = { idx: m[0], x: m[2], y: m[3], hp: m[4], d, score };
+        }
+        return best;
+      });
+      if (!cand) { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 45000).catch(() => {}); continue; }
+      await walkTo(w.page, cand.x - 1.1, cand.y, 45000).catch(() => {});
+      // A watcher inside the page notes, fifty times a second, the
+      // goblin's tile AND the hero's own ground — because in a
+      // brawl the fatal swing can land on a different goblin than
+      // the one being tracked (a wounded one flees; its packmate
+      // steps in), and a hero who falls in the same instant wakes
+      // on the green, a world away from the ground he won. So the
+      // watcher resolves with the LAST sample taken while renown
+      // still stood at its old mark: the hero's ground in the
+      // moment before the fall, which is where the fall was.
+      const killWatch = w.page.evaluate(([idx, before]) => new Promise((resolve) => {
+        let last = null, prev = null;
+        const iv = setInterval(() => {
+          const m = S.ms.find((q) => q[0] === idx);
+          if (m) last = { x: Math.floor(m[2]), y: Math.floor(m[3]) };
+          if (S.me.rn > before) { clearInterval(iv); resolve(prev || { tile: last, hero: { x: Math.floor(myPos.x), y: Math.floor(myPos.y) } }); }
+          prev = { tile: last, hero: { x: Math.floor(myPos.x), y: Math.floor(myPos.y) } };
+        }, 50);
+        setTimeout(() => { clearInterval(iv); resolve(null); }, 25000);
+      }), [cand.idx, rn0]).catch(() => null);
+      for (let swing = 0; swing < 10 && !killTile; swing++) {
+        const dir = await w.page.evaluate((idx) => {
+          const m = S.ms.find((q) => q[0] === idx);
+          if (!m) return 'KeyD';
+          const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
+          return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW');
+        }, cand.idx);
+        await w.page.keyboard.down(dir);
+        await sleep(130);
+        await w.page.keyboard.up(dir);
+        await sleep(110);
+        await w.page.keyboard.press('Space');
+        await sleep(420);
+        const rn = await w.page.evaluate(() => S.me.rn);
+        if (rn > rn0) killTile = await Promise.race([killWatch, sleep(1500).then(() => null)]);
+      }
+    }
+    ok(!!killTile, 'darkness: the warden felled a goblin of the Warrens');
+    ok(await w.page.evaluate(() => stampWin !== null && stampWin !== undefined), 'darkness: the client holds the stamped-light window');
+    if (killTile) {
+      // Anchor on the hero's own ground at the kill (the fall was a
+      // sword's reach from him); the tracked goblin's tile is the
+      // fallback. A fight that ends on a homestead's apron leaves
+      // its stamp on the wild tiles beside the apron — aprons are
+      // lit by rule and take no stamp — so the verdict looks for the
+      // nearest stamped tile to the anchor.
+      const anchor = killTile.hero || killTile.tile;
+      await walkTo(w.page, 40.5, 15.5, 45000);
+      await sleep(5200); // the 4-second presence light dies; the kill stamp (3h) must not
+      const litTile = await w.page.evaluate((kt) => {
+        if (stampLitC(kt.x, kt.y) && shadeAt(kt.x, kt.y) === 2) return { x: kt.x, y: kt.y };
+        let best = null;
+        for (let y = kt.y - 4; y <= kt.y + 4; y++) for (let x = kt.x - 4; x <= kt.x + 4; x++) {
+          if (stampLitC(x, y) && shadeAt(x, y) === 2) { const d = Math.hypot(x - kt.x, y - kt.y); if (!best || d < best.d) best = { x, y, d }; }
+        }
+        return best;
+      }, anchor);
+      if (!litTile) {
+        const diag = await w.page.evaluate((kt) => {
+          const rows = [];
+          for (let y = kt.y - 5; y <= kt.y + 5; y++) { let row = ''; for (let x = kt.x - 5; x <= kt.x + 5; x++) row += stampLitC(x, y) ? '#' : (shadeAt(x, y) === 2 ? 'o' : (shadeAt(x, y) === 1 ? '.' : ' ')); rows.push(row); }
+          return { win: stampWin ? [stampWin.x, stampWin.y] : null, pos: [myPos.x.toFixed(1), myPos.y.toFixed(1)], hp: S.me.hp, rows };
+        }, anchor);
+        console.log('  [diag] anchor', JSON.stringify(anchor), 'win', JSON.stringify(diag.win), 'pos', JSON.stringify(diag.pos), 'hp', diag.hp);
+        for (const r of diag.rows) console.log('  [diag] |' + r + '|');
+      }
+      ok(!!litTile, 'darkness: stamped ground found at the kill');
+      if (litTile) {
+        const back = await darkStand(w.page, litTile.x, litTile.y + 7);
+        await walkTo(w.page, back.x + 0.5, back.y + 0.5, 45000);
+        const verdict = await w.page.evaluate((kt) => ({
+          shade: shadeAt(kt.x, kt.y), stamp: stampLitC(kt.x, kt.y),
+          d: Math.hypot(kt.x + 0.5 - myPos.x, kt.y + 0.5 - myPos.y),
+        }), litTile);
+        ok(verdict.stamp && verdict.shade === 2, `darkness: the kill ground stays lit by its stamp (hero ${verdict.d.toFixed(1)} tiles away)`);
+        await w.page.screenshot({ path: path.join(shots, 'dark-kill.png') });
+      }
+    }
+
+    // ---- the designs sheet: all eight kits on the green ----
+    const cast = [
+      ['E2E Pathfinder', 'wayfarer', 'Pathfinder', 25.5, 28.5],
+      ['E2E Wildbow', 'wayfarer', 'Wildbow', 31.5, 28.5],
+      ['E2E Roadward', 'warden', 'Oath of Roads', 25.5, 32.5],
+      ['E2E Chronicler', 'lorekeeper', 'Chronicler', 31.5, 32.5],
+      ['E2E Starreader', 'lorekeeper', 'Star-reader', 28.5, 27.5],
+      ['E2E Orchard', 'gardener', 'Orchard-keeper', 24.5, 30.5],
+      ['E2E Herbalist', 'gardener', 'Herbalist', 32.5, 30.5],
+    ];
+    const byName = { 'E2E Thornward': w };
+    for (const [name, cls, kit] of cast) {
+      const h = await mkHero();
+      await registerKit(h.page, name, cls, kit);
+      byName[name] = h;
+    }
+    server.kill('SIGTERM');
+    await sleep(500);
+    // Lawful finery, laid in their packs while the world sleeps.
+    const repoRequire = createRequire(path.join(repo, 'noop.js'));
+    const Database = repoRequire('better-sqlite3');
+    const db = new Database(DB5);
+    const insG = db.prepare('INSERT INTO gear_items (def, owner_id) VALUES (?, ?)');
+    const setEq = (name, wDef, aDef) => {
+      const row = db.prepare('SELECT id FROM players WHERE name = ?').get(name);
+      if (!row) return;
+      if (wDef) db.prepare('UPDATE players SET weapon_item = ? WHERE id = ?').run(Number(insG.run(wDef, row.id).lastInsertRowid), row.id);
+      if (aDef) db.prepare('UPDATE players SET armor_item = ? WHERE id = ?').run(Number(insG.run(aDef, row.id).lastInsertRowid), row.id);
+    };
+    setEq('E2E Thornward', null, 'padded-gambeson');
+    setEq('E2E Pathfinder', 'short-bow', 'ring-mail');
+    setEq('E2E Wildbow', 'long-bow', 'leather-jerkin');
+    setEq('E2E Roadward', 'bright-sword', 'ring-mail');
+    setEq('E2E Chronicler', 'thornwood-staff', 'lorekeepers-robe');
+    setEq('E2E Starreader', 'shepherds-crook', null);
+    setEq('E2E Orchard', 'shepherds-crook', 'leather-jerkin');
+    setEq('E2E Herbalist', 'woodmans-hatchet', null);
+    db.close();
+    server = boot(['ignore', 'pipe', 'pipe']);
+    server.stderr.on('data', (d) => process.stderr.write('[darkness-server] ' + d));
+    await waitUp();
+    for (const h of heroes) await enterHero(h.page);
+    ok(true, 'darkness: all eight kit heroes re-entered in their finery');
+    for (const [name, , , sx, sy] of cast) await walkTo(byName[name].page, sx, sy, 45000).catch(() => {});
+    await sleep(600);
+    await w.page.screenshot({ path: path.join(shots, 'designs-heroes.png') });
+    ok(true, 'darkness: the designs sheet — eight kits on the green');
+    // ---- and the monsters, in their varieties ----
+    const lairStand = await darkStand(w.page, 44, 5);
+    await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 90000);
+    let variants = new Set();
+    for (let stop = 0; stop < 3 && variants.size < 2; stop++) {
+      const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]);
+      vs.forEach((v) => variants.add(v));
+      if (variants.size < 2) {
+        const other = await darkStand(w.page, 38, 9);
+        await walkTo(w.page, other.x + 0.5, other.y + 0.5, 45000).catch(() => {});
+      }
+    }
+    ok(variants.size >= 2, `darkness: the Warrens show more than one goblin build (${[...variants].join(', ')})`);
+    await w.page.screenshot({ path: path.join(shots, 'designs-monsters.png') });
+    for (const h of heroes) ok(h.errors.length === 0, `darkness: no page errors (${h === w ? 'Thornward' : 'cast'})` + (h.errors.length ? ' — ' + h.errors.join(' | ') : ''));
+  } finally {
+    server.kill('SIGTERM');
+    for (const h of heroes) await h.ctx.close().catch(() => {});
+  }
+}
+
 async function main() {
+  // E2E_ONLY=darkness runs just that journey against its own server
+  // — for iterating on one journey without the whole suite's walk.
+  if (process.env.E2E_ONLY === 'darkness') {
+    const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
+    try { await darknessJourney(browser); }
+    finally { await browser.close(); }
+    console.log(failures ? `\nE2E (darkness only): ${failures} failure(s)` : '\nE2E (darkness only): all checks passed');
+    process.exit(failures ? 1 : 0);
+  }
   const server = spawn('node', ['server.js'], {
     cwd: repo,
     env: {
@@ -861,7 +1187,12 @@ async function main() {
         }, null, { timeout: 9000 });
         await sleep(450); // the server's quarter-second act cooldown — a player waits a beat between presses too
         await page.keyboard.press('KeyE');
-        await page.waitForFunction(() => S.hs.some((h) => h[0] === S.me.plot && h[3].length > 0), null, { timeout: 8000 });
+        // A single keypress can fall between frames on a loaded
+        // runner (it has, once) — a player whose press didn't take
+        // simply presses again while the prompt still offers.
+        const planted = () => S.hs.some((h) => h[0] === S.me.plot && h[3].length > 0);
+        try { await page.waitForFunction(planted, null, { timeout: 3000 }); }
+        catch { await page.keyboard.press('KeyE'); await page.waitForFunction(planted, null, { timeout: 8000 }); }
         ok(true, 'desktop: E planted the found acorn on the new homestead');
         await walkTo(page, 29.5, 27.5); // beside the notice board
         await waitPrompt(page, 'Read the notice board');
@@ -966,6 +1297,8 @@ async function main() {
       await townsJourney(browser);
       // ---------- Phase C: gear, bows, the law, kits, named country ----------
       await phaseCJourney(browser);
+      // ---------- the Darkness: light, memory, the Stone, designs ----------
+      await darknessJourney(browser);
     } finally {
       await browser.close();
     }

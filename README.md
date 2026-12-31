@@ -127,6 +127,27 @@ passwords, no payment details, nothing sold.
   distinct connected players stand on both stones at once** for a few
   seconds — progress that takes two verified-present humans acting
   together.
+- **The Darkness.** Beyond the towns, the wilds are dark. Towns —
+  every town's green, homesteads, and landmarks — are permanent
+  light, and each hero carries a ring of it (about five tiles; a
+  Star-reader's kit runs a little wider, the way any tool helps).
+  Ground you walk stays lit a while; ground where a foe fell stays
+  lit for hours; and the dark pushes back — monsters standing in lit
+  country pull it down over minutes, lair country drinks it fastest,
+  and a fallen alpha buys its whole zone a day's peace. The fog is
+  honest: the server never sends you a creature or a forage source
+  standing in your darkness, your screen shades the world **lit**,
+  **remembered** (country you've seen lit before, drawn dim, kept
+  per-hero server-side as bitsets), or **dark** (never seen: black),
+  and the minimap learns the same three shades. The Darkness governs
+  sight only — it never harms anyone and never makes a monster
+  stronger. Two laws hold over all of it: **the light is lent, never
+  owned** — no light-points, no radiance levels, nothing an older
+  hero's light does better — and west of the fellowship stones stands
+  the **Stone of the Promise**, carved with the words *"The Light
+  One will return, and banish all shadow."* It has no mechanic
+  attached: no meter, no counter, nothing to hasten or complete. It
+  is the world's hope, stated. See `DARKNESS-DESIGN.md`.
 
 ## The notice board (sponsored, text-only)
 

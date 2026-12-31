@@ -138,6 +138,13 @@ test('a bow looses a real arrow: it flies, it spends, it lands — and a tree st
   Object.assign(p, openLane(handle));
   const gob = handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha);
   stageTarget(handle, p, gob, 4, 0);
+  // Other wanderers are scenery here, and an arrow takes the first
+  // monster it meets — walk the rest far away and hold them there,
+  // so the lane stays the lane. (This test used to flake whenever a
+  // goblin happened to be standing in, or wandered into, the lane.)
+  for (const m of handle.internals.monsters) {
+    if (m !== gob) { m.x = 5.5; m.y = 55.5; m.moveCdUntil = Date.now() + 600_000; m.biteCdUntil = Date.now() + 600_000; }
+  }
   const hp0 = gob.hp;
   strike(conn, p);
   await waitFor(() => handle.store.stackCount(p.id, 'arrow') === 4, 2000);

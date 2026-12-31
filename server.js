@@ -33,6 +33,32 @@ const GATE_HOLD_MS = 3_000; // both stones held this long…
 const GATE_OPEN_MS = 15_000; // …opens the way this long
 const AD_RUN_MS = 7 * 24 * 3600_000; // approved notices run 7 days
 
+// ---------------------------------------------------------------------------
+// The Darkness (see DARKNESS-DESIGN.md). Two laws govern everything
+// below: the light is LENT, never owned — no light-points, no radiance
+// levels, nothing that makes an older hero's light stronger; and the
+// Return is hope, not a progress bar — the Stone of the Promise has
+// no mechanic attached, ever. The Darkness governs SIGHT only: it
+// never damages anyone and never makes a monster stronger.
+// ---------------------------------------------------------------------------
+const DARK_TICK_MS = 2_000; // the darkness breathes on its own slow clock
+const RING_R = 5.5; // the light a hero carries, in tiles (Euclidean)
+const RING_R_STAR = 6.5; // a Star-reader's ring runs a little wider — a tool, not a rank
+const PRESENCE_LIGHT_MS = 20 * 60_000; // ground you stand on stays lit a while after you pass
+const KILL_LIGHT_MS = 3 * 3600_000; // ground won in a fight stays lit for hours
+const ALPHA_PEACE_MS = 24 * 3600_000; // a fallen alpha buys its country a day of peace
+const HEART_R = 9.5; // a town's heart — green, board, chest, barn — is always lit
+const ERODE_PER_TICK = 90_000; // a monster standing in lit country pulls this much light down
+const WELL_PER_TICK = 10_000; // lair country drinks light on its own — fastest of all
+const CREEP_PER_TICK = 4_000; // dark edges eat slowly into lit country
+// The Stone of the Promise: west of the fellowship stones, on the
+// hollow road every hero walks to the gate. Words only — no counter,
+// no meter, nothing to complete. It is the world's hope, stated.
+const STONE_POS = { x: 48, y: 14 };
+const STONE_TEXT = 'The Stone of the Promise. Cut deep into the grey rock, and kept clean by unknown hands: “The Light One will return, and banish all shadow.”';
+// Kit ids in wire order for the ps feed (append, never reorder).
+const KIT_WIRE = ['pathfinder', 'wildbow', 'thorns', 'roads', 'chronicler', 'star-reader', 'orchard-keeper', 'herbalist'];
+
 const WORLD_W = 64;
 const WORLD_H = 64;
 const VILLAGE = { x: 28, y: 30 }; // the green; where the fallen wake
@@ -679,6 +705,10 @@ function createServer(overrides = {}) {
     authorCredIds: overrides.authorCredIds ?? [],
     projectGoal: overrides.projectGoal ?? PROJECT.goal,
     xpNeedFn: overrides.xpNeedFn ?? null, // tests may flatten the level curve
+    darkTickMs: overrides.darkTickMs ?? DARK_TICK_MS,
+    presenceLightMs: overrides.presenceLightMs ?? PRESENCE_LIGHT_MS,
+    killLightMs: overrides.killLightMs ?? KILL_LIGHT_MS,
+    alphaPeaceMs: overrides.alphaPeaceMs ?? ALPHA_PEACE_MS,
   };
   const needFor = (level) => (cfg.xpNeedFn ? cfg.xpNeedFn(level) : xpNeed(level));
 
@@ -803,7 +833,7 @@ function createServer(overrides = {}) {
   // welcome payload — so the Vale's own terrain string never changes.
   const objSolids = new Set();
   const objList = []; // [kindCode, x, y, name] — kindCode per OBJ_KIND
-  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5, lair: 6 };
+  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5, lair: 6, stone: 7 };
   function rebuildObjects() {
     objSolids.clear();
     objList.length = 0;
@@ -819,6 +849,10 @@ function createServer(overrides = {}) {
       objSolids.add(z.lair.x + ',' + z.lair.y);
       objList.push([OBJ_KIND.lair, z.lair.x, z.lair.y, z.name]);
     }
+    // The Stone of the Promise stands in the founding Vale alone —
+    // one stone, one promise, no matter how far the world grows.
+    objSolids.add(STONE_POS.x + ',' + STONE_POS.y);
+    objList.push([OBJ_KIND.stone, STONE_POS.x, STONE_POS.y, 'The Stone of the Promise']);
   }
   rebuildObjects();
   const objSolidAt = (x, y) => objSolids.has(x + ',' + y);
@@ -852,6 +886,221 @@ function createServer(overrides = {}) {
     }
   }
   rebuildDerived();
+
+  // -- the Darkness ---------------------------------------------------------
+  // Light in the wilds is kept as a map of STAMPS: tile -> the moment
+  // its lent light fades. Permanent light (town hearts, homestead
+  // plots, the lamps at notables and the Stone) is computed into a
+  // set, never stored per-tile; a hero's ring is computed from where
+  // heroes stand. The dark tick (every couple of seconds) touches
+  // only stamped tiles and the ground around living actors — never
+  // the whole grid. Stamps persist in world_meta as [x, y, expiry]
+  // triples, so a growing world (which changes its own width) can
+  // never scramble them.
+  const litUntil = new Map(); // "x,y" -> ms epoch when stamped light fades
+  const alphaPeace = {}; // zone name -> ms epoch of its alpha's fall
+  let permLit = new Set(); // "x,y" tiles that can never fall dark
+  let darkDirty = false;
+  let lastDarkSave = 0;
+  let lastSeenSave = 0;
+  function rebuildPermLight() {
+    permLit = new Set();
+    const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) permLit.add(x + ',' + y); };
+    for (const t of world.towns) {
+      // The heart: the green and everything a village keeps on it.
+      for (let y = Math.floor(t.cy - HEART_R); y <= t.cy + HEART_R; y++)
+        for (let x = Math.floor(t.cx - HEART_R); x <= t.cx + HEART_R; x++) {
+          const dx = x + 0.5 - (t.cx + 0.5), dy = y + 0.5 - (t.cy + 0.5);
+          if (dx * dx + dy * dy <= HEART_R * HEART_R) add(x, y);
+        }
+      add(t.chest_x, t.chest_y); add(t.board_x, t.board_y);
+    }
+    // Every homestead plot and its apron: a home's light does not go out.
+    for (const pl of world.plots)
+      for (let y = pl.y - 1; y < pl.y + PLOT_H + 1; y++)
+        for (let x = pl.x - 1; x < pl.x + PLOT_W + 1; x++) add(x, y);
+    // Notables are small fixed lamps; so is the Stone.
+    for (const n of world.notables)
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) add(n.x + dx, n.y + dy);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) add(STONE_POS.x + dx, STONE_POS.y + dy);
+  }
+  rebuildPermLight();
+  try {
+    const now0 = Date.now();
+    for (const [x, y, exp] of JSON.parse(store.worldMeta('dark') || '[]')) {
+      if (exp > now0 && x >= 0 && y >= 0 && x < world.w && y < world.h) litUntil.set(x + ',' + y, exp);
+    }
+    Object.assign(alphaPeace, JSON.parse(store.worldMeta('alphaPeace') || '{}'));
+  } catch { /* a corrupt light record starts dark, never broken */ }
+  function persistDark() {
+    const now = Date.now();
+    const rows = [];
+    for (const [k, exp] of litUntil) {
+      if (exp <= now || permLit.has(k)) continue;
+      const [x, y] = k.split(',').map(Number);
+      rows.push([x, y, exp]);
+    }
+    store.setWorldMeta('dark', JSON.stringify(rows));
+    store.setWorldMeta('alphaPeace', JSON.stringify(alphaPeace));
+    darkDirty = false;
+  }
+  const ringOf = (p) => (p.kit === 'star-reader' ? RING_R_STAR : RING_R);
+  const stampLitAt = (x, y, now) => { const e = litUntil.get(x + ',' + y); return e !== undefined && e > now; };
+  function isLitAt(x, y, now = Date.now()) {
+    if (x < 0 || y < 0 || x >= world.w || y >= world.h) return false;
+    if (permLit.has(x + ',' + y)) return true;
+    if (stampLitAt(x, y, now)) return true;
+    for (const p of players.values()) {
+      const dx = x + 0.5 - p.x, dy = y + 0.5 - p.y, r = ringOf(p);
+      if (dx * dx + dy * dy <= r * r) return true;
+    }
+    return false;
+  }
+  // Stamp light over every tile whose center falls within `radius`
+  // of the float point (fx, fy), lasting until `expiry`.
+  function stampLight(fx, fy, radius, expiry) {
+    const r = Math.ceil(radius);
+    for (let y = Math.floor(fy) - r; y <= Math.floor(fy) + r; y++)
+      for (let x = Math.floor(fx) - r; x <= Math.floor(fx) + r; x++) {
+        if (x < 0 || y < 0 || x >= world.w || y >= world.h) continue;
+        const k = x + ',' + y;
+        if (permLit.has(k)) continue;
+        const dx = x + 0.5 - fx, dy = y + 0.5 - fy;
+        if (dx * dx + dy * dy > radius * radius) continue;
+        if ((litUntil.get(k) || 0) < expiry) { litUntil.set(k, expiry); darkDirty = true; }
+      }
+  }
+  const alphaPeaceful = (zone, now) => {
+    const fell = zone && alphaPeace[zone.name];
+    return fell !== undefined && now < fell + cfg.alphaPeaceMs;
+  };
+  const darkNeighbor = (x, y, now) => {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= world.w || ny >= world.h) return true;
+      if (!permLit.has(nx + ',' + ny) && !stampLitAt(nx, ny, now)) return true;
+    }
+    return false;
+  };
+
+  // -- remembered country: per-hero seen bitsets, one per town region ------
+  // A town's region is its strip of the world: from the wilds gap
+  // before it to the wilds gap before the next. Founding a new town
+  // never moves an older region's columns, so a hero's memory of one
+  // town is never scrambled by the world growing past it.
+  function regionX0(i) { return i === 0 ? 0 : world.towns[i].ox - TOWN_GAP; }
+  function regionX1(i) { return i + 1 < world.towns.length ? world.towns[i + 1].ox - TOWN_GAP : world.w; }
+  function regionOf(x) {
+    for (let i = 0; i < world.towns.length; i++) {
+      if (x >= regionX0(i) && x < regionX1(i)) return i;
+    }
+    return -1;
+  }
+  const seenByPlayer = new Map(); // playerId -> Map(townId -> Buffer)
+  const seenDirty = new Set(); // playerIds whose memory needs saving
+  function seenBuf(playerId, townIdx) {
+    let per = seenByPlayer.get(playerId);
+    if (!per) { per = new Map(); seenByPlayer.set(playerId, per); }
+    const townId = world.towns[townIdx].id;
+    let buf = per.get(townId);
+    const need = Math.ceil((regionX1(townIdx) - regionX0(townIdx)) * world.h / 8);
+    if (!buf || buf.length < need) {
+      const grown = Buffer.alloc(need);
+      if (buf) buf.copy(grown);
+      buf = grown;
+      per.set(townId, buf);
+    }
+    return buf;
+  }
+  function loadSeen(playerId) {
+    if (seenByPlayer.has(playerId)) return;
+    const per = new Map();
+    seenByPlayer.set(playerId, per);
+    for (const row of store.seenOf(playerId)) per.set(row.town_id, Buffer.from(row.bits));
+  }
+  function markSeen(playerId, x, y) {
+    const i = regionOf(x);
+    if (i < 0) return;
+    const buf = seenBuf(playerId, i);
+    const idx = y * (regionX1(i) - regionX0(i)) + (x - regionX0(i));
+    const byte = idx >> 3, bit = 1 << (idx & 7);
+    if (!(buf[byte] & bit)) { buf[byte] |= bit; seenDirty.add(playerId); }
+  }
+  function seenHas(playerId, x, y) {
+    const i = regionOf(x);
+    if (i < 0) return false;
+    const buf = seenBuf(playerId, i);
+    const idx = y * (regionX1(i) - regionX0(i)) + (x - regionX0(i));
+    return !!((buf[idx >> 3] >> (idx & 7)) & 1);
+  }
+  function saveSeen(playerId) {
+    const per = seenByPlayer.get(playerId);
+    if (!per) return;
+    for (const [townId, buf] of per) store.setSeen(playerId, townId, buf);
+    seenDirty.delete(playerId);
+  }
+  function flushSeen() { for (const pid of [...seenDirty]) saveSeen(pid); }
+  // What the welcome hands a returning hero: their whole memory,
+  // base64, keyed by town — the client shades its map from this.
+  function seenWire(playerId) {
+    loadSeen(playerId);
+    const out = {};
+    for (let i = 0; i < world.towns.length; i++) {
+      out[world.towns[i].id] = seenBuf(playerId, i).toString('base64');
+    }
+    return out;
+  }
+  const townWire = () => world.towns.map((t) => [t.cx, t.cy]);
+  const regionWire = () => world.towns.map((t, i) => [regionX0(i), regionX1(i) - regionX0(i)]);
+
+  // The darkness breathes: heroes stamp the ground they stand on and
+  // remember what they see lit; monsters pull the dark back over the
+  // tiles they haunt; lair country drinks light fastest; and every
+  // lit edge is eaten slowly by the dark beyond it. Nothing here ever
+  // harms a soul — the Darkness governs sight, not strength.
+  function darkTick(now) {
+    for (const p of players.values()) {
+      stampLight(p.x, p.y, ringOf(p), now + cfg.presenceLightMs);
+      const hx = Math.floor(p.x), hy = Math.floor(p.y);
+      for (let y = hy - 12; y <= hy + 12; y++)
+        for (let x = hx - 12; x <= hx + 12; x++) {
+          if (x < 0 || y < 0 || x >= world.w || y >= world.h) continue;
+          if (isLitAt(x, y, now)) markSeen(p.id, x, y);
+        }
+    }
+    for (const m of monsters) {
+      if (m.deadUntil > now) continue;
+      const mx = Math.floor(m.x), my = Math.floor(m.y);
+      // Peace belongs to the country, not the beast: any monster
+      // standing in a fallen alpha's zone leaves its light alone,
+      // and country inside a zone is drunk faster by whatever
+      // stands in it.
+      const mz = zoneAt(mx, my) || m.zone;
+      if (alphaPeaceful(mz, now)) continue;
+      const eat = (mz ? 2 : 1) * ERODE_PER_TICK;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = (mx + dx) + ',' + (my + dy);
+        const e = litUntil.get(k);
+        if (e === undefined) continue;
+        if (e - eat <= now) litUntil.delete(k); else litUntil.set(k, e - eat);
+        darkDirty = true;
+      }
+    }
+    for (const [k, e0] of [...litUntil]) {
+      if (e0 <= now) { litUntil.delete(k); darkDirty = true; continue; }
+      const [x, y] = k.split(',').map(Number);
+      const z = zoneAt(x, y);
+      if (z) {
+        if (alphaPeaceful(z, now)) continue; // a fallen alpha's country rests
+        if (e0 - WELL_PER_TICK <= now) litUntil.delete(k); else litUntil.set(k, e0 - WELL_PER_TICK);
+        darkDirty = true;
+      } else if (darkNeighbor(x, y, now)) {
+        if (e0 - CREEP_PER_TICK <= now) litUntil.delete(k); else litUntil.set(k, e0 - CREEP_PER_TICK);
+        darkDirty = true;
+      }
+    }
+  }
+
   // The nearest ready forage source within its gather range, if any.
   function forageNodeNear(p, now) {
     let best = null, bd = Infinity;
@@ -1007,6 +1256,11 @@ function createServer(overrides = {}) {
       moveCdUntil: 0, biteCdUntil: 0, deadUntil: 0, home: pos,
       fx: 0, fy: 1, wdx: 0, wdy: 0, wanderUntil: 0,
       zone: zone || null, alpha: alphaName || null,
+      // A face of its own, fixed for the life of this body: goblins
+      // come spearman, brute, and sneak; wolves grey, black, and
+      // scarred; spiders brown, black, and red-marked; trolls mossy
+      // and rocky. Alphas wear the last and grandest of their kind.
+      variant: alphaName ? (kindIdx === 3 ? 1 : 2) : (kindIdx === 3 ? (Math.random() < 0.5 ? 0 : 1) : (Math.random() * 3) | 0),
     };
     monsters.push(m);
     return m;
@@ -1264,12 +1518,14 @@ function createServer(overrides = {}) {
     }
     rebuildObjects();
     rebuildDerived();
+    rebuildPermLight();
     topUpMonsters();
     ensureZoneMonsters();
     // Everyone online hears of it, and their maps grow with the world.
     const mapMsg = JSON.stringify({
       t: 'map', map: terrain.str, mw: world.w, mh: world.h,
       pl: world.plots.map((pl) => [pl.x, pl.y]), obj: objList,
+      tw: townWire(), rg: regionWire(),
     });
     for (const q of players.values()) {
       if (q.ws.readyState !== 1) continue;
@@ -1528,14 +1784,16 @@ function createServer(overrides = {}) {
     };
     p.fx = fxOf(p);
     p.hp = maxHp(p);
+    loadSeen(playerId);
     players.set(playerId, p);
     ws.send(JSON.stringify({
       t: 'w', id: playerId, map: terrain.str, mw: world.w, mh: world.h,
       pl: world.plots.map((pl) => [pl.x, pl.y]), obj: objList,
+      tw: townWire(), rg: regionWire(), sn: seenWire(playerId),
     }));
     sendInv(p);
     ws.on('message', (data) => onMessage(p, data));
-    ws.on('close', () => { if (players.get(playerId) === p) players.delete(playerId); pulses.delete(playerId); zoneNotes.delete(playerId); });
+    ws.on('close', () => { if (players.get(playerId) === p) players.delete(playerId); pulses.delete(playerId); zoneNotes.delete(playerId); try { saveSeen(playerId); } catch { /* the world is closing; the periodic flush has it */ } });
     ws.on('error', () => { /* close follows */ });
   }
 
@@ -1648,6 +1906,13 @@ function createServer(overrides = {}) {
   // the respawn moment arrives (at the fresh position chosen here).
   function killMonster(p, m, now) {
     const spec = MONSTER_KINDS[m.kind];
+    // The ground where a foe fell stays lit — hours for a common
+    // kill, wider and longer for an alpha. And an alpha's fall buys
+    // its whole country peace: the zone stops drinking light while
+    // it lies dead and for a day's grace after. The stamp is laid
+    // where the body fell, before the body is moved to its return.
+    stampLight(m.x, m.y, m.alpha ? 6 : 4.5, now + cfg.killLightMs);
+    if (m.alpha && m.zone) { alphaPeace[m.zone.name] = now; darkDirty = true; }
     m.deadUntil = now + (m.alpha ? ALPHA_RESPAWN_MS : spec.respawnMs);
     const pos = m.alpha ? alphaSpawnPos(m.zone) : monsterSpawnPos(m.kind, m.zone);
     if (pos) { m.x = pos.x + 0.5; m.y = pos.y + 0.5; m.home = pos; }
@@ -1780,6 +2045,9 @@ function createServer(overrides = {}) {
     if (town) return { kind: 'chest', label: `Open ${town.name}’s community chest`, town };
     const nb = notableNear(p);
     if (nb) return { kind: 'notable', label: `Read the plaque — ${nb.name}`, notable: nb };
+    // The Stone of the Promise: reading is all it offers. No cache,
+    // no claim, no count — the promise is not a mechanic.
+    if (distToTile(p, STONE_POS.x, STONE_POS.y) <= 1.9) return { kind: 'stone', label: 'Read the Stone of the Promise' };
     const fn = forageNodeNear(p, now);
     if (fn) return { kind: 'forage', label: FORAGE[fn.type].verb, node: fn };
     const plotId = plotIdAt(tx, ty);
@@ -1803,6 +2071,7 @@ function createServer(overrides = {}) {
       case 'board': return sendBoard(p);
       case 'chest': return sendChest(p, a.town);
       case 'notable': return readNotable(p, a.notable, now);
+      case 'stone': return sendNote(p, STONE_TEXT);
       case 'forage': {
         const node = a.node;
         if (!node || (forageReady.get(node.x + ',' + node.y) ?? 0) > now) return;
@@ -2218,8 +2487,10 @@ function createServer(overrides = {}) {
       p.wDef ? p.wDef.idx : -1,
       p.swingAt && now - p.swingAt < 400 ? now - p.swingAt : -1,
       CLASS_NAMES.indexOf(p.cls),
+      p.kit ? KIT_WIRE.indexOf(p.kit) : -1,
+      p.aDef ? p.aDef.idx : -1,
     ]);
-    monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100), m.alpha || '']); });
+    monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100), m.alpha || '', m.variant || 0]); });
     for (const pr of projectiles) pj.push([r2(pr.x), r2(pr.y), pr.kind]);
     const fg = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type), (forageReady.get(n.x + ',' + n.y) ?? 0) <= now ? 1 : 0]);
     return {
@@ -2256,12 +2527,37 @@ function createServer(overrides = {}) {
         const dx = e[xi] + off - p.x, dy = e[yi] + off - p.y;
         return dx * dx + dy * dy <= AOI_R2;
       });
-      p.ws.send(JSON.stringify({
+      // The fog, honestly enforced: nothing is sent that stands in
+      // the viewer's own darkness. What you can't see isn't whispered
+      // — a hero is visible wherever their own light falls, a monster
+      // or a forage source only where light reaches it for YOU.
+      const litE = (x, y) => isLitAt(Math.floor(x), Math.floor(y), now);
+      // The viewer's window of stamped light, so their client can
+      // shade the ground truly: recomputed a few times a second,
+      // sent only when it changes.
+      p.ltTick = (p.ltTick || 0) + 1;
+      let ltMsg;
+      if (p.ltTick % 5 === 0 || !p.ltKey) {
+        const LW = 51, LH = 39;
+        const ox = Math.max(0, Math.min(world.w - LW, Math.floor(p.x) - (LW >> 1)));
+        const oy = Math.max(0, Math.min(world.h - LH, Math.floor(p.y) - (LH >> 1)));
+        const bytes = Buffer.alloc(Math.ceil(LW * LH / 8));
+        for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+          if (!stampLitAt(ox + x, oy + y, now)) continue;
+          const i = y * LW + x;
+          bytes[i >> 3] |= 1 << (i & 7);
+        }
+        const b64 = bytes.toString('base64');
+        const key = ox + ',' + oy + ':' + b64;
+        if (key !== p.ltKey) { p.ltKey = key; ltMsg = [ox, oy, LW, LH, b64]; }
+      }
+      const out = {
         ...base,
-        ps: near(base.ps, 3, 4, 0),
-        ms: near(base.ms, 2, 3, 0),
-        pj: near(base.pj, 0, 1, 0),
-        fg: near(base.fg, 0, 1, 0.5),
+        ps: near(base.ps, 3, 4, 0).filter((e) => litE(e[3], e[4])),
+        ms: near(base.ms, 2, 3, 0).filter((e) => litE(e[2], e[3])),
+        pj: near(base.pj, 0, 1, 0).filter((e) => litE(e[0], e[1])),
+        fg: near(base.fg, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now)),
+        or: base.or.filter((e) => isLitAt(e[0], e[1], now)),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
           rn: p.renown, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
@@ -2270,9 +2566,20 @@ function createServer(overrides = {}) {
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
           prompt: act ? [act.kind, act.label] : null,
         },
-      }));
+      };
+      if (ltMsg) out.lt = ltMsg;
+      p.ws.send(JSON.stringify(out));
     }
   }, TICK_MS);
+
+  // The darkness breathes on its own slow clock, and what it changes
+  // is written down on a slower one still.
+  const darkTimer = setInterval(() => {
+    const now = Date.now();
+    darkTick(now);
+    if (darkDirty && now - lastDarkSave > 30_000) { persistDark(); lastDarkSave = now; }
+    if (now - lastSeenSave > 60_000) { flushSeen(); lastSeenSave = now; }
+  }, cfg.darkTickMs);
 
   const pulseTimer = setInterval(() => {
     const now = Date.now();
@@ -2282,6 +2589,9 @@ function createServer(overrides = {}) {
   function close() {
     clearInterval(tickTimer);
     clearInterval(pulseTimer);
+    clearInterval(darkTimer);
+    persistDark();
+    flushSeen();
     for (const p of players.values()) { try { p.ws.terminate(); } catch { /* gone */ } }
     try { server.closeAllConnections?.(); } catch { /* older node */ }
     return new Promise((resolve) => { server.close(() => { try { store.close(); } catch { /* already closed */ } resolve(); }); });
@@ -2296,6 +2606,13 @@ function createServer(overrides = {}) {
       forageNodes, forageReady,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
       project: () => project,
+      STONE_POS,
+      dark: {
+        isLitAt: (x, y, now) => isLitAt(x, y, now ?? Date.now()),
+        stamp: (x, y, radius, durMs, now) => stampLight(x + 0.5, y + 0.5, radius, (now ?? Date.now()) + durMs),
+        tickDark: (now) => darkTick(now ?? Date.now()),
+        litUntil, alphaPeace, seenHas, ringOf,
+      },
     },
   };
 }
@@ -2310,6 +2627,10 @@ if (require.main === module) {
     pulseTimeoutMs: Number(process.env.PULSE_TIMEOUT_MS || PULSE_TIMEOUT_MS),
     growMs: Number(process.env.GROW_MS || 30 * 3600_000),
     ripenMs: Number(process.env.ORCHARD_RIPEN_MS || 15 * 60_000),
+    darkTickMs: Number(process.env.DARK_TICK_MS || DARK_TICK_MS),
+    presenceLightMs: Number(process.env.PRESENCE_LIGHT_MS || PRESENCE_LIGHT_MS),
+    killLightMs: Number(process.env.KILL_LIGHT_MS || KILL_LIGHT_MS),
+    alphaPeaceMs: Number(process.env.ALPHA_PEACE_MS || ALPHA_PEACE_MS),
     authorCredIds: (process.env.AUTHOR_CREDENTIAL_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
   });
   handle.server.listen(port, () => {
