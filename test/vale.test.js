@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  makeCredential, buildAssertion, post, registerPlayer,
+  makeCredential, buildAssertion, post, registerPlayer, enterPlayer,
   tryConnect, waitFor, startTestServer,
 } = require('./helper');
 const { b64uDecode, b64uEncode } = require('../lib/b64u');
@@ -25,6 +25,35 @@ async function joinPlayer(handle, base, wsBase, cred, name, cls = 'wayfarer') {
   return { conn, p };
 }
 const latestState = (conn) => [...conn.msgs].reverse().find((m) => m.t === 's');
+
+// Stand the player in gather range of a forage node of `type`, with
+// every other source in the Vale put to rest, so Use can only mean
+// this one. Returns the node.
+function standAtNode(handle, p, type) {
+  const node = handle.internals.forageNodes.find((n) => n.type === type);
+  assert.ok(node, 'a forage node of type ' + type + ' exists');
+  for (const k of handle.internals.forageReady.keys()) {
+    handle.internals.forageReady.set(k, Date.now() + 3_600_000);
+  }
+  handle.internals.forageReady.set(node.x + ',' + node.y, 0); // this one is ready
+  const { tileAt } = handle.internals;
+  const FLOOR_TILES = ['.', 'd', 'f', 'h', '=', 'S', 'p', 'w'];
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    const x = node.x + dx, y = node.y + dy;
+    if (FLOOR_TILES.includes(tileAt(x, y))) { Object.assign(p, { x: x + 0.5, y: y + 0.5 }); return node; }
+  }
+  throw new Error('no floor beside the ' + type + ' node');
+}
+
+// Gather one lot of seeds of `type` on the real path: walk (well,
+// stand) at a wild source and use your hands.
+async function forageOnce(handle, conn, p, type) {
+  standAtNode(handle, p, type);
+  await sleep(300); // act cooldown
+  const before = handle.store.seedsOf(p.id)[type];
+  act(conn);
+  await waitFor(() => handle.store.seedsOf(p.id)[type] > before);
+}
 
 test('homesteads: one plot per player, and an owned plot cannot be taken', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
@@ -58,12 +87,17 @@ test('plants grow on wall-clock timestamps: seed → sprout → grown → harves
   Object.assign(a.p, plotCenter(2));
   act(a.conn); // claim
   await waitFor(() => handle.store.homesteadByOwner(a.p.id));
+  // Seeds are found, not given: gather garden seeds at a berry bush first.
+  await forageOnce(handle, a.conn, a.p, 'garden');
+  Object.assign(a.p, plotCenter(2));
   await sleep(300);
   a.conn.ws.send(JSON.stringify({ t: 'seed', pt: 'garden' }));
-  act(a.conn); // plant a garden row on the tile underfoot
+  const seedsBefore = handle.store.seedsOf(a.p.id).garden;
+  act(a.conn); // plant a garden row on the tile underfoot — spends the seed
   await waitFor(() => handle.store.plantingsByPlot(2).length === 1);
   const planting = handle.store.plantingsByPlot(2)[0];
   assert.equal(planting.type, 'garden');
+  assert.equal(handle.store.seedsOf(a.p.id).garden, seedsBefore - 1, 'planting spent exactly one found seed');
   // Stage comes from the stored timestamp, not from play time.
   assert.equal(handle.internals.stageOf(planting, Date.now()), 0);
   assert.equal(handle.internals.stageOf(planting, planting.planted_at + 70), 1);
@@ -92,6 +126,9 @@ test('watering a neighbor’s plant is a kindness the Vale remembers', async (t)
   Object.assign(a.p, plotCenter(3));
   act(a.conn);
   await waitFor(() => handle.store.homesteadByOwner(a.p.id));
+  // An acorn from beneath a great oak is the sapling's seed.
+  await forageOnce(handle, a.conn, a.p, 'sapling');
+  Object.assign(a.p, plotCenter(3));
   await sleep(300);
   act(a.conn); // plant a sapling (default seed) underfoot
   await waitFor(() => handle.store.plantingsByPlot(3).length === 1);
@@ -213,6 +250,87 @@ test('notice board: submissions start pending, never display until the author ap
   assert.equal(after.ads[0].text, 'Fresh pies at the green, Saturdays');
   assert.equal(after.ads[0].by, 'Sponsor');
   a.conn.ws.close();
+});
+
+test('nothing grows from nothing: an empty pouch cannot plant', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Emptyhand');
+  Object.assign(a.p, plotCenter(4));
+  act(a.conn); // claim
+  await waitFor(() => handle.store.homesteadByOwner(a.p.id));
+  await sleep(300);
+  act(a.conn); // try to plant with an empty pouch
+  await sleep(400);
+  assert.equal(handle.store.plantingsByPlot(4).length, 0, 'no planting appeared from nothing');
+  assert.deepEqual(handle.store.seedsOf(a.p.id), { sapling: 0, garden: 0, flowers: 0 });
+  // …and the prompt itself says what is needed and where it grows.
+  await waitFor(() => {
+    const s = latestState(a.conn);
+    return s?.me.prompt && /needs an acorn/.test(s.me.prompt[1]);
+  });
+  a.conn.ws.close();
+});
+
+test('forage: a gathered source rests, then regrows on wall-clock time', async (t) => {
+  const regrow = { garden: 500, flowers: 500, sapling: 500 };
+  const { handle, base, wsBase } = await startTestServer({ forageRegrowMs: regrow });
+  t.after(() => handle.close());
+  const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Forager');
+  const node = standAtNode(handle, a.p, 'garden');
+  await sleep(300);
+  act(a.conn); // gather
+  await waitFor(() => handle.store.seedsOf(a.p.id).garden >= 1);
+  const afterFirst = handle.store.seedsOf(a.p.id).garden;
+  await sleep(300);
+  act(a.conn); // the bush is bare now — nothing more to take
+  await sleep(400);
+  assert.equal(handle.store.seedsOf(a.p.id).garden, afterFirst, 'a resting source gives nothing');
+  // Wall-clock passes; the bush bears again.
+  await waitFor(() => (handle.internals.forageReady.get(node.x + ',' + node.y) ?? Infinity) <= Date.now(), 3000);
+  await sleep(300);
+  act(a.conn);
+  await waitFor(() => handle.store.seedsOf(a.p.id).garden > afterFirst);
+  a.conn.ws.close();
+});
+
+test('loot: the cave troll always drops seeds for whoever fells it', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Trollbane', 'warden');
+  const troll = handle.internals.monsters.find((m) => m.kind === 3);
+  assert.ok(troll, 'a cave troll haunts the Vale');
+  troll.x = a.p.x + 1; troll.y = a.p.y; troll.hp = 1;
+  troll.moveCdUntil = Date.now() + 100_000;
+  troll.biteCdUntil = Date.now() + 100_000;
+  a.p.face = { x: 1, y: 0 };
+  a.conn.ws.send(JSON.stringify({ t: 'hit' }));
+  await waitFor(() => {
+    const s = handle.store.seedsOf(a.p.id);
+    return s.sapling + s.garden + s.flowers >= 2;
+  });
+  a.conn.ws.close();
+});
+
+test('the seed pouch persists across visits', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const a = await joinPlayer(handle, base, wsBase, cred, 'Keeper');
+  await forageOnce(handle, a.conn, a.p, 'flowers');
+  const kept = handle.store.seedsOf(a.p.id).flowers;
+  assert.ok(kept >= 1);
+  a.conn.ws.close();
+  await waitFor(() => handle.internals.players.size === 0);
+  // Return on a fresh ticket, as a returning player does.
+  const ticket = await enterPlayer(base, cred);
+  const conn2 = await tryConnect(wsBase, ticket);
+  assert.equal(conn2.opened, true);
+  await waitFor(() => {
+    const s = [...conn2.msgs].reverse().find((m) => m.t === 's');
+    return s && s.me.sd[2] === kept; // sd = [sapling, garden, flowers]
+  });
+  conn2.ws.close();
 });
 
 test('author console: a player’s passkey is not the author’s', async (t) => {

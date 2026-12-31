@@ -66,12 +66,30 @@ const ARMOR = [
 // kind index is the wire order: 0 goblin, 1 great wolf, 2 forest spider, 3 cave troll
 // spd is tiles per second (actors now glide on float positions).
 const MONSTER_KINDS = [
-  { name: 'goblin',        hp: 20,  atk: 4,  def: 0, xp: 5,   spd: 3.2, aggro: 4, drop: 0.30, maxTier: 2, respawnMs: 90_000,  count: 5 },
-  { name: 'great wolf',    hp: 16,  atk: 6,  def: 0, xp: 6,   spd: 4.6, aggro: 5, drop: 0.30, maxTier: 2, respawnMs: 120_000, count: 3 },
-  { name: 'forest spider', hp: 26,  atk: 7,  def: 1, xp: 8,   spd: 3.2, aggro: 4, drop: 0.38, maxTier: 3, respawnMs: 120_000, count: 3 },
-  { name: 'cave troll',    hp: 130, atk: 14, def: 3, xp: 25,  spd: 2.5, aggro: 6, drop: 1.0,  maxTier: 3, respawnMs: 180_000, count: 1 },
+  { name: 'goblin',        hp: 20,  atk: 4,  def: 0, xp: 5,   spd: 3.2, aggro: 4, drop: 0.30, maxTier: 2, respawnMs: 90_000,  count: 18, seedDrop: 0.35, seedType: 'garden' },
+  { name: 'great wolf',    hp: 16,  atk: 6,  def: 0, xp: 6,   spd: 4.6, aggro: 5, drop: 0.30, maxTier: 2, respawnMs: 120_000, count: 11, seedDrop: 0.30, seedType: 'sapling' },
+  { name: 'forest spider', hp: 26,  atk: 7,  def: 1, xp: 8,   spd: 3.2, aggro: 4, drop: 0.38, maxTier: 3, respawnMs: 120_000, count: 10, seedDrop: 0.40, seedType: 'flowers' },
+  { name: 'cave troll',    hp: 130, atk: 14, def: 3, xp: 25,  spd: 2.5, aggro: 6, drop: 1.0,  maxTier: 3, respawnMs: 180_000, count: 2,  seedDrop: 1.0,  seedType: null },
 ];
 const PLANT_TYPES = ['sapling', 'garden', 'flowers'];
+// Forage — every seed in the Vale is found, never given. Berry bushes
+// bear garden seeds, wildflower patches hold flower seeds, and the
+// great oaks drop the acorns that grow into saplings. A gathered source
+// rests (regrows) on a wall-clock timer before it can be gathered again.
+const FORAGE = {
+  garden:  { tile: 'b', range: 1.9,  regrowMs: 12 * 60_000, label: 'berry bush',       verb: 'Gather garden seeds' },
+  flowers: { tile: 'w', range: 1.35, regrowMs: 8 * 60_000,  label: 'wildflower patch', verb: 'Gather flower seeds' },
+  sapling: { tile: 'O', range: 1.9,  regrowMs: 10 * 60_000, label: 'great oak',        verb: 'Gather fallen acorns' },
+};
+const FORAGE_TYPES = ['garden', 'flowers', 'sapling']; // wire order in the fg feed
+const SEED_NOUN = { sapling: ['acorn', 'acorns'], garden: ['garden seed', 'garden seeds'], flowers: ['flower seed', 'flower seeds'] };
+const SEED_NEED = { sapling: 'an acorn', garden: 'a garden seed', flowers: 'a flower seed' };
+const SEED_WHERE = {
+  sapling: 'Oaks drop them — look for fallen acorns beneath the great oaks.',
+  garden: 'Berry bushes in the wilds are heavy with them.',
+  flowers: 'Wildflower patches in the meadows hold them.',
+};
+const PLANT_LABEL = { sapling: 'a sapling', garden: 'a garden row', flowers: 'flowers' };
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
 const MAX_PLANTS_PER_PLOT = 12;
 const PROJECT = { key: 'barn', goal: 30 }; // "Raise the harvest barn"
@@ -127,7 +145,10 @@ function mulberry32(seed) {
 //   '~' river   '=' stone bridge   'B' burrow home   'S' standing stone
 //   'G' fellowship gate   'M' material pile   'N' barn site   'n' barn (built)
 //   'P' notice board
-const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p']);
+//   'O' great oak (forage: acorns)   'b' berry bush (forage: garden seeds)
+//   'w' wildflower patch (floor; forage: flower seeds)
+//   'e' hedgerow   'r' boulder   'c' crates — solid dressing
+const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
 
 function generateTerrain() {
   const rnd = mulberry32(20261230);
@@ -190,6 +211,46 @@ function generateTerrain() {
   for (let y = BARN_RECT.y0; y <= BARN_RECT.y1; y++) for (let x = BARN_RECT.x0; x <= BARN_RECT.x1; x++) set(x, y, 'N');
   set(PILE_POS.x, PILE_POS.y, 'M');
   set(BOARD_POS.x, BOARD_POS.y, 'P');
+  // -- Dressing pass ------------------------------------------------------
+  // A separate seed stream laid over the finished world, so the Vale's
+  // bones (forest, river, plots, works) never move: a fuller Vale —
+  // more trees and boulders, hedge rows, crates by the works — and the
+  // forage sources the seed economy lives on. Only open ground is ever
+  // replaced, and never on paths, plots, the green, or the hollow road.
+  {
+    const d = mulberry32(777001);
+    const inPlot = (x, y) => PLOT_ANCHORS.some(([ax, ay]) => x >= ax && x < ax + PLOT_W && y >= ay && y < ay + PLOT_H);
+    const chebV = (x, y) => Math.max(Math.abs(x - VILLAGE.x), Math.abs(y - VILLAGE.y));
+    const open = (x, y) => x >= 2 && y >= 2 && x < WORLD_W - 2 && y < WORLD_H - 2
+      && g[y][x] === '.' && !inPlot(x, y) && chebV(x, y) > 3 && x !== 47;
+    const hedge = (x, y) => { if (open(x, y)) set(x, y, 'e'); };
+    for (let x = 18; x <= 22; x++) hedge(x, 26); // north of the green
+    for (let x = 18; x <= 23; x++) hedge(x, 23); // by the burrow homes
+    for (const y of [38, 40, 42, 46]) hedge(33, y); // the orchard's west edge
+    for (const x of [8, 10, 12, 14, 16, 40, 41, 42, 43, 44]) hedge(x, 32); // south of the high street
+    for (const [x, y] of [[31, 24], [31, 23], [20, 24], [37, 27]]) if (open(x, y)) set(x, y, 'c');
+    const scatter = (n, ch, okFn) => {
+      let placed = 0, tries = 0;
+      while (placed < n && tries++ < n * 80) {
+        const x = 3 + Math.floor(d() * 58), y = 3 + Math.floor(d() * 58);
+        if (okFn(x, y)) { set(x, y, ch); placed++; }
+      }
+    };
+    scatter(80, 'T', (x, y) => open(x, y)); // a fuller canopy over the open Vale
+    scatter(22, 'r', (x, y) => open(x, y) && (x >= 46 || chebV(x, y) > 14)); // boulders in the far fields
+    scatter(14, 'b', (x, y) => open(x, y) && chebV(x, y) >= 6 && chebV(x, y) <= 30); // berry bushes in the wilds
+    scatter(16, 'w', (x, y) => x >= 2 && y >= 2 && x < WORLD_W - 2 && y < WORLD_H - 2
+      && g[y][x] === '.' && !inPlot(x, y) && chebV(x, y) > 2 && x !== 47); // wildflower patches in the meadows
+    // Great oaks: some of the Vale's ordinary trees, chosen by the stream.
+    let oaks = 0, tries = 0;
+    while (oaks < 14 && tries++ < 4000) {
+      const x = 3 + Math.floor(d() * 58), y = 3 + Math.floor(d() * 58);
+      if (g[y][x] !== 'T') continue;
+      if (x >= 53) continue; // the nook's wall keeps its own trees
+      if (x <= 24 && y >= 40) continue; // the dark forest keeps its own
+      set(x, y, 'O'); oaks++;
+    }
+  }
   return { grid: g, str: g.map((r) => r.join('')).join('') };
 }
 
@@ -210,6 +271,7 @@ function createServer(overrides = {}) {
     waterBonusMs: overrides.waterBonusMs ?? 6 * 3600_000,
     waterCooldownMs: overrides.waterCooldownMs ?? 8 * 3600_000,
     ripenMs: overrides.ripenMs ?? 15 * 60_000, // orchard fruit ripens again
+    forageRegrowMs: overrides.forageRegrowMs ?? { garden: FORAGE.garden.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs },
     authorCredIds: overrides.authorCredIds ?? [],
     projectGoal: overrides.projectGoal ?? PROJECT.goal,
   };
@@ -235,6 +297,30 @@ function createServer(overrides = {}) {
   {
     const t0 = Date.now();
     for (const t of orchardTiles) ripeAt.set(t.x + ',' + t.y, t0 + Math.random() * cfg.ripenMs);
+  }
+
+  // Forage nodes: every berry bush, wildflower patch, and great oak in
+  // the terrain is a seed source. Readiness is a wall-clock timestamp
+  // per node; a gathered source rests until its regrow moment.
+  const forageNodes = [];
+  for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
+    const t = terrain.grid[y][x];
+    for (const type of FORAGE_TYPES) if (FORAGE[type].tile === t) forageNodes.push({ x, y, type });
+  }
+  const forageReady = new Map();
+  {
+    const t0 = Date.now();
+    for (const n of forageNodes) forageReady.set(n.x + ',' + n.y, t0 + Math.random() * 20_000);
+  }
+  // The nearest ready forage source within its gather range, if any.
+  function forageNodeNear(p, now) {
+    let best = null, bd = Infinity;
+    for (const n of forageNodes) {
+      if ((forageReady.get(n.x + ',' + n.y) ?? 0) > now) continue;
+      const d = distToTile(p, n.x, n.y);
+      if (d <= FORAGE[n.type].range && d < bd) { bd = d; best = n; }
+    }
+    return best;
   }
 
   // Growth stage from stored timestamps: 0 seed, 1 sprout, 2 grown.
@@ -318,15 +404,31 @@ function createServer(overrides = {}) {
     return { ...VILLAGE };
   }
 
+  // The village and the homestead ring are a spawn-safe zone: nothing
+  // hostile appears within reach of the green, nor on a homestead or
+  // its apron. The wilds beyond are well stocked — the Vale outside
+  // the town is not a safe place, and was never meant to be.
+  const SAFE_R = 6;
+  const nearPlot = (x, y) => PLOT_ANCHORS.some(([ax, ay]) =>
+    x >= ax - 1 && x < ax + PLOT_W + 1 && y >= ay - 1 && y < ay + PLOT_H + 1);
+  let trollFlip = 0;
   function monsterSpawnPos(kindIdx) {
-    for (let tries = 0; tries < 300; tries++) {
+    for (let tries = 0; tries < 400; tries++) {
       let x, y;
-      if (kindIdx === 3) { x = 57; y = 14; } // the troll keeps to its nook
-      else if (kindIdx === 2) { x = 4 + Math.floor(Math.random() * 16); y = 43 + Math.floor(Math.random() * 17); } // spiders in the forest
-      else { x = 3 + Math.floor(Math.random() * 58); y = 3 + Math.floor(Math.random() * 58); }
+      if (kindIdx === 3) { const h = [[56, 12], [58, 16]][trollFlip++ % 2]; x = h[0]; y = h[1]; } // the trolls keep to their nook
+      else if (kindIdx === 2) { // spiders: the dark forest, and the east woods
+        if (Math.random() < 0.6) { x = 4 + Math.floor(Math.random() * 16); y = 43 + Math.floor(Math.random() * 17); }
+        else { x = 48 + Math.floor(Math.random() * 13); y = 4 + Math.floor(Math.random() * 56); }
+      } else if (kindIdx === 1) { // wolves: the outer wilds — edges and far fields only
+        x = 3 + Math.floor(Math.random() * 58); y = 3 + Math.floor(Math.random() * 58);
+        if (cheb(x, y, VILLAGE.x, VILLAGE.y) < 13) continue;
+      } else { // goblins: the wilds at large, kept off the village's doorstep
+        x = 3 + Math.floor(Math.random() * 58); y = 3 + Math.floor(Math.random() * 58);
+        if (cheb(x, y, VILLAGE.x, VILLAGE.y) < 9) continue;
+      }
       if (!FLOOR.has(tileAt(x, y))) continue;
-      if (plotIdAt(x, y) >= 0) continue; // monsters do not spawn on homesteads
-      if (cheb(x, y, VILLAGE.x, VILLAGE.y) <= 5) continue;
+      if (plotIdAt(x, y) >= 0 || nearPlot(x, y)) continue; // homesteads stay safe
+      if (cheb(x, y, VILLAGE.x, VILLAGE.y) <= SAFE_R) continue;
       if (kindIdx !== 3 && inNook(x, y)) continue;
       return { x, y };
     }
@@ -572,7 +674,8 @@ function createServer(overrides = {}) {
       x: pos.x + 0.5, y: pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
       input: { x: 0, y: 0 }, lastMvAt: Date.now(),
       atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0,
-      seed: 'sapling', carry: false, plotId: hs ? hs.plot_id : -1, ws,
+      seed: 'sapling', seeds: store.seedsOf(playerId),
+      carry: false, plotId: hs ? hs.plot_id : -1, ws,
     };
     p.hp = maxHp(p);
     players.set(playerId, p);
@@ -643,6 +746,14 @@ function createServer(overrides = {}) {
     if (pos) { target.x = pos.x + 0.5; target.y = pos.y + 0.5; target.home = pos; }
     awardStanding(p, spec.xp, now);
     const cls = CLASSES[p.cls];
+    // A nuisance driven off sometimes drops a seed it was carrying —
+    // the wilds provide, for those who walk them.
+    if (spec.seedDrop && Math.random() < spec.seedDrop * cls.luck) {
+      const type = spec.seedType || PLANT_TYPES[Math.floor(Math.random() * PLANT_TYPES.length)];
+      const n = target.kind === 3 ? 2 : 1;
+      p.seeds[type] = store.addSeed(p.id, type, n);
+      sendNote(p, `The ${spec.name} dropped ${n > 1 ? `${n} ${SEED_NOUN[type][1]}` : SEED_NEED[type]}.`);
+    }
     if (Math.random() < spec.drop * cls.luck) {
       let tier = 1;
       const upgradeP = cls.luck > 1 ? 0.5 : 0.35;
@@ -676,7 +787,13 @@ function createServer(overrides = {}) {
       if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) {
         return { kind: 'note', label: 'This plot is full', note: 'This plot is full — harvest something first.' };
       }
-      return { kind: 'plant', label: 'Plant a ' + p.seed };
+      if (p.seeds[p.seed] <= 0) {
+        return {
+          kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} — needs ${SEED_NEED[p.seed]}`,
+          note: `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`,
+        };
+      }
+      return { kind: 'plant', label: 'Plant ' + PLANT_LABEL[p.seed] };
     }
     // A neighbor's plot: watering is the kindness the Vale remembers.
     if (planting) {
@@ -693,6 +810,8 @@ function createServer(overrides = {}) {
   function currentAction(p, now) {
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
     if (distToTile(p, BOARD_POS.x, BOARD_POS.y) <= 1.75) return { kind: 'board', label: 'Read the notice board' };
+    const fn = forageNodeNear(p, now);
+    if (fn) return { kind: 'forage', label: FORAGE[fn.type].verb, node: fn };
     const plotId = plotIdAt(tx, ty);
     if (plotId >= 0) return plotAction(p, plotId, tx, ty, now);
     if (p.carry && nearTileType(p, 'N', 1.8)) return { kind: 'site', label: 'Lay the bundle at the barn' };
@@ -722,6 +841,15 @@ function createServer(overrides = {}) {
     const tx = Math.floor(p.x), ty = Math.floor(p.y);
     switch (a.kind) {
       case 'board': return sendBoard(p);
+      case 'forage': {
+        const node = a.node;
+        if (!node || (forageReady.get(node.x + ',' + node.y) ?? 0) > now) return;
+        const n = 1 + (Math.random() < 0.35 * CLASSES[p.cls].luck ? 1 : 0);
+        forageReady.set(node.x + ',' + node.y, now + cfg.forageRegrowMs[node.type]);
+        p.seeds[node.type] = store.addSeed(p.id, node.type, n);
+        awardStanding(p, 3, now);
+        return sendNote(p, `You gather ${n} ${SEED_NOUN[node.type][n > 1 ? 1 : 0]} from the ${FORAGE[node.type].label}.`);
+      }
       case 'claim': {
         const plotId = plotIdAt(tx, ty);
         store.claimPlot(plotId, p.id);
@@ -730,6 +858,10 @@ function createServer(overrides = {}) {
       }
       case 'plant': {
         const plotId = plotIdAt(tx, ty);
+        if (!store.takeSeed(p.id, p.seed)) {
+          return sendNote(p, `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`);
+        }
+        p.seeds = store.seedsOf(p.id);
         store.addPlanting(plotId, tx, ty, p.seed, now);
         awardStanding(p, 10, now);
         return sendNote(p, 'Planted. It grows on real days, even while you are gone.');
@@ -898,6 +1030,14 @@ function createServer(overrides = {}) {
         }
         vx = m.wdx * spec.spd * 0.45;
         vy = m.wdy * spec.spd * 0.45;
+        // A wanderer that has drifted to the green's edge turns back:
+        // nothing camps the place where the fallen wake.
+        const away = Math.max(Math.abs(m.x - (VILLAGE.x + 0.5)), Math.abs(m.y - (VILLAGE.y + 0.5)));
+        if (away <= 3.5) {
+          const dx = m.x - (VILLAGE.x + 0.5), dy = m.y - (VILLAGE.y + 0.5);
+          const L = Math.hypot(dx, dy) || 1;
+          vx = (dx / L) * spec.spd * 0.45; vy = (dy / L) * spec.spd * 0.45;
+        }
       }
       if (vx || vy) {
         const r = m.kind === 3 ? 0.45 : 0.3;
@@ -969,8 +1109,9 @@ function createServer(overrides = {}) {
     const ps = [], ms = [];
     for (const p of players.values()) ps.push([p.id, p.name, p.color, r2(p.x), r2(p.y), p.level, Math.max(0, Math.ceil((p.hp / maxHp(p)) * 100)), faceIdxOf(p.face.x, p.face.y)]);
     monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100)]); });
+    const fg = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type), (forageReady.get(n.x + ',' + n.y) ?? 0) <= now ? 1 : 0]);
     return {
-      t: 's', ps, ms, or: ripe, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
+      t: 's', ps, ms, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
       st: gate.stones || [0, 0], hs,
       pr: { p: project.progress, g: project.goal, d: project.done_at ? 1 : 0, by: contribCache.names },
     };
@@ -991,15 +1132,28 @@ function createServer(overrides = {}) {
     tickOrchard(now);
     tickPlayers(now);
     const base = buildState(now);
+    // Area of interest: each player receives only the folk, monsters,
+    // and forage within ~24 tiles of where they stand. The world's
+    // shared facts — standings, homesteads, the village work, the
+    // orchard's ripening — still flow to everyone, whole.
+    const AOI_R2 = 24 * 24;
     for (const p of players.values()) {
       if (p.ws.readyState !== 1) continue;
       const act = currentAction(p, now);
+      const near = (arr, xi, yi, off) => arr.filter((e) => {
+        const dx = e[xi] + off - p.x, dy = e[yi] + off - p.y;
+        return dx * dx + dy * dy <= AOI_R2;
+      });
       p.ws.send(JSON.stringify({
         ...base,
+        ps: near(base.ps, 3, 4, 0),
+        ms: near(base.ms, 2, 3, 0),
+        fg: near(base.fg, 0, 1, 0.5),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: xpNeed(p.level),
           rn: p.renown, ac: p.acorns, w: p.weaponTier, a: p.armorTier, cls: p.cls,
           plot: p.plotId, carry: p.carry ? 1 : 0,
+          sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers],
           prompt: act ? [act.kind, act.label] : null,
         },
       }));
@@ -1025,6 +1179,7 @@ function createServer(overrides = {}) {
     internals: {
       players, monsters, gate, pulses, tickets, pending, terrain, tileAt, passable,
       maxHp, effAtk, effDef, stageOf, plotIdAt, orchardTiles, ripeAt,
+      forageNodes, forageReady,
       project: () => project,
     },
   };
@@ -1049,6 +1204,7 @@ if (require.main === module) {
 
 module.exports = {
   createServer, generateTerrain, CLASSES, WEAPONS, ARMOR, MONSTER_KINDS,
-  PLANT_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
+  PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
+  FLOOR, VILLAGE, PLOT_W, PLOT_H,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
 };

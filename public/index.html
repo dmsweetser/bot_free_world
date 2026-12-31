@@ -10,12 +10,31 @@ button.on{background:#8a6d1f}
 input,select{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-radius:6px;padding:6px 8px;font:inherit}
 .small{font-size:12px;color:#b9bfae}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center}
-/* ---- the gate (entry screen) ---- */
-#gate{max-width:640px;margin:0 auto;padding:18px 14px 30px}
-#gate h1{font-size:22px;margin:6px 0 2px}
+/* ---- the gate (entry screen): a storybook's first page ---- */
+#gate{max-width:660px;margin:0 auto;padding:16px 12px 34px}
+#gateArt{width:100%;height:auto;display:block;border-radius:12px 12px 0 0;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.sheet{background:linear-gradient(180deg,#f7f0da,#eee0ba);color:#33270f;border:1px solid #a8873c;border-top:none;border-radius:0 0 12px 12px;padding:16px 18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#gate h1{font-family:Georgia,'Times New Roman',serif;font-size:28px;letter-spacing:.01em;margin:0 0 0;text-align:center;color:#33270f}
+#gate .sub{font-family:Georgia,'Times New Roman',serif;font-style:italic;text-align:center;color:#6d5c33;margin:1px 0 8px}
+.sheet .small{color:#6d5c33}
+.sheet input{background:#fffdf4;color:#33270f;border:1px solid #a8873c}
+.sheet button{background:#37503a;color:#f3ecd9;border-color:#2c442e}
+.sheet button:hover{background:#446549}
 #disc{border:1px solid #8a6d1f;background:#2b2413;border-radius:8px;padding:10px 12px;margin:12px 0}
 #disc b{font-size:16px;color:#ffd23e}
-#err{color:#ff9d8a;min-height:18px}
+#err{color:#b03a26;min-height:18px}
+.fld{display:block;margin:11px 0;font-family:Georgia,serif;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:#6d5c33}
+.fld input{margin-top:4px;text-transform:none;letter-spacing:0}
+.sw{display:inline-block;width:30px;height:30px;border-radius:50%;border:2px solid rgba(51,39,15,.4);margin:3px 2px;padding:0;cursor:pointer}
+.sheet .sw.on{border-color:#8a6d1f;box-shadow:0 0 0 3px rgba(138,109,31,.45)}
+.clsgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px}
+button.clscard{background:#fffdf4;border:1px solid #a8873c;border-radius:10px;padding:8px;text-align:left;color:#33270f;font:14px/1.35 system-ui,sans-serif;letter-spacing:0;text-transform:none}
+button.clscard:hover{background:#fdf6df}
+button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px rgba(138,109,31,.4)}
+.clscard canvas{float:left;margin-right:9px}
+.clscard b{display:block;font-size:14.5px}
+.clscard span{font-size:12px;color:#6d5c33}
+@media (max-width:520px){.clsgrid{grid-template-columns:1fr}}
 /* ---- the game shell ---- */
 #game{position:fixed;inset:0;overflow:hidden;background:#20331c}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
@@ -34,9 +53,10 @@ input,select{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-ra
 #note{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:6;max-width:88vw;text-align:center;color:#ffe9a8;font-size:14.5px;text-shadow:0 1px 4px #000,0 0 2px #000;pointer-events:none;transition:opacity .6s}
 #prompt{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;background:rgba(14,22,12,.86);border:1px solid rgba(255,210,62,.5);color:#fff;padding:8px 16px;border-radius:999px;font-size:14.5px;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #promptKey{color:#ffd23e;font-weight:700;margin-left:8px}
-body.touch #prompt{bottom:100px}
-body.touch #note{bottom:156px}
-#joy{position:fixed;width:124px;height:124px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,30,18,.28);display:none;z-index:7;pointer-events:none;transform:translate(-50%,-50%)}
+body.touch #prompt{bottom:152px}
+body.touch #note{bottom:208px}
+#joy{position:fixed;left:14px;bottom:16px;width:124px;height:124px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,30,18,.28);display:none;z-index:7;pointer-events:none}
+body.touch #joy{display:block}
 #knob{position:absolute;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.38);border:2px solid rgba(255,255,255,.55);left:50%;top:50%;transform:translate(-50%,-50%)}
 #btns{position:absolute;right:14px;bottom:16px;display:none;gap:12px;z-index:7;align-items:flex-end}
 body.touch #btns{display:flex}
@@ -62,24 +82,34 @@ body.touch #btns{display:flex}
 </style>
 
 <div id="gate">
-<h1>Bot-Free World — the Vale</h1>
-<div class="small">A small vale that remembers you. Entry — and staying — requires a passkey with user verification: a present human, or no one.</div>
+<canvas id="gateArt" width="660" height="190"></canvas>
+<div class="sheet">
+<h1>Bot-Free World</h1>
+<div class="sub">— the Vale —</div>
+<div class="small" style="text-align:center">A small vale that remembers you. Entry — and staying — requires a passkey with user verification: a present human, or no one.</div>
 <div id="disc"><b>Built by AI. Unplayable by AI.</b><br>
 An AI wrote every line of this world — and no AI can set foot in it. Getting in takes a passkey and a living human's fingerprint, and the Vale checks you're still there every few minutes. No body, no entry.</div>
+<label class="fld">Your name<br>
+  <input id="nm" placeholder="What shall the Vale call you?" maxlength="24" size="26">
+</label>
+<div class="fld">Your cloak
+  <div id="swatches"></div>
+</div>
+<div class="fld">Your calling
+  <div class="clsgrid" id="clsgrid">
+    <button type="button" class="clscard on" data-cls="wayfarer"><canvas width="52" height="52"></canvas><b>Wayfarer</b><span>Balanced, and quickest on foot</span></button>
+    <button type="button" class="clscard" data-cls="lorekeeper"><canvas width="52" height="52"></canvas><b>Lorekeeper</b><span>Fragile, and hardest-hitting</span></button>
+    <button type="button" class="clscard" data-cls="warden"><canvas width="52" height="52"></canvas><b>Warden</b><span>Tanky — high HP and defense</span></button>
+    <button type="button" class="clscard" data-cls="gardener"><canvas width="52" height="52"></canvas><b>Gardener</b><span>Modest, with luckier drops</span></button>
+  </div>
+</div>
 <div class="row">
-  <input id="nm" placeholder="Your name" maxlength="24" size="16">
-  <label class="small">Hue <input id="hue" type="range" min="0" max="359" value="120" style="width:90px;padding:0"></label>
-  <select id="cls">
-    <option value="wayfarer">Wayfarer — balanced, quickest on foot</option>
-    <option value="lorekeeper">Lorekeeper — fragile, hardest-hitting</option>
-    <option value="warden">Warden — tanky, high HP and defense</option>
-    <option value="gardener">Gardener — modest, luckier gear drops</option>
-  </select>
   <button id="reg">Create character &amp; passkey</button>
   <button id="ent">Enter with my passkey</button>
 </div>
 <div id="err"></div>
 <div class="small">New here? Create a character — your device will ask you to make a passkey (fingerprint, face, or PIN). Returning? Enter with the same passkey. There is no password and no other way in.</div>
+</div>
 </div>
 
 <div id="game" hidden>
@@ -103,7 +133,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   <div class="row" style="justify-content:space-between"><h3>The Vale</h3><button id="drawerX">Close ✕</button></div>
   <div id="meLine" class="small"></div>
   <div class="bar"><i id="xpf" style="width:0%"></i></div>
-  <div class="small">Plant on your plot — seed in hand:</div>
+  <div class="small">Plant on your plot — from your seed pouch:</div>
   <div class="row" id="seeds">
     <button data-s="sapling" class="on">1 Sapling</button>
     <button data-s="garden">2 Garden row</button>
@@ -119,7 +149,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   <div id="lb"></div>
   <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
   Strike: Space · Use: E · Seeds: 1–3.<br><br>
-  Claim a tilled plot with Use, plant and tend it — it grows on real days while you are away. Water a neighbor's planting for kindness. The notice board stands at the green. Two standing stones east, past the bridge, open the troll's nook only for two together.</div>
+  Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. The notice board stands at the green. Two standing stones east, past the bridge, open the troll's nook only for two together.</div>
 </div>
 
 <div id="start"><div id="startCard">
@@ -127,7 +157,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Getting i
   <div>A place, not a race. Three first steps:</div>
   <ol style="margin:8px 0;padding-left:20px">
     <li><b>Claim a homestead.</b> Tilled plots ring the village — stand on one and use your hands (E, or the gold button).</li>
-    <li><b>Plant something.</b> A sapling, a garden row, flowers. It grows on real days, even while you're away.</li>
+    <li><b>Find seeds, then plant.</b> Nothing grows from nothing: berry bushes, wildflower patches, and fallen acorns under the great oaks. What you plant grows on real days, even while you're away.</li>
     <li><b>Visit the notice board</b> at the green — and lend the barn-raising a bundle when you pass the pile.</li>
   </ol>
   <div class="small">Five minutes a visit is the whole rhythm. The Vale remembers you — and every few minutes it will ask your passkey to prove you're still here. That's the deal: no body, no entry.</div>
@@ -154,12 +184,12 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,f)=>a+(b-a)*f;
 // World facts mirrored from the server (speeds, walkable tiles, places).
 const SPEEDS={wayfarer:5.4,lorekeeper:4.6,warden:4.3,gardener:4.6};
-const FLOOR=new Set(['.','d','f','h','=','S','p']);
+const FLOOR=new Set(['.','d','f','h','=','S','p','w']);
 const ST=[[50,11],[50,17]], BOARD={x:30,y:27};
 const WN=['Hedge Knife',"Huntsman's Blade",'Bright Sword','Star-forged Blade'];
 const AN=['Cloth Coat','Leather Jerkin','Ring-mail','Star-silver Mail'];
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
-const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',pile:'Carry',site:'Build',note:'Look'};
+const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',pile:'Carry',site:'Build',note:'Look',forage:'Gather'};
 
 let ws=null,myId=0,grid='',PL=[],S=null,Sprev=null,SpT=0,SprevT=0,seed='sapling';
 let myPos=null,myFace={x:0,y:1},moveTarget=null,inputVec={x:0,y:0},mySwing=0;
@@ -171,7 +201,7 @@ function note(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeou
 async function createKey(pk){pk.challenge=d64(pk.challenge);pk.user.id=d64(pk.user.id);const c=await navigator.credentials.create({publicKey:pk});return{id:e64(c.rawId),attestationObject:e64(c.response.attestationObject),clientDataJSON:e64(c.response.clientDataJSON)}}
 async function getKey(pk){pk.challenge=d64(pk.challenge);if(pk.allowCredentials)pk.allowCredentials=pk.allowCredentials.map(c=>({...c,id:d64(c.id)}));const a=await navigator.credentials.get({publicKey:pk});return{id:e64(a.rawId),authenticatorData:e64(a.response.authenticatorData),clientDataJSON:e64(a.response.clientDataJSON),signature:e64(a.response.signature)}}
 $('reg').onclick=async()=>{$('err').textContent='';try{
-  const st=await post('/auth/register/start',{name:$('nm').value,cls:$('cls').value,color:+$('hue').value});
+  const st=await post('/auth/register/start',{name:$('nm').value,cls:chosenCls,color:chosenHue});
   const resp=await createKey(st.publicKey);
   const fin=await post('/auth/register/finish',{session:st.session,response:resp});
   localStorage.setItem('bfw',fin.credId);connect(fin.ticket);
@@ -207,7 +237,62 @@ async function answerPulse(m){
   }catch{note('The pulse went unanswered — you fade from the Vale.')}
 }
 
+// ---------------- the gate's furniture: cloak colors, callings, the painted vale ----------------
+// Cloak colors are a palette of named hues, not a number: a color is
+// chosen by eye and worn only on the cloak, in a muted storybook band.
+const PALETTE=[['Forest',128],['Moss',88],['Fern',152],['Sea',176],['Sky',208],['Slate',222],['Plum',272],['Heather',318],['Brick',4],['Rust',16],['Ochre',42],['Wheat',52]];
+let chosenHue=128,chosenCls='wayfarer';
+const cloakCol=h=>`hsl(${h},42%,40%)`;
+function drawCardHero(cvEl,cls,hue){
+  const g=cvEl.getContext('2d');g.clearRect(0,0,52,52);
+  g.fillStyle='rgba(89,133,58,0.25)';g.beginPath();g.ellipse(26,47,20,4.4,0,0,7);g.fill();
+  g.fillStyle=cloakCol(hue);
+  g.beginPath();g.moveTo(19,18);g.quadraticCurveTo(14,32,13,45);g.lineTo(39,45);g.quadraticCurveTo(38,32,33,18);g.closePath();g.fill();
+  g.fillStyle='rgba(0,0,0,0.16)';g.beginPath();g.moveTo(27,18);g.quadraticCurveTo(37,32,38,45);g.lineTo(30,45);g.closePath();g.fill();
+  g.fillStyle='#5d4326';g.fillRect(17,33,18,2.4);g.fillStyle='#ffd23e';g.fillRect(24.8,33,2.4,2.4);
+  g.fillStyle='#eec39a';g.beginPath();g.arc(26,14,6.4,0,7);g.fill();
+  if(cls==='wayfarer'){g.fillStyle=cloakCol(hue);g.beginPath();g.arc(26,15.4,8.2,Math.PI*0.92,Math.PI*2.08);g.fill();g.beginPath();g.moveTo(17.8,15);g.lineTo(26,7.5);g.lineTo(34.2,15);g.closePath();g.fill()}
+  else if(cls==='lorekeeper'){g.fillStyle='#3b3a6d';g.beginPath();g.moveTo(24.5,-6);g.lineTo(17.5,11);g.lineTo(34.5,11);g.closePath();g.fill();g.fillStyle='#2f2e58';g.beginPath();g.ellipse(26,11,10,2.6,0,0,7);g.fill();g.fillStyle='#ffd23e';g.beginPath();g.arc(24.5,-5,1.5,0,7);g.fill()}
+  else if(cls==='warden'){g.fillStyle='#9aa3ad';g.beginPath();g.arc(26,14.8,7,Math.PI,0);g.fill();g.fillStyle='#7d868f';g.fillRect(19,13.4,14,2);g.fillStyle='#c8402e';g.beginPath();g.ellipse(26,6.4,2,3.4,0,0,7);g.fill()}
+  else if(cls==='gardener'){g.fillStyle='#cda84e';g.beginPath();g.arc(26,13,5.6,Math.PI,0);g.fill();g.fillStyle='#dcb95e';g.beginPath();g.ellipse(26,13,10.5,2.8,0,0,7);g.fill()}
+}
+function paintCards(){document.querySelectorAll('.clscard').forEach(c=>drawCardHero(c.querySelector('canvas'),c.dataset.cls,chosenHue))}
+{
+  const sw=$('swatches');
+  for(const[name,hue]of PALETTE){
+    const b=document.createElement('button');b.type='button';b.className='sw'+(hue===chosenHue?' on':'');
+    b.style.background=cloakCol(hue);b.title=name;b.setAttribute('aria-label',name+' cloak');
+    b.onclick=()=>{chosenHue=hue;sw.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b));paintCards()};
+    sw.appendChild(b);
+  }
+  document.querySelectorAll('.clscard').forEach(c=>c.onclick=()=>{
+    chosenCls=c.dataset.cls;
+    document.querySelectorAll('.clscard').forEach(x=>x.classList.toggle('on',x===c));
+  });
+  paintCards();
+  // The painted vale over the door: sky, hills, the river, burrow
+  // mounds and orchard rows — the same world, drawn small.
+  const g=$('gateArt').getContext('2d'),W=660,H=190;
+  const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#f7c873');sky.addColorStop(0.55,'#e9d9a0');sky.addColorStop(1,'#b8cf8e');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle='#fff3c4';g.beginPath();g.arc(556,40,21,0,7);g.fill();
+  g.fillStyle='rgba(255,243,196,0.5)';g.beginPath();g.arc(556,40,34,0,7);g.fill();
+  g.fillStyle='#7ba05b';g.beginPath();g.moveTo(0,118);g.quadraticCurveTo(150,64,330,104);g.quadraticCurveTo(500,132,660,96);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill();
+  g.fillStyle='#59853a';g.beginPath();g.moveTo(0,146);g.quadraticCurveTo(200,104,420,138);g.quadraticCurveTo(560,156,660,140);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill();
+  g.strokeStyle='#48779f';g.lineWidth=15;g.beginPath();g.moveTo(492,96);g.quadraticCurveTo(470,140,486,190);g.stroke();
+  g.strokeStyle='#a8834f';g.lineWidth=7;g.beginPath();g.moveTo(60,190);g.quadraticCurveTo(240,140,392,132);g.stroke();
+  const tree=(x,y,s)=>{g.fillStyle='#6b4a2a';g.fillRect(x-2*s,y-8*s,4*s,10*s);g.fillStyle='#2c5a27';g.beginPath();g.arc(x,y-16*s,13*s,0,7);g.fill();g.fillStyle='#386e30';g.beginPath();g.arc(x-6*s,y-20*s,8*s,0,7);g.fill();g.fillStyle='#4c8a3d';g.beginPath();g.arc(x-8*s,y-23*s,4.4*s,0,7);g.fill()};
+  tree(70,120,1.1);tree(112,132,0.8);tree(610,128,1.2);tree(576,142,0.85);tree(430,116,0.7);
+  const burrow=(x,y,s)=>{g.fillStyle='#679a44';g.beginPath();g.ellipse(x,y,26*s,20*s,0,Math.PI,0);g.fill();g.fillStyle='#8a5a2e';g.beginPath();g.arc(x,y-1,8*s,0,7);g.fill();g.fillStyle='#a06a35';g.beginPath();g.arc(x,y,6.2*s,0,7);g.fill();g.fillStyle='#ffd23e';g.beginPath();g.arc(x+3.4*s,y,1.1*s,0,7);g.fill()};
+  burrow(196,152,1);burrow(252,158,0.8);
+  g.fillStyle='#c8402e';for(const[ox,oy]of[[520,138],[536,146],[506,148],[528,132]]){g.beginPath();g.arc(ox,oy,2.2,0,7);g.fill()}
+  g.fillStyle='#3a7531';g.beginPath();g.arc(520,142,13,0,7);g.arc(538,148,10,0,7);g.fill();
+  g.fillStyle='rgba(51,39,15,0.65)';g.font='italic 13px Georgia,serif';g.textAlign='center';
+  g.fillText('a place, not a race — five minutes a visit is the whole rhythm',W/2,H-8);
+}
+
 // ---------------- input: keys, click-to-move, joystick, buttons ----------------
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 const keys={};
 const DIRS={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 function keyVec(){let x=0,y=0;for(const k in keys)if(DIRS[k]){x+=DIRS[k][0];y+=DIRS[k][1]}const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}return{x,y}}
@@ -231,7 +316,15 @@ addEventListener('keydown',ev=>{
   else if(ev.code==='Digit3')setSeed('flowers');
 });
 addEventListener('keyup',ev=>{if(DIRS[ev.code]){delete keys[ev.code];const v=keyVec();setInput(v.x,v.y)}});
-addEventListener('blur',()=>{for(const k in keys)delete keys[k];setInput(0,0)});
+// The presence pulse opens the passkey dialog, and the dialog blurs
+// this window. Blurring must SUSPEND steering, never forget it: the
+// tracked key set survives the dialog, and focus resumes the vector
+// from whatever is still held — no fresh press needed. (Truly leaving
+// — a hidden tab — still stops everything, keys and all.)
+let suspended=false;
+addEventListener('blur',()=>{suspended=true});
+addEventListener('focus',()=>{suspended=false;const v=keyVec();setInput(v.x,v.y)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const k in keys)delete keys[k];moveTarget=null;suspended=false;setInput(0,0)}});
 
 const cv=$('cv'),cx=cv.getContext('2d');
 let VW=0,VH=0,DPR=1,TILE=48;
@@ -240,35 +333,40 @@ addEventListener('resize',resize);
 function screenToWorld(sx,sy){return{x:camX+sx/TILE,y:camY+sy/TILE}}
 let camX=24,camY=26;
 
-// The joystick owns any touch that starts on it for that touch's whole
-// life; a touch never sets a move-target (only a mouse click does), so
-// a thumb on the controls can never poke the world underneath.
-let joyId=null,joyBase={x:0,y:0};
-cv.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='touch'){
-    document.body.classList.add('touch');
-    if(joyId===null&&e.clientX<innerWidth/2){
-      joyId=e.pointerId;joyBase={x:e.clientX,y:e.clientY};
-      const j=$('joy');j.style.left=e.clientX+'px';j.style.top=e.clientY+'px';j.style.display='block';
-      $('knob').style.transform='translate(-50%,-50%)';
-      try{cv.setPointerCapture(e.pointerId)}catch{}
-    }
-  }else if(e.pointerType==='mouse'&&e.button===0){
-    moveTarget=screenToWorld(e.clientX,e.clientY);
-  }
-});
-cv.addEventListener('pointermove',e=>{
-  if(e.pointerId!==joyId)return;
-  let dx=e.clientX-joyBase.x,dy=e.clientY-joyBase.y;
+// The touch joystick is a fixed stone by the path: always visible at
+// the lower-left on touch devices, its knob resting at center. A touch
+// that begins on it steers for that touch's whole life; a touch never
+// sets a move-target (only a mouse click does), so a thumb on the
+// controls can never poke the world underneath.
+let joyId=null,joyCenter={x:0,y:0};
+function joyGeom(){const r=$('joy').getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,rad:r.width/2}}
+function joyMove(e){
+  let dx=e.clientX-joyCenter.x,dy=e.clientY-joyCenter.y;
   const m=Math.hypot(dx,dy),max=52;
   if(m>max){dx*=max/m;dy*=max/m}
   $('knob').style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
   const d=Math.hypot(dx,dy);
   if(d<7)setInput(0,0);else setInput(dx/52,dy/52);
+}
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){
+    document.body.classList.add('touch');
+    if(joyId===null){
+      const g=joyGeom();
+      if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<=g.rad+26){
+        joyId=e.pointerId;joyCenter={x:g.x,y:g.y};
+        try{cv.setPointerCapture(e.pointerId)}catch{}
+        joyMove(e);
+      }
+    }
+  }else if(e.pointerType==='mouse'&&e.button===0){
+    moveTarget=screenToWorld(e.clientX,e.clientY);
+  }
 });
+cv.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 function joyEnd(e){
   if(e.pointerId!==joyId)return;
-  joyId=null;$('joy').style.display='none';setInput(0,0);
+  joyId=null;$('knob').style.transform='translate(-50%,-50%)';setInput(0,0);
 }
 cv.addEventListener('pointerup',joyEnd);
 cv.addEventListener('pointercancel',joyEnd);
@@ -444,6 +542,36 @@ function barnRoofSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(3600);
   for(let y=26;y<TS;y+=14){g.beginPath();g.moveTo(4,y);g.lineTo(TS-4,y);g.stroke()}
   speck(g,r,60,['#4c261d','#6e3a2b'],2.2);
   return c}
+function bushSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(3900);
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(TS/2,TS-8,34,7,0,0,7);g.fill();
+  canopy(g,TS/2,58,30,'#2c5a27','#386e30','#4c8a3d',r);
+  canopy(g,TS/2-20,68,20,'#2c5a27','#386e30','#4c8a3d',r);
+  canopy(g,TS/2+21,68,19,'#2c5a27','#386e30','#4c8a3d',r);
+  return c}
+function oakSprite(){const c=mkC(TS,144),g=c.getContext('2d'),r=rng(4200);
+  trunk(g,TS/2,80,142,21);
+  canopy(g,TS/2,44,47,'#2a5524','#356b2c','#4c8a3d',r);
+  return c}
+function hedgeSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(4500);
+  g.fillStyle='#2c5a27';g.beginPath();g.roundRect(2,26,TS-4,66,16);g.fill();
+  g.fillStyle='#386e30';g.beginPath();g.roundRect(6,20,TS-12,58,15);g.fill();
+  speck(g,r,240,['#4c8a3d','#2c5a27','#5d9c48','#24491e'],2.6);
+  g.fillStyle='#4c8a3d';g.beginPath();g.ellipse(TS*0.3,26,16,7,0,0,7);g.ellipse(TS*0.62,23,18,8,0,0,7);g.fill();
+  return c}
+function rockSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(4800);
+  g.fillStyle='rgba(10,16,6,0.22)';g.beginPath();g.ellipse(TS/2,TS-10,36,7,0,0,7);g.fill();
+  const boulder=(x,y,rx,ry,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,Math.PI,0);g.fill();g.fillRect(x-rx,y-2,rx*2,3)};
+  boulder(34,TS-12,26,24,'#7e868d');boulder(64,TS-10,22,17,'#8f979e');boulder(48,TS-12,15,11,'#aeb6bd');
+  speck(g,r,70,['#6d757c','#979fa6','#5d646a'],2.2);
+  return c}
+function cratesSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(5100);
+  g.fillStyle='rgba(10,16,6,0.22)';g.beginPath();g.ellipse(TS/2,TS-8,36,6,0,0,7);g.fill();
+  const crate=(x,y,s)=>{g.fillStyle='#a8834f';g.fillRect(x,y,s,s);g.strokeStyle='#77572f';g.lineWidth=2.4;g.strokeRect(x+1,y+1,s-2,s-2);g.beginPath();g.moveTo(x,y);g.lineTo(x+s,y+s);g.moveTo(x+s,y);g.lineTo(x,y+s);g.stroke()};
+  crate(10,52,40);crate(52,58,34);crate(28,22,34);
+  g.fillStyle='#7d5c39';g.beginPath();g.ellipse(78,44,11,15,0,0,7);g.fill();
+  g.strokeStyle='#54381e';g.lineWidth=2;g.beginPath();g.moveTo(67,36);g.lineTo(89,36);g.moveTo(67,50);g.lineTo(89,50);g.stroke();
+  speck(g,r,30,['#8a6a3e','#c2a06b'],2);
+  return c}
 function buildSprites(){
   spr.grass=[0,1,2,3,4,5].map(grassSprite);
   spr.dirt=[0,1,2].map(dirtSprite);
@@ -453,6 +581,11 @@ function buildSprites(){
   const wc=mkC(TS,TS);waterBase(wc.getContext('2d'),rng(5));spr.water=wc;
   spr.bridge=bridgeSprite();
   spr.tree=[treeSprite(0),treeSprite(1)];
+  spr.bush=bushSprite();
+  spr.oak=oakSprite();
+  spr.hedge=hedgeSprite();
+  spr.rock=rockSprite();
+  spr.crates=cratesSprite();
   spr.orchard=orchardSprite();
   spr.hill=hillSprite();
   spr.burrow=burrowSprite();
@@ -473,7 +606,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.proto
 // ---------------- minimap ----------------
 const mmc=$('mm').getContext('2d');
 const mmBase=mkC(128,128);
-const MMC={'.':'#59853a','d':'#a8834f','f':'#2c4a24','h':'#7d7466','p':'#6e5136','o':'#35702c','T':'#2c5a27','H':'#8f979e','~':'#3a6ea5','=':'#9b9b93','B':'#7a5c36','S':'#c9c9c0','G':'#ffd23e','M':'#7d6a4d','N':'#b09a72','n':'#8a4436','P':'#efe8d2'};
+const MMC={'.':'#59853a','d':'#a8834f','f':'#2c4a24','h':'#7d7466','p':'#6e5136','o':'#35702c','T':'#2c5a27','H':'#8f979e','~':'#3a6ea5','=':'#9b9b93','B':'#7a5c36','S':'#c9c9c0','G':'#ffd23e','M':'#7d6a4d','N':'#b09a72','n':'#8a4436','P':'#efe8d2','O':'#2f6129','b':'#577a2e','w':'#7fae56','e':'#3c6429','r':'#8f979e','c':'#a8834f'};
 function buildMinimap(){const g=mmBase.getContext('2d');for(let y=0;y<64;y++)for(let x=0;x<64;x++){g.fillStyle=MMC[grid[y*64+x]]||'#59853a';g.fillRect(x*2,y*2,2,2)}}
 let mmT=0;
 function drawMinimap(){
@@ -495,10 +628,13 @@ function onState(){
   $('heartsBg').textContent=hearts;
   const fg=$('heartsFg');fg.textContent=hearts;fg.style.width=clamp(me.hp/me.max*100,0,100)+'%';
   const home=S.hs.find(h=>h[0]===me.plot);
+  const sd=me.sd||[0,0,0];
   $('hudStats').innerHTML=`Lv ${me.lv} ${CN[me.cls]||me.cls} · Standing ${me.xp}/${me.xn}<br>`+
-    `Renown ${me.rn} · Acorns ${me.ac}<br>${WN[me.w]} · ${AN[me.a]}<br>`+
+    `Renown ${me.rn} · Golden acorns ${me.ac}<br>${WN[me.w]} · ${AN[me.a]}<br>`+
+    `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]}<br>`+
     (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet')+
     (me.carry?'<br>Carrying a bundle to the barn site':'');
+  document.querySelectorAll('#seeds button').forEach((b,i)=>{b.textContent=`${i+1} ${['Sapling','Garden row','Flowers'][i]} (×${sd[i]})`});
   $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
   $('xpf').style.width=clamp(me.xp/me.xn*100,0,100)+'%';
   const pr=S.pr;
@@ -511,7 +647,12 @@ function onState(){
     let txt='';
     if(me.plot<0)txt='Next: claim a homestead — tilled plots ring the village. Stand on one and use your hands.';
     else{const mine=S.hs.find(h=>h[0]===me.plot);
-      if(mine&&mine[3].length===0)txt='Next: plant something on your plot. It grows on real days, even while you are away.';
+      if(mine&&mine[3].length===0){
+        const sd2=me.sd||[0,0,0];
+        txt=(sd2[0]+sd2[1]+sd2[2])===0
+          ?'Next: find seeds — nothing grows from nothing. Berry bushes, wildflower patches, and the great oaks provide; monsters sometimes drop them.'
+          :'Next: plant something on your plot. It grows on real days, even while you are away.';
+      }
       else if(!pr.d)txt='Next: help raise the barn — lift a bundle at the pile and carry it to the site, just east of the green.';
       else txt='The Vale is yours to wander: water a neighbor’s garden, gather ripe acorns, greet whoever you meet.'}
     if(txt){$('obj').style.display='block';$('objTxt').textContent=txt}
@@ -545,6 +686,7 @@ function predict(now,dtMs){
     const dx=moveTarget.x-myPos.x,dy=moveTarget.y-myPos.y,d=Math.hypot(dx,dy);
     if(d<0.18)moveTarget=null;else{vx=dx/d;vy=dy/d}
   }
+  if(suspended){vx=0;vy=0} // the passkey dialog is up: stand still, remember the way
   // predict() owns every steering send, so the server hears about
   // starts, stops, and click-target arrivals exactly once each.
   if(Math.abs(vx-srvVec.x)>0.01||Math.abs(vy-srvVec.y)>0.01){
@@ -605,7 +747,7 @@ function drawFloor(x,y,now){
     cx.beginPath();cx.moveTo(px+TILE*0.22+o1,py+TILE*0.36);cx.lineTo(px+TILE*0.55+o1,py+TILE*0.36);cx.stroke();
     cx.beginPath();cx.moveTo(px+TILE*0.45+o2,py+TILE*0.68);cx.lineTo(px+TILE*0.75+o2,py+TILE*0.68);cx.stroke();
   }else if(c==='.'){
-    if(h<0.5){ // swaying tufts
+    if(h<0.60){ // swaying tufts
       const bx=px+TILE*(0.25+h*0.5),by=py+TILE*0.94,sw=Math.sin(now*0.002+h*40)*2.2;
       cx.strokeStyle='rgba(40,76,28,0.75)';cx.lineWidth=1.5;
       cx.beginPath();
@@ -613,13 +755,26 @@ function drawFloor(x,y,now){
       cx.moveTo(bx+3,by);cx.lineTo(bx+3+sw*0.7,by-TILE*0.17);
       cx.moveTo(bx-3,by);cx.lineTo(bx-3+sw*0.8,by-TILE*0.15);
       cx.stroke();
-    }else if(h<0.56){
+    }else if(h<0.68){
       cx.fillStyle='#ffe9a8';cx.beginPath();cx.arc(px+TILE*0.3,py+TILE*0.4,1.6,0,7);cx.fill();
       cx.fillStyle='#ffffff';cx.beginPath();cx.arc(px+TILE*0.66,py+TILE*0.62,1.4,0,7);cx.fill();
+    }else if(h<0.74){ // a fallen leaf, a pebble — the ground is lived on
+      cx.fillStyle='rgba(190,150,70,0.5)';cx.beginPath();cx.ellipse(px+TILE*0.4,py+TILE*0.55,3.4,1.8,h*5,0,7);cx.fill();
+      cx.fillStyle='rgba(120,120,115,0.55)';cx.beginPath();cx.arc(px+TILE*0.68,py+TILE*0.34,1.8,0,7);cx.fill();
+    }
+  }else if(c==='w'){
+    // a wildflower patch: full bloom while it holds seeds, sparse after a gathering
+    const ready=fgReady.has(x+','+y),cols=['#ff8fb3','#ffe066','#ffffff','#c39bff'];
+    const n=ready?7:2;
+    for(let i=0;i<n;i++){
+      const ox=0.16+hash(x*7+i,y*3)*0.68,oy=0.2+hash(x,y*7+i)*0.6;
+      cx.strokeStyle='rgba(46,110,44,0.8)';cx.lineWidth=1.2;
+      cx.beginPath();cx.moveTo(px+TILE*ox,py+TILE*0.92);cx.lineTo(px+TILE*ox,py+TILE*oy);cx.stroke();
+      cx.fillStyle=cols[(i+((h*4)|0))%4];cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,ready?2.4:1.7,0,7);cx.fill();
     }
   }
 }
-let ripeSet=new Set(),ownedPlots=new Map();
+let ripeSet=new Set(),ownedPlots=new Map(),fgReady=new Set();
 function drawTall(c,x,y,now){
   const px=(x-camX)*TILE,py=(y-camY)*TILE,h=hash(x,y),sw=Math.sin(now*0.0009+h*30)*1.1;
   if(c==='T')cx.drawImage(spr.tree[(h*2)|0],px+sw,py-TILE*0.5,TILE,TILE*1.5);
@@ -645,6 +800,23 @@ function drawTall(c,x,y,now){
     else{cx.fillStyle='#6d6d64';cx.fillRect(px+9,py+TILE*0.3,TILE-18,6);cx.fillRect(px+9,py+TILE*0.62,TILE-18,6)}
   }
   else if(c==='M')cx.drawImage(spr.pile,px,py,TILE,TILE);
+  else if(c==='b'){
+    cx.drawImage(spr.bush,px,py,TILE,TILE);
+    if(fgReady.has(x+','+y)){ // berries, bright and waiting
+      cx.fillStyle=`rgba(230,60,60,${0.75+0.25*Math.sin(now*0.005+h*40)})`;
+      for(const[ox,oy]of[[0.3,0.52],[0.52,0.44],[0.68,0.56],[0.42,0.64],[0.6,0.7]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.4,0,7);cx.fill()}
+    }
+  }
+  else if(c==='O'){
+    cx.drawImage(spr.oak,px+sw,py-TILE*0.5,TILE,TILE*1.5);
+    if(fgReady.has(x+','+y)){ // fallen acorns in the grass below
+      cx.fillStyle='#c9a227';
+      for(const[ox,oy]of[[0.3,0.88],[0.55,0.94],[0.7,0.86]]){cx.beginPath();cx.ellipse(px+TILE*ox,py+TILE*oy,2.6,3.4,0,0,7);cx.fill()}
+    }
+  }
+  else if(c==='e')cx.drawImage(spr.hedge,px,py,TILE,TILE);
+  else if(c==='r')cx.drawImage(spr.rock,px,py,TILE,TILE);
+  else if(c==='c')cx.drawImage(spr.crates,px,py,TILE,TILE);
   else if(c==='N'){
     cx.drawImage(spr.site,px,py,TILE,TILE);
     // corner posts only where the foundation itself corners
@@ -812,6 +984,7 @@ function frame(now){
   const x0=Math.max(0,Math.floor(camX)),x1=Math.min(63,Math.ceil(camX+vwT));
   const y0=Math.max(0,Math.floor(camY)),y1=Math.min(63,Math.ceil(camY+vhT));
   ripeSet=new Set(S.or.map(a=>a[0]+','+a[1]));
+  fgReady=new Set((S.fg||[]).filter(f=>f[3]).map(f=>f[0]+','+f[1]));
   ownedPlots=new Map(S.hs.map(h=>[h[0],h]));
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawFloor(x,y,now);
   // plot borders
@@ -827,7 +1000,7 @@ function frame(now){
   const R=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const c=grid[y*64+x];
-    if('ToHBPSMNGn'.includes(c))R.push([y+1,0,c,x,y]);
+    if('ToHBPSMNGnbOerc'.includes(c))R.push([y+1,0,c,x,y]);
   }
   for(const h of S.hs)for(const pl of h[3]){
     if(pl[0]>=x0-1&&pl[0]<=x1+1&&pl[1]>=y0-1&&pl[1]<=y1+1)R.push([pl[1]+1,1,pl]);
@@ -844,11 +1017,11 @@ function frame(now){
     else if(it[1]===2)drawMonster(it[2],now);
     else if(it[1]===3){
       const p=it[2],a=animFor('p'+p.id,p.x,p.y);
-      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:`hsl(${p.color},42%,40%)`,cls:null,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,tier:0,seed:p.id});
+      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:null,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,tier:0,seed:p.id});
     }else if(meRaw){
       const a=animFor('me',myPos.x,myPos.y);
       const swingT=mySwing?Math.max(0,1-(now-mySwing)/180):0;
-      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:`hsl(${meRaw[2]},42%,40%)`,cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,tier:S.me.w,swing:swingT,seed:myId});
+      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,tier:S.me.w,swing:swingT,seed:myId});
     }
   }
   // nameplates

@@ -171,6 +171,68 @@ test('fellowship gate: one player is not enough, two open the way', async (t) =>
   connB.ws.close();
 });
 
+test('the wilds are well stocked, and the town stays safe', async (t) => {
+  const { handle } = await startTestServer();
+  t.after(() => handle.close());
+  const ms = handle.internals.monsters;
+  assert.ok(ms.length >= 36, `expected several times the old dozen monsters, got ${ms.length}`);
+  for (const m of ms) {
+    const dGreen = Math.max(Math.abs(m.home.x - 28), Math.abs(m.home.y - 30));
+    assert.ok(dGreen > 6, `${m.kind} spawned within reach of the green`);
+    assert.equal(handle.internals.plotIdAt(m.home.x, m.home.y), -1, 'no monster spawns on a homestead');
+  }
+});
+
+test('area of interest: distant folk are not sent; the shared world still flows', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const credA = makeCredential();
+  const credB = makeCredential();
+  const a = await registerPlayer(base, credA, 'Far', 'wayfarer');
+  const b = await registerPlayer(base, credB, 'Near', 'warden');
+  const connA = await tryConnect(wsBase, a.ticket);
+  const connB = await tryConnect(wsBase, b.ticket);
+  assert.equal(connA.opened, true);
+  assert.equal(connB.opened, true);
+  await waitFor(() => handle.internals.players.size === 2);
+  const [pa, pb] = [...handle.internals.players.values()];
+  // Hold the whole menagerie still so nobody wanders into the shot.
+  for (const m of handle.internals.monsters) {
+    m.moveCdUntil = Date.now() + 100_000;
+    m.biteCdUntil = Date.now() + 100_000;
+  }
+  const latest = (conn) => [...conn.msgs].reverse().find((m) => m.t === 's');
+  // Opposite corners of the Vale: each sees only themselves.
+  Object.assign(pa, { x: 6.5, y: 6.5 });
+  Object.assign(pb, { x: 58.5, y: 58.5 });
+  await waitFor(() => {
+    const s = latest(connA);
+    return s && s.ps.length === 1 && s.ps[0][0] === pa.id;
+  });
+  const far = latest(connA);
+  assert.ok(Array.isArray(far.lb) && Array.isArray(far.hs) && far.pr, 'standings, homesteads, and the village work still arrive whole');
+  // A monster held far away is likewise absent; brought near, it appears.
+  const mon = handle.internals.monsters[0];
+  Object.assign(mon, { x: 58.5, y: 6.5, deadUntil: 0, hp: mon.maxHp });
+  await waitFor(() => {
+    const s = latest(connA);
+    return s && !s.ms.some((e) => e[0] === 0);
+  });
+  Object.assign(mon, { x: pa.x + 3, y: pa.y });
+  await waitFor(() => {
+    const s = latest(connA);
+    return s && s.ms.some((e) => e[0] === 0);
+  });
+  // And when Near walks up, Far sees them.
+  Object.assign(pb, { x: pa.x + 2, y: pa.y });
+  await waitFor(() => {
+    const s = latest(connA);
+    return s && s.ps.some((e) => e[0] === pb.id);
+  });
+  connA.ws.close();
+  connB.ws.close();
+});
+
 test('pulse: a player who does not answer is removed', async (t) => {
   const { handle, base, wsBase } = await startTestServer({ pulseIntervalMs: 150, pulseTimeoutMs: 250 });
   t.after(() => handle.close());

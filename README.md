@@ -14,9 +14,11 @@ body, no entry.
 - **The Vale** is a 64×64 tile world: a village green with round-door
   burrow homes, an orchard, a river crossed by a stone bridge, a dark
   forest corner, misty hills at the edges, and a troll hollow in the
-  east. Folk of the Vale are Hillfolk, Elderkin, and Stonekin; its
-  nuisances are goblins, great wolves, forest spiders, and one cave
-  troll.
+  east. The town itself is close-kept — hedgerows, berry bushes,
+  wildflower meadows, and great oaks — and the wilds beyond it are
+  well stocked with trouble. Folk of the Vale are Hillfolk,
+  Elderkin, and Stonekin; its nuisances are goblins, great wolves,
+  forest spiders, and a pair of cave trolls.
 - **Homesteads are the core loop.** A ring of 24 tilled plots surrounds
   the village. Stand on an empty plot and press **E** to claim it —
   one homestead per player, enforced by your passkey identity. Name
@@ -24,6 +26,12 @@ body, no entry.
   grow on wall-clock time** (seed → sprout → grown over roughly 2½
   real days, computed from stored timestamps), so the world grows
   while you're gone. Five minutes to tend things is the whole rhythm.
+  **Nothing grows from nothing:** planting spends a seed from your
+  pouch, and every seed is *found* — acorns beneath the great oaks,
+  garden seeds at the berry bushes, flower seeds in the wildflower
+  patches (each source rests a while after a gathering), or dropped
+  by a nuisance you drive off. The pouch persists in the database,
+  like everything else the Vale remembers.
   Anyone can admire everyone's homes; watering a *neighbor's* plant is
   a small kindness the Vale remembers (it speeds the plant along and
   earns you standing).
@@ -118,7 +126,7 @@ The entire browser client — gate, renderer, HUD, board panel, pulse
 answering — is **one self-contained HTML file** (`public/index.html`,
 inline CSS + JS, no assets, every sprite drawn in code with canvas),
 with a hard budget of **131,072 bytes (128 KB)**, enforced by an
-automated test. Its actual size at this commit: **55,662 bytes** —
+automated test. Its actual size at this commit: **68,945 bytes** —
 the room went into the art, not into weight. (The budget was 32 KB in
 the first build; Daniel raised it to 128 KB on Dec 31, 2026 so the
 Vale could look like a place instead of a diagram. Still one file,
@@ -143,11 +151,14 @@ What the client draws and does:
   locally and reconciled gently. The server stays authoritative for
   speed, collision, combat, and standing.
 - **Controls.** Desktop: WASD/arrows to walk, click the world to
-  walk there, Space to strike, E to use. Touch: a dynamic joystick
-  where your left thumb lands, plus two big round buttons — Strike,
-  and a Use button that names the current action. A touch that starts
-  on the controls is consumed by them for its whole life: it can
-  never poke the world underneath.
+  walk there, Space to strike, E to use. Touch: a fixed,
+  always-visible joystick at the lower-left, plus two big round
+  buttons — Strike, and a Use button that names the current action.
+  A touch that starts on the controls is consumed by them for its
+  whole life: it can never poke the world underneath. And when the
+  presence pulse opens the passkey dialog mid-walk, steering suspends
+  while the dialog is up and resumes on return from whatever is
+  still held — revalidation never strands a walker.
 - **Playability.** A getting-started card on first entry, a context
   prompt bar naming the action in reach right now, a dismissible
   "next step" hint written for your own situation, and a hearts HUD
@@ -186,18 +197,25 @@ foreign origin), ticket single-use and expiry, socket refusal without
 a ticket, pulse removal and pulse survival, class persistence, combat
 standing, the fellowship gate, one-plot-per-player, wall-clock growth
 stages, neighbor watering, orchard picking, the barn project, the
-pending→approved ad lifecycle, author-console gating, and the client
-byte budget.
+pending→approved ad lifecycle, author-console gating, the client
+byte budget, the seed economy (an empty pouch cannot plant, a
+gathered source rests and regrows, troll loot, pouch persistence),
+monster stocking and the town's safe radius, area-of-interest state
+(distant folk are not sent; the shared world still flows), and the
+world's shape (client/server floor agreement, key routes walkable).
 
 Browser E2E: `npm run test:e2e` (Playwright + a CDP virtual
 authenticator with user verification on) plays the real journeys
 against a **local instance only** — register through the actual entry
 screen, walk with keys to a plot and claim it through the prompt,
-open the notice board on foot; then the same on touch viewports
-(390×844 and 360×740) with the joystick and buttons. Per Daniel's
-standing rule, no bot ever enters the live world: the live site is
-never tested, by anything, ever. Screenshots land in
-`test/e2e/shots/`.
+forage an acorn at a great oak and plant it, open the notice board
+on foot; the same on touch viewports (390×844 and 360×740) with the
+joystick and buttons; and a dedicated pulse journey (a four-second
+pulse, the passkey dialog's blur/focus modeled around a real answer)
+proving a held key, a click-to-move, and the joystick all keep
+working after revalidation. Per Daniel's standing rule, no bot ever
+enters the live world: the live site is never tested, by anything,
+ever. Screenshots land in `test/e2e/shots/`.
 
 ## Architecture
 
@@ -208,10 +226,15 @@ frontend framework, SQLite on a Docker named volume, config via
 monsters, the gate, the orchard, and the pulse deadlines; clients are
 dumb renderers that send intents (`mv`, `hit`, `act`, …). Durable
 facts — players and their standing/gear, credentials, homesteads and
-plantings (timestamps only; growth is computed at read), project
-progress and contributors, ad submissions — live in SQLite. Sessions,
+plantings (timestamps only; growth is computed at read), seed
+pouches, project progress and contributors, ad submissions — live
+in SQLite. Sessions,
 tickets, challenges, and pulse state are in-memory only and die with
-the process, which is fine: presence must be re-proven anyway.
+the process, which is fine: presence must be re-proven anyway. Each
+player's per-tick state is filtered to an area of interest (~24
+tiles) — folk, monsters, and forage beyond it are not sent — while
+the world's shared facts (standings, homesteads, the village work)
+flow to everyone whole.
 
 WebAuthn is hand-rolled (`lib/webauthn.js`, `lib/cbor.js`) on
 `node:crypto` — no @simplewebauthn. One dependency note: this project
