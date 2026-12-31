@@ -788,12 +788,14 @@ function createServer(overrides = {}) {
   const zoneAt = (x, y) => zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) || null;
   const zoneNameAt = (x, y) => { const z = zoneAt(x, y); return z ? z.name : ''; };
 
-  // Note: existing worlds are NOT re-dressed with coppices — the
-  // migration law (Phase B) keeps a founded world's terrain
-  // byte-identical. Coppices grow in country generated from now on:
-  // fresh worlds and every newly founded town's lands. In the old
-  // Vale, arrows come from the wilds' own hands — goblin and wolf
-  // drops, caches, and the chest.
+  // Note: existing worlds are NOT re-dressed with coppices by the
+  // game — the migration law (Phase B) keeps a founded world's
+  // terrain byte-identical, and coppices otherwise grow only in
+  // country generated from now on: fresh worlds and every newly
+  // founded town's lands. One deliberate exception, by Daniel's hand
+  // (Dec 31, 2026): five coppices were planted in the founding Vale's
+  // stored terrain as a one-time edit (scripts/plant-vale-coppices.js),
+  // so Vale heroes can cut shafts like everyone else.
 
   // World objects that stand ON the land rather than in the terrain:
   // every town's community chest, and the notables of the wilds. They
