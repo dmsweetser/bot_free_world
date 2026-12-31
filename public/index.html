@@ -1458,6 +1458,8 @@ const ARC=Math.PI/3;
 if(sw>0){ // the sweep itself: a bright core inside a widening wake
   cx.save();cx.translate(sx,sy-16*u+bob);
   const a0=baseA-ARC+2*ARC*Math.max(0,sw-0.35),a1=baseA-ARC+2*ARC*sw;
+  for(let t=3;t>=1;t--){cx.strokeStyle=`rgba(255,240,190,${0.055*(4-t)*(1-sw*0.55)})`;cx.lineWidth=(11-t*2.2)*u;cx.lineCap='round';
+  cx.beginPath();cx.arc(0,0,15*u,a0-t*0.16,a1-t*0.16);cx.stroke()} // the trailing fade the swing leaves behind it — motion, not geometry
   cx.strokeStyle=`rgba(255,240,190,${0.20*(1-sw)})`;cx.lineWidth=11*u;cx.lineCap='round';
   cx.beginPath();cx.arc(0,0,15*u,a0,a1);cx.stroke();
   cx.strokeStyle=`rgba(255,250,220,${0.6*(1-sw*0.6)})`;cx.lineWidth=4.5*u;
@@ -1535,6 +1537,10 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   cx.beginPath();cx.moveTo(sx-6*u,top+2*u);cx.lineTo(sx+5*u,sy-9*u+bob);cx.moveTo(sx+6*u,top+2*u);cx.lineTo(sx-5*u,sy-9*u+bob);cx.stroke();
   cx.strokeStyle='rgba(240,220,180,0.55)';cx.lineWidth=0.7*u;cx.setLineDash([1.6*u,1.6*u]);
   cx.beginPath();cx.moveTo(sx-6*u,top+3.4*u);cx.lineTo(sx+5*u,sy-7.6*u+bob);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle='rgba(46,30,14,0.20)'; // the grain of the hide, flecked where it has worn
+  for(let gi=0;gi<7;gi++){cx.fillRect(sx+Math.sin((o.seed||0)*7+gi*2.39)*6.6*u,top+(3.4+(gi*2.7)%12.5)*u,1.1*u,0.7*u)}
+  cx.fillStyle='rgba(255,235,200,0.10)';
+  for(let gi=0;gi<4;gi++){cx.fillRect(sx+Math.sin((o.seed||0)*11+gi*3.7)*5.8*u,top+(4.6+(gi*3.9)%11)*u,1.3*u,0.7*u)}
   cx.fillStyle='#c9a227';cx.fillRect(sx-1*u,sy-16.5*u+bob,2*u,2*u);
   cx.fillStyle='#6e5136';cx.beginPath();cx.roundRect(sx+4.6*u,sy-11*u+bob,3.6*u,4.4*u,1*u);cx.fill(); // a belt pouch
 }else if(ad===2){ // padded gambeson: quilted, and wider for it
@@ -1554,6 +1560,8 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   cx.strokeStyle='#c9a227';cx.lineWidth=1.2*u;cx.beginPath();cx.moveTo(sx,top+2*u);cx.lineTo(sx,sy-3*u);cx.stroke();
   cx.strokeStyle='rgba(201,162,39,0.75)';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx-8.2*u,sy-2.6*u);cx.lineTo(sx+8.2*u,sy-2.6*u);cx.stroke(); // the gold hem
   starPin(sx-4.6*u,sy-6.4*u,1.1*u,'rgba(255,211,62,0.8)');starPin(sx+4.8*u,sy-5.2*u,0.9*u,'rgba(255,211,62,0.65)');
+  cx.strokeStyle='rgba(10,10,34,0.35)';cx.lineWidth=1*u; // folds in the cloth, falling from the belt
+  for(const fo of[-5.2,5.2]){cx.beginPath();cx.moveTo(sx+fo*0.7*u,sy-12*u+bob);cx.quadraticCurveTo(sx+fo*u,sy-8*u+bob,sx+fo*1.08*u,sy-2.4*u);cx.stroke()}
   cx.fillStyle='#8a6f4d';cx.fillRect(sx-9*u,sy-13*u+bob,18*u,1.8*u); // a cord belt, tied
   cx.strokeStyle='#c9a227';cx.lineWidth=0.9*u;cx.beginPath();cx.moveTo(sx+2*u,sy-11.4*u+bob);cx.lineTo(sx+2.8*u,sy-8*u+bob);cx.stroke();
 }else if(ad===9){ // the Chronicler's Robe: a deeper indigo than the common robe, starred with gilt
@@ -1563,6 +1571,8 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   cx.strokeStyle='#c9a227';cx.lineWidth=1.2*u;cx.beginPath();cx.moveTo(sx,top+2*u);cx.lineTo(sx,sy-3*u);cx.stroke();
   cx.strokeStyle='rgba(201,162,39,0.85)';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx-8.2*u,sy-2.6*u);cx.lineTo(sx+8.2*u,sy-2.6*u);cx.stroke();
   starPin(sx-4.6*u,sy-6.4*u,1.3*u,'rgba(255,211,62,0.95)');starPin(sx+4.8*u,sy-5.2*u,1.05*u,'rgba(255,211,62,0.8)');starPin(sx+0.4*u,sy-9.4*u,0.85*u,'rgba(255,211,62,0.65)');
+  cx.strokeStyle='rgba(6,6,26,0.4)';cx.lineWidth=1*u; // folds in the heavier cloth
+  for(const fo of[-5.2,5.2]){cx.beginPath();cx.moveTo(sx+fo*0.7*u,sy-12*u+bob);cx.quadraticCurveTo(sx+fo*u,sy-8*u+bob,sx+fo*1.08*u,sy-2.4*u);cx.stroke()}
   cx.fillStyle='#8a6f4d';cx.fillRect(sx-9*u,sy-13*u+bob,18*u,1.8*u);
   cx.strokeStyle='#c9a227';cx.lineWidth=0.9*u;cx.beginPath();cx.moveTo(sx+2*u,sy-11.4*u+bob);cx.lineTo(sx+2.8*u,sy-8*u+bob);cx.stroke();
 }else if(ad===6){ // the Hearthkeeper's Apron: stout canvas over the heart, pockets deep with seeds
@@ -1585,6 +1595,9 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   const mg=cx.createLinearGradient(sx-9*u,0,sx+9*u,0);
   if(silver){mg.addColorStop(0,'#aebfd2');mg.addColorStop(0.45,'#e8f1fa');mg.addColorStop(1,'#b9c9da')}else if(oath){mg.addColorStop(0,'#4c5257');mg.addColorStop(0.45,'#787f87');mg.addColorStop(1,'#43484e')}else{mg.addColorStop(0,'#767f88');mg.addColorStop(0.45,'#a7b1ba');mg.addColorStop(1,'#79828b')}
   cx.fillStyle=mg;torso(8.8*u,sy-6.5*u);cx.fill();
+  cx.fillStyle=silver?'rgba(255,255,255,0.55)':oath?'rgba(255,255,255,0.20)':'rgba(255,255,255,0.34)'; // the top-light stripe, where the sky strikes the shoulders
+  cx.beginPath();cx.moveTo(sx-8.2*u,top+1.2*u);cx.lineTo(sx+8.2*u,top+1.2*u);cx.lineTo(sx+7.2*u,top+3.1*u);cx.lineTo(sx-7.2*u,top+3.1*u);cx.closePath();cx.fill();
+  if(silver)ell(sx+Math.sin(now*0.0016+(o.seed||0)*5)*6*u,sy-17*u+bob,2.6*u,9*u,0.45,'rgba(255,255,255,0.12)'); // star-silver's travelling sheen
   cx.fillStyle=silver?'#d5e2ee':oath?'#5d646c':'#98a2ab'; // pauldrons, bright on the shoulder
   cx.beginPath();cx.arc(sx-8.6*u,sy-24.8*u+bob,3.4*u,0,7);cx.arc(sx+8.6*u,sy-24.8*u+bob,3.4*u,0,7);cx.fill();
   cx.strokeStyle='rgba(40,48,56,0.5)';cx.lineWidth=0.8*u;
@@ -1612,6 +1625,13 @@ if(kit==='pathfinder'){
   cx.fillStyle='rgba(0,0,0,0.18)';cx.fillRect(sx-7*u,sy-29.6*u+bob,14*u,1.2*u);
   cx.strokeStyle='#54381e';cx.lineWidth=2*u;cx.beginPath();cx.moveTo(sx-6.5*u,sy-26*u+bob);cx.lineTo(sx+6*u,sy-8*u+bob);cx.stroke();
   dot(sx-6.2*u,sy-25.6*u+bob,1.3*u,'#c9a227'); // the strap's brass ring
+  cx.save();cx.translate(sx+10.8*u,sy-13*u+bob);cx.rotate(0.3); // the quiver, riding the other hip
+  cx.fillStyle='#5d3a1e';cx.beginPath();cx.roundRect(-2.2*u,-6*u,4.4*u,11*u,1.8*u);cx.fill();
+  cx.fillStyle='rgba(255,235,200,0.12)';cx.fillRect(-2.2*u,-6*u,1.6*u,11*u);
+  cx.strokeStyle='#e8e4d8';cx.lineWidth=0.9*u;
+  [-1.2,0.4,1.8].forEach((dx,i)=>{cx.beginPath();cx.moveTo(dx*u,-6*u);cx.lineTo(dx*u,-9*u);cx.stroke();
+  tri(dx*u,-10.6*u,(dx-0.9)*u,-8.6*u,(dx+0.9)*u,-8.6*u,['#e8e4d8','#c8402e','#3a6ea5'][i])});
+  cx.restore();
   cx.fillStyle='#77572f';cx.beginPath();cx.roundRect(sx+5.4*u,sy-10.6*u+bob,4*u,4.8*u,1.1*u);cx.fill(); // a trail pouch at the hip
 }else if(kit==='wildbow'){
   cx.save();cx.translate(sx+9.5*u,sy-17*u+bob);cx.rotate(0.35);
@@ -1624,6 +1644,12 @@ if(kit==='pathfinder'){
   tri(dx*u,-13.4*u,(dx-1)*u,-10.8*u,(dx+1)*u,-10.8*u,fl[i])});
   cx.restore();
 }else if(kit==='thorns'){
+  for(const sd of[-1,1]){ // thorn pauldrons: dark iron-green, spiked like the hedge itself
+    dot(sx+sd*8.8*u,sy-25.2*u+bob,3.6*u,'#46523e');
+    dot(sx+sd*8.8*u-0.8*u,sy-26*u+bob,1.6*u,'rgba(255,240,200,0.18)');
+    tri(sx+sd*6.4*u,sy-26.8*u+bob,sx+sd*8.2*u,sy-30.6*u+bob,sx+sd*9.6*u,sy-26.6*u+bob,'#39432f');
+    tri(sx+sd*9.4*u,sy-26.2*u+bob,sx+sd*11.6*u,sy-29*u+bob,sx+sd*11.8*u,sy-25.4*u+bob,'#39432f');
+  }
   dot(sx-12.5*u,sy-15*u+bob,6.6*u,'#77572f');
   dot(sx-14*u,sy-16.6*u+bob,3.6*u,'rgba(255,235,200,0.12)');
   cx.strokeStyle='#9aa3ad';cx.lineWidth=1.6*u;cx.beginPath();cx.arc(sx-12.5*u,sy-15*u+bob,6.6*u,0,7);cx.stroke();
@@ -1653,12 +1679,19 @@ if(kit==='pathfinder'){
   cx.beginPath();cx.moveTo(sx-2.8*u,sy-12.2*u+bob);cx.lineTo(sx-0.6*u,sy-12.2*u+bob);cx.moveTo(sx-2.8*u,sy-10.6*u+bob);cx.lineTo(sx-0.6*u,sy-10.6*u+bob);cx.moveTo(sx+0.6*u,sy-12.2*u+bob);cx.lineTo(sx+2.8*u,sy-12.2*u+bob);cx.stroke(); // written lines
   cx.fillStyle='#c9a227';for(const[dx,dy]of[[-4.4,-14.3],[3.2,-14.3],[-4.4,-8],[3.2,-8]])cx.fillRect(sx+dx*u,sy+dy*u+bob,1.2*u,1.2*u); // gilt corners
   cx.fillStyle='#c8402e';cx.fillRect(sx+1.8*u,sy-8.6*u+bob,1.1*u,2.6*u); // the ribbon, hanging out
+  starPin(sx+3.1*u,sy-11.1*u+bob,1.3*u,'#ffd23e'); // the star clasp that shuts the book
+  cx.strokeStyle='rgba(201,162,39,0.55)';cx.lineWidth=0.7*u;cx.beginPath();cx.moveTo(sx+3.1*u,sy-12.2*u+bob);cx.quadraticCurveTo(sx+1*u,sy-19*u+bob,sx-2.6*u,sy-24.2*u+bob);cx.stroke(); // its chain, up to the shoulder
 }else if(kit==='orchard-keeper'){
   cx.strokeStyle='#54381e';cx.lineWidth=1.8*u;cx.beginPath();cx.moveTo(sx-10.5*u,sy-13*u+bob);cx.lineTo(sx-12*u,sy-6*u+bob);cx.stroke();
   cx.strokeStyle='#c3ccd4';cx.lineWidth=1.8*u;cx.beginPath();cx.arc(sx-11.4*u,sy-14.6*u+bob,2.8*u,Math.PI*0.9,Math.PI*1.9);cx.stroke();
   cx.strokeStyle='rgba(255,255,255,0.5)';cx.lineWidth=0.8*u;cx.beginPath();cx.arc(sx-11.4*u,sy-14.6*u+bob,2.8*u,Math.PI*1.1,Math.PI*1.5);cx.stroke();
   cx.fillStyle='#a8834f';cx.beginPath();cx.roundRect(sx+6.2*u,sy-10.4*u+bob,4.4*u,4.6*u,1*u);cx.fill(); // a seed pouch, full at the hip
   dot(sx+8.4*u,sy-8.6*u+bob,0.9*u,'#c9a227');
+  cx.fillStyle='#8a7a52';cx.beginPath();cx.roundRect(sx-13.6*u,sy-4.4*u+bob,8.6*u,3.2*u,1.6*u);cx.fill(); // the tool roll, canvas-bound at the other hip
+  cx.fillStyle='rgba(0,0,0,0.15)';cx.fillRect(sx-13.6*u,sy-3.2*u+bob,8.6*u,0.9*u);
+  cx.fillStyle='#54381e';cx.fillRect(sx-11.8*u,sy-6.2*u+bob,1.3*u,2.2*u);cx.fillRect(sx-8.6*u,sy-6.2*u+bob,1.3*u,2.2*u); // handles, poking from the roll
+  cx.fillStyle='#c3ccd4';cx.fillRect(sx-11.8*u,sy-7.1*u+bob,1.3*u,0.9*u);cx.fillRect(sx-8.6*u,sy-7.1*u+bob,1.3*u,0.9*u); // their bright tips
+  cx.strokeStyle='#54381e';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx-6.6*u,sy-4.6*u+bob);cx.lineTo(sx-6.2*u,sy-1.2*u+bob);cx.stroke(); // the tie
 }else if(kit==='herbalist'){
   cx.fillStyle='#6e5136';cx.beginPath();cx.roundRect(sx-13.5*u,sy-10*u+bob,7*u,6*u,1.2*u);cx.fill();
   cx.fillStyle='#54381e';cx.fillRect(sx-13.5*u,sy-10*u+bob,7*u,2*u);
@@ -1673,10 +1706,14 @@ if(kit==='pathfinder'){
 }
 }
 const HAIRC=['#6b4a2a','#3a2a16','#a8763e','#c9a24e','#7a4a2a','#8d8d85','#54381e','#b85c38'];
+// one cloth, three tones: shift a cloak's hsl by lightness (and
+// alpha) so a figure can wear its own light and shade
+const tone=(c,dl,a=1)=>{const m=/hsl\((\d+),([\d.]+)%,([\d.]+)%\)/.exec(c);return m?`hsla(${m[1]},${m[2]}%,${Math.max(5,Math.min(90,+m[3]+dl))}%,${a})`:c};
 function drawFigure(sx,sy,o){
 const u=TILE/48*(o.scale||1),now=performance.now(),seed=o.seed||0;
 const bob=o.moving?Math.sin(o.phase)*1.8*u:Math.sin(now*0.002+seed)*0.5*u;
-shadow(sx,sy,11*u,4*u);
+const sqz=o.moving?1+Math.sin(o.phase*2)*0.08:1; // the step's weight, told in the shadow
+shadow(sx,sy,11*u*sqz,4*u*(2-sqz));
 const stride=o.moving?Math.sin(o.phase)*3.6*u:0;
 const liftL=o.moving?Math.max(0,Math.sin(o.phase))*1.7*u:0,liftR=o.moving?Math.max(0,-Math.sin(o.phase))*1.7*u:0;
 cx.fillStyle='#4a3626';
@@ -1699,6 +1736,12 @@ cx.closePath();cx.fillStyle=col;cx.fill();cx.clip();
 const lg=cx.createLinearGradient(sx-11*u,sy-28*u,sx+11*u,sy-4*u); // the light, from the world's upper left
 lg.addColorStop(0,'rgba(255,244,205,0.20)');lg.addColorStop(0.5,'rgba(255,244,205,0)');lg.addColorStop(1,'rgba(8,10,24,0.16)');
 cx.fillStyle=lg;cx.fillRect(sx-13*u,sy-29*u,26*u,26*u);
+// the cloak in three tones of its own cloth: a lit mass toward the
+// facing, a shadow mass away from it — the garment turns with its
+// wearer, and its hem rides nearer the dust than its shoulders
+ell(sx+fx*6*u,sy-17*u+bob+fy*2*u,6.5*u,10.5*u,0,tone(col,15,0.50));
+ell(sx-fx*6*u,sy-15*u+bob-fy*1*u,7*u,11*u,0,tone(col,-15,0.55));
+cx.fillStyle=tone(col,-20,0.35);cx.fillRect(sx-12*u,sy-8.5*u+bob,24*u,3*u);
 cx.strokeStyle='rgba(0,0,0,0.13)';cx.lineWidth=1.1*u; // folds in the cloth
 for(const fo of[-4.5,3.5]){cx.beginPath();cx.moveTo(sx+fo*u,sy-25*u+bob);cx.quadraticCurveTo(sx+(fo+sway*0.4)*u,sy-15*u+bob,sx+(fo*1.25+sway)*u,sy-6.4*u);cx.stroke()}
 cx.restore();
@@ -1726,6 +1769,7 @@ cx.fillStyle='#d9a878';cx.fillRect(sx-1.8*u,cy+4.6*u,3.6*u,2.6*u); // the neck
 dot(sx-6.3*u,cy+0.6*u,1.5*u,'#eec39a');dot(sx+6.3*u,cy+0.6*u,1.5*u,'#eec39a'); // ears
 dot(sx,cy,6.4*u,'#eec39a');
 ell(sx-2*u,cy-2.6*u,3.2*u,2.2*u,-0.5,'rgba(255,255,255,0.15)');
+ell(sx+2.7*u,cy+1.9*u,3.3*u,4.1*u,0.35,'rgba(122,72,38,0.15)'); // the face's shadow plane, on the side away from the light
 cx.fillStyle=hair; // hair, worn as the seed of the hero wills it: a fringe, locks, a crop
 if(fy<-0.35){cx.beginPath();cx.arc(sx,cy-0.4*u,6.5*u,Math.PI*0.95,Math.PI*2.05);cx.fill();cx.fillRect(sx-6.5*u,cy-0.6*u,13*u,2.6*u)}
 else{
@@ -1733,6 +1777,10 @@ else{
   if(hstyle===1){cx.beginPath();cx.roundRect(sx-6.9*u,cy-1*u,2.3*u,5.6*u,1.1*u);cx.roundRect(sx+4.6*u,cy-1*u,2.3*u,5.6*u,1.1*u);cx.fill()}
   else if(hstyle===2){cx.beginPath();cx.roundRect(sx-6.9*u,cy-1*u,2.3*u,3.4*u,1.1*u);cx.roundRect(sx+4.6*u,cy-1*u,2.3*u,3.4*u,1.1*u);cx.fill()}
 }
+// hair shaded the way canopy() shades a tree: light on the crown, shade at the nape
+cx.strokeStyle='rgba(255,240,200,0.22)';cx.lineWidth=1.2*u;
+cx.beginPath();cx.arc(sx,cy-0.4*u,5.9*u,Math.PI*1.15,Math.PI*1.6);cx.stroke();
+ell(sx,cy+2.2*u,5.6*u,2.2*u,0,'rgba(30,18,8,0.13)');
 if(fy>-0.35){ // a face, when the Vale can see it
   const ex=sx+fx*2.3*u,ey=cy+fy*1.1*u+0.5*u,blink=((now*0.00037+seed*0.171)%1)<0.028;
   cx.strokeStyle='rgba(58,42,22,0.7)';cx.lineWidth=0.7*u;
@@ -1741,6 +1789,7 @@ if(fy>-0.35){ // a face, when the Vale can see it
   else{ell(ex-2.1*u,ey,0.82*u,1.05*u,0,'#2a1c10');ell(ex+2.1*u,ey,0.82*u,1.05*u,0,'#2a1c10');
   dot(ex-2.35*u,ey-0.35*u,0.28*u,'rgba(255,255,255,0.9)');dot(ex+1.85*u,ey-0.35*u,0.28*u,'rgba(255,255,255,0.9)')}
   if(fy>0.25){
+  ell(sx-3.6*u,cy+1.4*u,1.9*u,1.2*u,0,'rgba(255,222,170,0.20)'); // cheek light, where the sun finds it
   cx.strokeStyle='rgba(190,130,90,0.75)';cx.lineWidth=0.7*u;cx.beginPath();cx.moveTo(ex,cy+1.7*u);cx.lineTo(ex-0.4*u,cy+2.7*u);cx.stroke();
   cx.strokeStyle='rgba(150,90,70,0.8)';cx.beginPath();cx.arc(ex,cy+3.1*u,1.5*u,Math.PI*0.25,Math.PI*0.75);cx.stroke();
   ell(sx-3.9*u,cy+2.3*u,1.5*u,1*u,0,'rgba(235,140,110,0.15)');ell(sx+3.9*u,cy+2.3*u,1.5*u,1*u,0,'rgba(235,140,110,0.15)');
