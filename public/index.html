@@ -242,10 +242,16 @@ const WCAT=[
  ['Hedge Knife','blade',0,350,1.55,0,0,'light',null],['Woodman\'s Hatchet','hatchet',2,280,1.45,0,0,'light',null],['Vale Longknife','blade',3,330,1.6,0,0,'medium',null],['Huntsman\'s Blade','blade',4,340,1.6,0,0,'medium',null],
  ['Shepherd\'s Crook','crook',3,380,2.05,0,0,'light',null],['Thornwood Staff','staff',6,520,1.85,0,0,'medium',null],['Bright Sword','blade',6,360,1.65,0,0,'medium',null],['Warden\'s Broadsword','blade',8,480,1.7,0,0,'heavy',null],
  ['Star-forged Blade','blade',10,400,1.7,0,0,'heavy',null],['Sling','sling',2,450,6,1,0,'light',null],['Short Bow','bow',5,550,8,1,1,'medium',null],['Long Bow','longbow',8,800,11,1,1,'medium',null],
- ['The Iron Pot','pot',9,430,1.5,0,0,'medium','gardener'],['Oathkeeper','blade',11,460,1.75,0,0,'heavy','warden'],['Farshot','longbow',9,750,13,1,1,'medium','wayfarer'],['The Starwood Staff','staff',9,500,1.95,0,0,'medium','lorekeeper']];
+ ['The Iron Pot','pot',9,430,1.5,0,0,'medium','gardener'],['Oathkeeper','blade',11,460,1.75,0,0,'heavy','warden'],['Farshot','longbow',9,750,13,1,1,'medium','wayfarer'],['The Starwood Staff','staff',9,500,1.95,0,0,'medium','lorekeeper'],
+ ['Coppice Bill','hatchet',2,260,1.45,0,0,'light',null],['Reaping Sickle','sickle',3,300,1.5,0,0,'light',null],['Herdsman\'s Sling','sling',3,420,7,1,0,'light',null],['Rowan Wand','staff',4,460,1.7,0,0,'light',null],
+ ['Barrow Dagger','blade',4,300,1.45,0,0,'light',null],['Forester\'s Axe','hatchet',6,420,1.55,0,0,'medium',null],['Militia Spear','spear',5,430,2.3,0,0,'medium',null],['Pilgrim\'s Staff','staff',5,480,2.0,0,0,'medium',null],
+ ['Fen Bow','bow',6,520,9,1,1,'medium',null],['Ranger\'s Blade','blade',7,350,1.65,0,0,'medium',null],['Executioner\'s Axe','hatchet',9,560,1.6,0,0,'heavy',null],['Blackwood Maul','hatchet',9,600,1.55,0,0,'heavy',null],
+ ['Starfall Spear','spear',9,500,2.4,0,0,'heavy',null],['Greatbow of the Hollow','longbow',10,900,12,1,1,'heavy',null]];
 const ACAT=[
  ['Cloth Coat',0,0,'light',null],['Leather Jerkin',2,0,'light',null],['Padded Gambeson',3,0,'medium',null],['Lorekeeper\'s Robe',1,0,'light',null],['Ring Mail',4,-0.25,'heavy',null],['Star-silver Mail',7,-0.35,'heavy',null],
- ['Hearthkeeper\'s Apron',5,0,'light','gardener'],['The Oathworn Mail',8,-0.35,'heavy','warden'],['The Weathercloak',4,0.15,'light','wayfarer'],['The Chronicler\'s Robe',3,0,'light','lorekeeper']];
+ ['Hearthkeeper\'s Apron',5,0,'light','gardener'],['The Oathworn Mail',8,-0.35,'heavy','warden'],['The Weathercloak',4,0.15,'light','wayfarer'],['The Chronicler\'s Robe',3,0,'light','lorekeeper'],
+ ['Quilted Coat',1,0,'light',null],['Pilgrim\'s Weave',2,0,'light',null],['Wolfhide Mantle',3,0.1,'light',null],['Thornweave Shawl',2,0.05,'light',null],
+ ['Boiled-Leather Cuirass',4,-0.1,'medium',null],['Brigandine of the Road',5,-0.15,'medium',null],['Ironwood Plate',6,-0.3,'heavy',null],['Barrow King\'s Mail',7,-0.4,'heavy',null]];
 const CLASS_KEYS=['wayfarer','lorekeeper','warden','gardener'];
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
 const SHORT={board:'Board',claim:'Claim',plant:'Plant',wildplant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read',stone:'Read'};
@@ -1418,7 +1424,7 @@ function drawPlant(pl,now){
 // an angle and SWING through a real arc when a strike lands (o.swing
 // is the swing's progress, 0..1); a bow is held across the body; a
 // sling hangs ready with its stone.
-const WBL=[11,12,14,15,0,0,17,19,21,0,0,0,0,20,0],WBC=['#8a6f4d','#9aa3ad','#c3ccd4','#d7dee6','','','#e8f1fa','#d7dee6','#ffe9a0','','','','','#f0d488',''];
+const WBL=[11,12,14,15,0,0,17,19,21,0,0,0,0,20,0,0,11,0,0,0,9,13,0,0,0,16,15,24,0,0],WBC=['#8a6f4d','#9aa3ad','#c3ccd4','#d7dee6','','','#e8f1fa','#d7dee6','#ffe9a0','','','','','#f0d488','','','#9aa3ad','#c3ccd4','','','#b9c4ce','#9aa3ad','#c3ccd4','','','#d7dee6','#8f9aa4','#3d332a','#ffe9a0',''];
 function drawWeapon(sx,sy,o,bob){
 const wd=o.wd;if(wd==null||wd<0||!WCAT[wd])return;
 const kind=WCAT[wd][1],u=TILE/48*(o.scale||1);
@@ -1496,9 +1502,29 @@ if(kind==='staff'){
   cx.fillStyle='#24211d';cx.beginPath();cx.ellipse(13*u,-3.6*u,4.4*u,1.5*u,0,0,7);cx.fill(); // the rim
   cx.fillStyle='#17140f';cx.beginPath();cx.ellipse(13*u,-3.7*u,3.4*u,1*u,0,0,7);cx.fill(); // the dark inside
   dot(8.6*u,3.4*u,0.9*u,'rgba(255,235,200,0.35)');
+}else if(kind==='spear'){
+  // the spear: a long shaft thrust along the facing, leaf-headed —
+  // its reach drawn as honestly as the server counts it
+  const sl=WCAT[wd][4]*11*u,sc=WBC[wd]||'#c3ccd4';
+  cx.fillStyle='#6e5136';cx.fillRect(2*u,-1.2*u,sl,2.4*u);
+  cx.fillStyle='rgba(255,235,200,0.20)';cx.fillRect(2*u,-1.2*u,sl,0.9*u);
+  cx.fillStyle='#54381e';cx.fillRect(sl-1.5*u,-1.5*u,2.2*u,3*u); // the binding where head meets haft
+  cx.fillStyle=sc;cx.beginPath(); // the leaf head
+  cx.moveTo(sl+0.5*u,0);cx.quadraticCurveTo(sl+3.4*u,-2.5*u,sl+7.6*u,0);cx.quadraticCurveTo(sl+3.4*u,2.5*u,sl+0.5*u,0);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(70,80,90,0.5)';cx.lineWidth=0.7*u;cx.beginPath();cx.moveTo(sl+1*u,0);cx.lineTo(sl+7*u,0);cx.stroke(); // the head's ridge
+  dot(-2.2*u,0,1.5*u,'#54381e'); // the butt cap
+}else if(kind==='sickle'){
+  // the sickle: a short haft, and a crescent that bites on the draw
+  cx.fillStyle='#6e5136';cx.fillRect(2*u,-1.1*u,7.5*u,2.2*u);
+  cx.fillStyle='rgba(255,235,200,0.18)';cx.fillRect(2*u,-1.1*u,7.5*u,0.8*u);
+  cx.strokeStyle=WBC[wd]||'#c3ccd4';cx.lineWidth=2.6*u;cx.lineCap='round';
+  cx.beginPath();cx.arc(11*u,-2.6*u,5*u,Math.PI*0.95,Math.PI*2.2);cx.stroke(); // the crescent
+  cx.strokeStyle='rgba(255,255,255,0.55)';cx.lineWidth=0.9*u;
+  cx.beginPath();cx.arc(11*u,-2.6*u,5.9*u,Math.PI*1.15,Math.PI*2.05);cx.stroke(); // its edge, catching the light
+  dot(9.2*u,0.4*u,1.2*u,'#54381e'); // the rivet at the tang
 }else{
   const L=(WBL[wd]||14)*u,col=WBC[wd]||'#c3ccd4';
-  if(wd===1){ // the hatchet: haft, steel head, bright edge
+  if(kind==='hatchet'){ // the hatchet kind: haft, steel head, bright edge — the maul rides it longest-hafted and dark-headed, a fence-post of a weapon
   cx.fillStyle='#8a6f4d';cx.fillRect(3*u,-1.2*u,L*0.8,2.4*u);
   cx.fillStyle=col;cx.beginPath();cx.moveTo(3.6*u+L*0.5,-4.6*u);cx.lineTo(3.6*u+L*0.98,-3.6*u);cx.lineTo(3.6*u+L*0.98,2.2*u);cx.lineTo(3.6*u+L*0.5,1.2*u);cx.closePath();cx.fill();
   cx.strokeStyle='rgba(255,255,255,0.65)';cx.lineWidth=0.9*u;cx.beginPath();cx.moveTo(3.6*u+L*0.95,-3.4*u);cx.lineTo(3.6*u+L*0.95,2*u);cx.stroke();
@@ -1528,8 +1554,8 @@ function drawArmor(sx,sy,o,bob,u,now){
 const ad=o.ad;if(ad==null||ad<=0)return;
 const top=sy-26.5*u+bob;
 const torso=(half,bot)=>{cx.beginPath();cx.moveTo(sx-half*0.82,sy-26.5*u+bob);cx.quadraticCurveTo(sx-half,sy-17*u+bob,sx-half,sy-10*u+bob);cx.lineTo(sx-half,bot);cx.lineTo(sx+half,bot);cx.lineTo(sx+half,sy-10*u+bob);cx.quadraticCurveTo(sx+half,sy-17*u+bob,sx+half*0.82,sy-26.5*u+bob);cx.closePath()};
-if(ad===1){ // leather jerkin: brown, with its straps and stitching
-  cx.fillStyle='#7a5a34';torso(8.6*u,sy-6.5*u);cx.fill();
+if(ad===1||ad===14){ // leather jerkin — and, darker and harder, the boiled-leather cuirass
+  cx.fillStyle=ad===14?'#5f4630':'#7a5a34';torso(8.6*u,sy-6.5*u);cx.fill();
   ell(sx-3*u,top+5*u,5*u,6*u,-0.4,'rgba(255,235,200,0.13)');
   cx.fillStyle='#8a6844'; // shoulder caps of thicker hide
   cx.beginPath();cx.arc(sx-8.2*u,sy-24.6*u+bob,3.1*u,0,7);cx.arc(sx+8.2*u,sy-24.6*u+bob,3.1*u,0,7);cx.fill();
@@ -1543,8 +1569,8 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   for(let gi=0;gi<4;gi++){cx.fillRect(sx+Math.sin((o.seed||0)*11+gi*3.7)*5.8*u,top+(4.6+(gi*3.9)%11)*u,1.3*u,0.7*u)}
   cx.fillStyle='#c9a227';cx.fillRect(sx-1*u,sy-16.5*u+bob,2*u,2*u);
   cx.fillStyle='#6e5136';cx.beginPath();cx.roundRect(sx+4.6*u,sy-11*u+bob,3.6*u,4.4*u,1*u);cx.fill(); // a belt pouch
-}else if(ad===2){ // padded gambeson: quilted, and wider for it
-  cx.fillStyle='#b39b6d';torso(10*u,sy-6*u);cx.fill();
+}else if(ad===2||ad===10){ // padded gambeson — and, paler, the quilted coat that fills the first rung
+  cx.fillStyle=ad===10?'#c9b489':'#b39b6d';torso(10*u,sy-6*u);cx.fill();
   ell(sx-3.4*u,top+5*u,6*u,6*u,-0.4,'rgba(255,244,214,0.16)');
   cx.strokeStyle='rgba(90,74,50,0.45)';cx.lineWidth=1*u;
   for(let i=-2;i<=2;i++){cx.beginPath();cx.moveTo(sx+i*4*u-6*u,top+1*u);cx.lineTo(sx+i*4*u+3*u,sy-7*u+bob);cx.stroke();cx.beginPath();cx.moveTo(sx+i*4*u+6*u,top+1*u);cx.lineTo(sx+i*4*u-3*u,sy-7*u+bob);cx.stroke()}
@@ -1553,10 +1579,10 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   cx.fillStyle='rgba(122,90,52,0.8)'; // stuffed shoulder rolls
   cx.beginPath();cx.arc(sx-9.4*u,sy-24.4*u+bob,3.4*u,0,7);cx.arc(sx+9.4*u,sy-24.4*u+bob,3.4*u,0,7);cx.fill();
   cx.fillStyle='#8a6f4d';cx.beginPath();cx.arc(sx-9.4*u,sy-24.4*u+bob,2.2*u,0,7);cx.arc(sx+9.4*u,sy-24.4*u+bob,2.2*u,0,7);cx.fill();
-}else if(ad===3){ // the Lorekeeper's Robe: a long indigo gown
-  cx.fillStyle='#3b3a6d';torso(9*u,sy-1.6*u);cx.fill();
+}else if(ad===3||ad===11){ // the Lorekeeper's Robe: a long indigo gown — the Pilgrim's Weave wears the same cut in road-brown, gold-threaded
+  cx.fillStyle=ad===11?'#6e6250':'#3b3a6d';torso(9*u,sy-1.6*u);cx.fill();
   ell(sx-3*u,top+6*u,5*u,7*u,-0.3,'rgba(160,170,255,0.13)');
-  cx.fillStyle='#2f2e58';cx.beginPath();cx.moveTo(sx-9*u,sy-4*u);cx.lineTo(sx+9*u,sy-4*u);cx.lineTo(sx+7*u,sy-1.6*u);cx.lineTo(sx-7*u,sy-1.6*u);cx.closePath();cx.fill();
+  cx.fillStyle=ad===11?'#584c3c':'#2f2e58';cx.beginPath();cx.moveTo(sx-9*u,sy-4*u);cx.lineTo(sx+9*u,sy-4*u);cx.lineTo(sx+7*u,sy-1.6*u);cx.lineTo(sx-7*u,sy-1.6*u);cx.closePath();cx.fill();
   cx.strokeStyle='#c9a227';cx.lineWidth=1.2*u;cx.beginPath();cx.moveTo(sx,top+2*u);cx.lineTo(sx,sy-3*u);cx.stroke();
   cx.strokeStyle='rgba(201,162,39,0.75)';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx-8.2*u,sy-2.6*u);cx.lineTo(sx+8.2*u,sy-2.6*u);cx.stroke(); // the gold hem
   starPin(sx-4.6*u,sy-6.4*u,1.1*u,'rgba(255,211,62,0.8)');starPin(sx+4.8*u,sy-5.2*u,0.9*u,'rgba(255,211,62,0.65)');
@@ -1590,15 +1616,48 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   dot(sx,sy-24.4*u+bob,1.3*u,'#c9a227');
   cx.strokeStyle='rgba(255,244,205,0.4)';cx.lineWidth=1.1*u;
   cx.beginPath();cx.moveTo(sx-10.8*u,sy-8*u+bob);cx.quadraticCurveTo(sx,sy-5.4*u+bob,sx+10.8*u,sy-8*u+bob);cx.stroke(); // the bright hem
-}else if(ad===4||ad===5||ad===7){ // ring-mail, star-silver, and the Oathworn darker and heavier than both
-  const silver=ad===5,oath=ad===7;
+}else if(ad===12){ // the Wolfhide Mantle: the wolf's own coat, worn the other way
+  cx.fillStyle='#7d7468';torso(9.2*u,sy-5.2*u);cx.fill();
+  ell(sx-3*u,top+5*u,5.4*u,6*u,-0.4,'rgba(255,246,230,0.13)');
+  cx.fillStyle='#cfc8ba';cx.beginPath();cx.moveTo(sx-3.4*u,top+1*u);cx.lineTo(sx+3.4*u,top+1*u);cx.lineTo(sx+1.6*u,sy-12*u+bob);cx.lineTo(sx-1.6*u,sy-12*u+bob);cx.closePath();cx.fill(); // the pale throat of the hide, down the chest
+  cx.fillStyle='#5d564c'; // shaggy shoulders
+  cx.beginPath();cx.arc(sx-8.8*u,sy-24.6*u+bob,3.6*u,0,7);cx.arc(sx+8.8*u,sy-24.6*u+bob,3.6*u,0,7);cx.fill();
+  for(let cI=-3;cI<=3;cI++){tri(sx+cI*2.6*u-1.1*u,sy-5.4*u+bob,sx+cI*2.6*u+1.1*u,sy-5.4*u+bob,sx+cI*2.6*u,sy-2.6*u+bob,'#6b6357')} // the shag of the hem
+  cx.fillStyle='rgba(40,34,28,0.35)';
+  for(let gi=0;gi<6;gi++){cx.fillRect(sx+Math.sin((o.seed||0)*9+gi*2.9)*7*u,top+(4+(gi*2.3)%11)*u,1.2*u,0.7*u)} // guard hairs
+}else if(ad===13){ // the Thornweave Shawl: bramble-proof, woven through with thorn
+  cx.fillStyle='#5d6e46';torso(8.8*u,sy-6*u);cx.fill();
+  ell(sx-3*u,top+5*u,5*u,6*u,-0.4,'rgba(240,255,214,0.12)');
+  cx.strokeStyle='#48543a';cx.lineWidth=3.4*u;cx.beginPath();cx.moveTo(sx-8*u,top+1.4*u);cx.lineTo(sx+7.4*u,sy-8.6*u+bob);cx.stroke(); // the wrap, shoulder to hip
+  cx.strokeStyle='#c9d6a8';cx.lineWidth=0.8*u; // thorns along the wrap
+  for(let ti=0;ti<4;ti++){const tx2=sx+(-6+ti*4.2)*u,ty2=top+(3.4+ti*2.6)*u;cx.beginPath();cx.moveTo(tx2,ty2);cx.lineTo(tx2+1.5*u,ty2-1.7*u);cx.stroke()}
+  dot(sx-5.6*u,sy-9.6*u+bob,0.9*u,'#c8402e');dot(sx+4.2*u,sy-14.6*u+bob,0.9*u,'#c8402e'); // two berries the weave kept
+}else if(ad===15){ // the Brigandine of the Road: small plates riveted into cloth, worn by miles
+  cx.fillStyle='#7a6a4d';torso(9.4*u,sy-6.2*u);cx.fill();
+  ell(sx-3.2*u,top+5*u,5.6*u,6*u,-0.4,'rgba(255,244,214,0.12)');
+  cx.fillStyle='rgba(84,60,36,0.55)'; // the plate rows under the cloth
+  for(let rI=0;rI<3;rI++)for(let cI=-2;cI<=2;cI++){cx.beginPath();cx.roundRect(sx+cI*3.7*u-1.5*u,top+(3+rI*4.6)*u,3*u,3.6*u,0.8*u);cx.fill()}
+  for(let rI=0;rI<3;rI++)for(let cI=-2;cI<=2;cI++){dot(sx+cI*3.7*u,top+(3.6+rI*4.6)*u,0.55*u,'#c3ccd4')} // the rivets, bright at every corner
+  cx.strokeStyle='rgba(52,40,24,0.5)';cx.lineWidth=0.8*u;
+  for(let rI=0;rI<3;rI++){cx.beginPath();cx.moveTo(sx-8.6*u,top+(5.4+rI*4.6)*u);cx.lineTo(sx+8.6*u,top+(5.4+rI*4.6)*u);cx.stroke()}
+}else if(ad===16){ // Ironwood Plate: troll-country wood, iron-hard, iron-banded
+  cx.fillStyle='#4f3a26';torso(9.2*u,sy-6.2*u);cx.fill();
+  cx.strokeStyle='rgba(0,0,0,0.28)';cx.lineWidth=0.8*u; // the grain, running down
+  for(const gx2 of[-5.4,-1.8,1.8,5.4]){cx.beginPath();cx.moveTo(sx+gx2*u,top+1.4*u);cx.quadraticCurveTo(sx+(gx2+0.7)*u,sy-16*u+bob,sx+gx2*u,sy-7*u+bob);cx.stroke()}
+  cx.strokeStyle='rgba(255,220,170,0.10)';cx.lineWidth=1*u;
+  for(const gx2 of[-3.6,3.6]){cx.beginPath();cx.moveTo(sx+gx2*u,top+1.6*u);cx.lineTo(sx+gx2*u,sy-7.2*u+bob);cx.stroke()}
+  cx.fillStyle='rgba(255,230,180,0.20)';cx.fillRect(sx-8.4*u,top+1.2*u,16.8*u,1.5*u); // the top-light, on wood
+  cx.fillStyle='#6d757e';cx.fillRect(sx-8.8*u,sy-17.6*u+bob,17.6*u,2*u);cx.fillRect(sx-8.8*u,sy-10.4*u+bob,17.6*u,2*u); // the iron bands
+  for(const bx of[-6.6,-2.2,2.2,6.6]){dot(sx+bx*u,sy-16.6*u+bob,0.6*u,'#c3ccd4');dot(sx+bx*u,sy-9.4*u+bob,0.6*u,'#c3ccd4')} // their rivets
+}else if(ad===4||ad===5||ad===7||ad===17){ // ring-mail, star-silver, the Oathworn darker and heavier than both — and the Barrow King's Mail, older and darker than all
+  const silver=ad===5,oath=ad===7,barrow=ad===17;
   const mg=cx.createLinearGradient(sx-9*u,0,sx+9*u,0);
-  if(silver){mg.addColorStop(0,'#aebfd2');mg.addColorStop(0.45,'#e8f1fa');mg.addColorStop(1,'#b9c9da')}else if(oath){mg.addColorStop(0,'#4c5257');mg.addColorStop(0.45,'#787f87');mg.addColorStop(1,'#43484e')}else{mg.addColorStop(0,'#767f88');mg.addColorStop(0.45,'#a7b1ba');mg.addColorStop(1,'#79828b')}
+  if(silver){mg.addColorStop(0,'#aebfd2');mg.addColorStop(0.45,'#e8f1fa');mg.addColorStop(1,'#b9c9da')}else if(oath){mg.addColorStop(0,'#4c5257');mg.addColorStop(0.45,'#787f87');mg.addColorStop(1,'#43484e')}else if(barrow){mg.addColorStop(0,'#5a4a38');mg.addColorStop(0.45,'#8a7454');mg.addColorStop(1,'#4e4030')}else{mg.addColorStop(0,'#767f88');mg.addColorStop(0.45,'#a7b1ba');mg.addColorStop(1,'#79828b')}
   cx.fillStyle=mg;torso(8.8*u,sy-6.5*u);cx.fill();
-  cx.fillStyle=silver?'rgba(255,255,255,0.55)':oath?'rgba(255,255,255,0.20)':'rgba(255,255,255,0.34)'; // the top-light stripe, where the sky strikes the shoulders
+  cx.fillStyle=silver?'rgba(255,255,255,0.55)':oath?'rgba(255,255,255,0.20)':barrow?'rgba(255,255,255,0.26)':'rgba(255,255,255,0.34)'; // the top-light stripe, where the sky strikes the shoulders
   cx.beginPath();cx.moveTo(sx-8.2*u,top+1.2*u);cx.lineTo(sx+8.2*u,top+1.2*u);cx.lineTo(sx+7.2*u,top+3.1*u);cx.lineTo(sx-7.2*u,top+3.1*u);cx.closePath();cx.fill();
   if(silver)ell(sx+Math.sin(now*0.0016+(o.seed||0)*5)*6*u,sy-17*u+bob,2.6*u,9*u,0.45,'rgba(255,255,255,0.12)'); // star-silver's travelling sheen
-  cx.fillStyle=silver?'#d5e2ee':oath?'#5d646c':'#98a2ab'; // pauldrons, bright on the shoulder
+  cx.fillStyle=silver?'#d5e2ee':oath?'#5d646c':barrow?'#77644a':'#98a2ab'; // pauldrons, bright on the shoulder
   cx.beginPath();cx.arc(sx-8.6*u,sy-24.8*u+bob,3.4*u,0,7);cx.arc(sx+8.6*u,sy-24.8*u+bob,3.4*u,0,7);cx.fill();
   cx.strokeStyle='rgba(40,48,56,0.5)';cx.lineWidth=0.8*u;
   cx.beginPath();cx.arc(sx-8.6*u,sy-24.8*u+bob,3.4*u,Math.PI*0.1,Math.PI*0.9);cx.stroke();cx.beginPath();cx.arc(sx+8.6*u,sy-24.8*u+bob,3.4*u,Math.PI*0.1,Math.PI*0.9);cx.stroke();
@@ -1749,7 +1808,7 @@ cx.strokeStyle='rgba(255,238,196,0.28)';cx.lineWidth=1*u; // the lit edge of the
 cx.beginPath();cx.moveTo(sx-7.5*u,sy-26.6*u+bob);cx.quadraticCurveTo(sx-10.6*u,sy-19*u+bob,sx-11.2*u+sway,sy-9*u);cx.stroke();
 if(fy>0.3){cx.strokeStyle='rgba(0,0,0,0.20)';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx+fx*1.6*u,sy-25.6*u+bob);cx.lineTo(sx+fx*2*u+sway*0.7,sy-6.6*u);cx.stroke()} // the cloak's front opening
 // arms: sleeved, with hands of skin
-const sleeve=o.ad===4?'#8d979f':o.ad===5?'#b9c9da':o.ad===7?'#787f87':o.ad===9?'#2c2a55':o.ad===3?'#3b3a6d':o.ad===6?'#a68d5e':o.ad===2?'#a68d5e':o.ad===1?'#6e5136':col;
+const sleeve=o.ad===4?'#8d979f':o.ad===5?'#b9c9da':o.ad===7?'#787f87':o.ad===9?'#2c2a55':o.ad===3?'#3b3a6d':o.ad===6?'#a68d5e':o.ad===2?'#a68d5e':o.ad===1?'#6e5136':o.ad===17?'#77644a':o.ad===16?'#4f3a26':o.ad===15?'#7a6a4d':o.ad===14?'#5f4630':o.ad===13?'#5d6e46':o.ad===12?'#7d7468':o.ad===11?'#6e6250':o.ad===10?'#c9b489':col;
 const arm=(x0,y0,x1,y1)=>{
   cx.strokeStyle='rgba(0,0,0,0.20)';cx.lineWidth=4.4*u;cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke();
   cx.strokeStyle=sleeve;cx.lineWidth=3.4*u;cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke();

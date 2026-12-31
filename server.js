@@ -140,6 +140,23 @@ const WEAPON_DEFS = [
   { id: 'oathkeeper',         name: 'Oathkeeper',         kind: 'blade',   dmg: 11, cd: 460, reach: 1.75, heft: 'heavy',  only: 'warden' },
   { id: 'farshot',            name: 'Farshot',            kind: 'longbow', dmg: 9,  cd: 750, range: 13, ranged: true, ammo: 'arrow', heft: 'medium', only: 'wayfarer' },
   { id: 'starwood-staff',     name: 'The Starwood Staff', kind: 'staff',   dmg: 9,  cd: 500, reach: 1.95, heft: 'medium', only: 'lorekeeper' },
+  // The wider world (final phase, items I): more steel and cloth in
+  // the same envelope — nothing universal passes the old ceilings,
+  // and the exclusives above stay the treasure.
+  { id: 'coppice-bill',       name: 'Coppice Bill',       kind: 'hatchet', dmg: 2,  cd: 260, reach: 1.45, heft: 'light' },
+  { id: 'reaping-sickle',     name: 'Reaping Sickle',     kind: 'sickle',  dmg: 3,  cd: 300, reach: 1.5,  heft: 'light' },
+  { id: 'herdsman-sling',     name: "Herdsman's Sling",   kind: 'sling',   dmg: 3,  cd: 420, range: 7,  ranged: true, ammo: null,    heft: 'light' },
+  { id: 'rowan-wand',         name: 'Rowan Wand',         kind: 'staff',   dmg: 4,  cd: 460, reach: 1.7,  heft: 'light' },
+  { id: 'barrow-dagger',      name: 'Barrow Dagger',      kind: 'blade',   dmg: 4,  cd: 300, reach: 1.45, heft: 'light' },
+  { id: 'foresters-axe',      name: "Forester's Axe",     kind: 'hatchet', dmg: 6,  cd: 420, reach: 1.55, heft: 'medium' },
+  { id: 'militia-spear',      name: 'Militia Spear',      kind: 'spear',   dmg: 5,  cd: 430, reach: 2.3,  heft: 'medium' },
+  { id: 'pilgrims-staff',     name: "Pilgrim's Staff",    kind: 'staff',   dmg: 5,  cd: 480, reach: 2.0,  heft: 'medium' },
+  { id: 'fen-bow',            name: 'Fen Bow',            kind: 'bow',     dmg: 6,  cd: 520, range: 9,  ranged: true, ammo: 'arrow', heft: 'medium' },
+  { id: 'rangers-blade',      name: "Ranger's Blade",     kind: 'blade',   dmg: 7,  cd: 350, reach: 1.65, heft: 'medium' },
+  { id: 'executioners-axe',   name: "Executioner's Axe",  kind: 'hatchet', dmg: 9,  cd: 560, reach: 1.6,  heft: 'heavy' },
+  { id: 'blackwood-maul',     name: 'Blackwood Maul',     kind: 'hatchet', dmg: 9,  cd: 600, reach: 1.55, heft: 'heavy' },
+  { id: 'starfall-spear',     name: 'Starfall Spear',     kind: 'spear',   dmg: 9,  cd: 500, reach: 2.4,  heft: 'heavy' },
+  { id: 'hollow-greatbow',    name: 'Greatbow of the Hollow', kind: 'longbow', dmg: 10, cd: 900, range: 12, ranged: true, ammo: 'arrow', heft: 'heavy' },
 ];
 const ARMOR_DEFS = [
   { id: 'cloth-coat',       name: 'Cloth Coat',        def: 0, spd: 0,     heft: 'light' },
@@ -153,6 +170,17 @@ const ARMOR_DEFS = [
   { id: 'oathworn-mail',       name: 'The Oathworn Mail',    def: 8, spd: -0.35, heft: 'heavy', only: 'warden' },
   { id: 'the-weathercloak',    name: 'The Weathercloak',     def: 4, spd: 0.15,  heft: 'light', only: 'wayfarer' },
   { id: 'chroniclers-robe',    name: "The Chronicler's Robe", def: 3, spd: 0,    heft: 'light', only: 'lorekeeper', lore: true },
+  // The wider world (final phase, items I): the empty first rung
+  // filled, the lonely medium tier given company, and one dark old
+  // mail to tie Star-silver — at a heavier price in pace.
+  { id: 'quilted-coat',       name: 'Quilted Coat',          def: 1, spd: 0,     heft: 'light' },
+  { id: 'pilgrims-weave',     name: "Pilgrim's Weave",       def: 2, spd: 0,     heft: 'light', lore: true },
+  { id: 'wolfhide-mantle',    name: 'Wolfhide Mantle',       def: 3, spd: 0.10,  heft: 'light' },
+  { id: 'thornweave-shawl',   name: 'Thornweave Shawl',      def: 2, spd: 0.05,  heft: 'light' },
+  { id: 'boiled-leather',     name: 'Boiled-Leather Cuirass', def: 4, spd: -0.10, heft: 'medium' },
+  { id: 'road-brigandine',    name: 'Brigandine of the Road', def: 5, spd: -0.15, heft: 'medium' },
+  { id: 'ironwood-plate',     name: 'Ironwood Plate',        def: 6, spd: -0.30, heft: 'heavy' },
+  { id: 'barrow-kings-mail',  name: "Barrow King's Mail",    def: 7, spd: -0.40, heft: 'heavy' },
 ];
 const WEAPON_BY_ID = Object.fromEntries(WEAPON_DEFS.map((d, i) => [d.id, { ...d, idx: i }]));
 const ARMOR_BY_ID = Object.fromEntries(ARMOR_DEFS.map((d, i) => [d.id, { ...d, idx: i }]));
@@ -283,18 +311,18 @@ const BOONS = {
 // What monsters carry, now that gear is a thing (Phase C drop table):
 // gear chances are per-def [defId, probability]; arrows are a range.
 const DROP_TABLE = [
-  { gear: [['woodmans-hatchet', 0.16], ['vale-longknife', 0.08]], arrows: [0.30, 1, 2] },  // goblin
-  { gear: [], arrows: [0.35, 1, 2] },                                                      // great wolf
-  { gear: [['thornwood-staff', 0.05]], arrows: [] },                                       // forest spider
-  { gear: [['bright-sword', 0.25], ['ring-mail', 0.20], ['star-forged-blade', 0.18]], arrows: [0.5, 2, 3] }, // cave troll
+  { gear: [['woodmans-hatchet', 0.16], ['vale-longknife', 0.08], ['coppice-bill', 0.12], ['reaping-sickle', 0.06]], arrows: [0.30, 1, 2] },  // goblin
+  { gear: [['wolfhide-mantle', 0.12], ['barrow-dagger', 0.05]], arrows: [0.35, 1, 2] },      // great wolf — the hide off its back, its first gear
+  { gear: [['thornwood-staff', 0.05], ['rowan-wand', 0.05], ['thornweave-shawl', 0.06]], arrows: [] }, // forest spider
+  { gear: [['bright-sword', 0.25], ['ring-mail', 0.20], ['star-forged-blade', 0.18], ['ironwood-plate', 0.15], ['blackwood-maul', 0.12], ['hollow-greatbow', 0.10]], arrows: [0.5, 2, 3] }, // cave troll
 ];
 const ALPHA_DROPS = [
-  { gear: [['bright-sword', 0.6], ['vale-longknife', 0.4], ['the-iron-pot', 0.10], ['oathkeeper', 0.08]], arrows: [1, 2, 4] },
-  { gear: [['ring-mail', 0.5], ['short-bow', 0.4], ['farshot', 0.10], ['the-weathercloak', 0.10]], arrows: [1, 3, 5] },
-  { gear: [['thornwood-staff', 0.6], ['lorekeepers-robe', 0.4], ['starwood-staff', 0.12], ['chroniclers-robe', 0.10]], arrows: [] },
-  { gear: [['star-forged-blade', 0.5], ['star-silver-mail', 0.35], ['wardens-broadsword', 0.3], ['oathworn-mail', 0.12], ['hearthkeepers-apron', 0.10], ['the-iron-pot', 0.06], ['oathkeeper', 0.06], ['farshot', 0.06], ['starwood-staff', 0.06]], arrows: [1, 2, 4] },
+  { gear: [['bright-sword', 0.6], ['vale-longknife', 0.4], ['the-iron-pot', 0.10], ['oathkeeper', 0.08], ['foresters-axe', 0.35], ['militia-spear', 0.30]], arrows: [1, 2, 4] },
+  { gear: [['ring-mail', 0.5], ['short-bow', 0.4], ['farshot', 0.10], ['the-weathercloak', 0.10], ['fen-bow', 0.35], ['wolfhide-mantle', 0.30]], arrows: [1, 3, 5] },
+  { gear: [['thornwood-staff', 0.6], ['lorekeepers-robe', 0.4], ['starwood-staff', 0.12], ['chroniclers-robe', 0.10], ['pilgrims-staff', 0.35], ['pilgrims-weave', 0.30]], arrows: [] },
+  { gear: [['star-forged-blade', 0.5], ['star-silver-mail', 0.35], ['wardens-broadsword', 0.3], ['oathworn-mail', 0.12], ['hearthkeepers-apron', 0.10], ['the-iron-pot', 0.06], ['oathkeeper', 0.06], ['farshot', 0.06], ['starwood-staff', 0.06], ['executioners-axe', 0.30], ['starfall-spear', 0.25], ['barrow-kings-mail', 0.20], ['road-brigandine', 0.30]], arrows: [1, 2, 4] },
 ];
-const CACHE_GEAR = ['vale-longknife', 'short-bow', 'padded-gambeson', 'lorekeepers-robe', 'ring-mail', 'shepherds-crook'];
+const CACHE_GEAR = ['vale-longknife', 'short-bow', 'padded-gambeson', 'lorekeepers-robe', 'ring-mail', 'shepherds-crook', 'foresters-axe', 'boiled-leather', 'pilgrims-staff', 'fen-bow', 'quilted-coat', 'herdsman-sling'];
 const PROJ_SPEED = 15; // tiles per second, an arrow's honest flight
 // kind index is the wire order: 0 goblin, 1 great wolf, 2 forest spider, 3 cave troll
 // spd is tiles per second (actors now glide on float positions).
