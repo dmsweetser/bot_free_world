@@ -558,7 +558,7 @@ async function phaseCJourney(browser) {
   const pageR = await ctxR.newPage();
   const pageP = await ctxP.newPage();
   try {
-    // ---- registration, kits chosen at the gate ----
+    // ---- registration: the class alone at the gate (kits retired) ----
     {
       const page = pageR;
       watchConsole(page, errorsR);
@@ -567,12 +567,12 @@ async function phaseCJourney(browser) {
       await page.goto(BASE4 + '/');
       await page.fill('#nm', 'E2E Robin');
       await page.click('.clscard[data-cls="wayfarer"]');
-      await page.click('#kitgrid button:has-text("Wildbow")');
+      ok(await page.locator('#kitgrid').count() === 0, 'phasec: there is no kit step at the gate anymore');
       await page.click('#reg');
       await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
       if (await page.isVisible('#start')) await page.click('#startGo');
       await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
-      ok(await page.evaluate(() => S.me.kit === 'wildbow'), 'phasec: the gate honored the Wildbow kit');
+      ok(await page.evaluate(() => S.me.cls === 'wayfarer'), 'phasec: the class alone is the hero’s type');
     }
     {
       const page = pageP;
@@ -582,7 +582,6 @@ async function phaseCJourney(browser) {
       await page.goto(BASE4 + '/');
       await page.fill('#nm', 'E2E Pell');
       await page.click('.clscard[data-cls="gardener"]');
-      await page.click('#kitgrid button:has-text("Herbalist")');
       await page.click('#reg');
       await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
       if (await page.isVisible('#start')) await page.click('#startGo');
@@ -599,6 +598,7 @@ async function phaseCJourney(browser) {
     const insG = db.prepare('INSERT INTO gear_items (def, owner_id) VALUES (?, ?)');
     insG.run('long-bow', robin.id);
     insG.run('vale-longknife', robin.id);
+    insG.run('the-iron-pot', robin.id); // a Gardener's marked treasure, found by a Wayfarer
     insG.run('wardens-broadsword', pell.id);
     db.prepare('INSERT INTO inventory (player_id, item, qty) VALUES (?, ?, ?)').run(robin.id, 'arrow', 12);
     db.prepare('UPDATE players SET xp = 39 WHERE id = ?').run(robin.id); // one good gather from level 2
@@ -669,7 +669,7 @@ async function phaseCJourney(browser) {
     await pageR.keyboard.press('KeyE');
     await pageR.waitForFunction(() => (S.me.sd || [])[3] >= 3, null, { timeout: 8000 });
     ok(true, 'phasec: Robin cut arrow-shafts at the coppice');
-    await pageR.waitForFunction(() => S.me.pb && S.me.pb.kit === 0, null, { timeout: 8000 });
+    await pageR.waitForFunction(() => !!S.me.pb, null, { timeout: 8000 });
     ok(true, 'phasec: the gather tipped Robin into a level-up that waits in the panel');
     await pageR.click('#panelBtn');
     await pageR.waitForSelector('#boonBox [data-boon]', { timeout: 8000 });
@@ -802,28 +802,40 @@ async function phaseCJourney(browser) {
     }
     ok(landed, 'phasec: the swing landed — the goblin felt the knife');
 
-    // ---- gear through the chest: Robin gives, Pell takes ----
+    // ---- the chest's one gear-gift: the Pot rides, the Longknife may not ----
     await walkTo(pageR, 26.5, 29.5, 60000);
     await waitPrompt(pageR, 'community chest');
     await pageR.keyboard.press('KeyE');
     await pageR.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
-    await pageR.locator('#chestRows .crow', { hasText: 'Vale Longknife' }).locator('[data-givegear]').click();
+    // Universal gear shows no Give button at all — only the words of
+    // the rule.
+    const knifeRow = pageR.locator('#chestRows .crow', { hasText: 'Vale Longknife' });
+    ok((await knifeRow.locator('[data-givegear]').count()) === 0, 'phasec: the Longknife offers no way into the chest');
+    ok((await knifeRow.textContent()).includes('earned, never traded'), 'phasec: the rule is written beside it');
+    await pageR.locator('#chestRows .crow', { hasText: 'Iron Pot' }).locator('[data-givegear]').click();
     await pageR.waitForFunction(
       () => [...document.querySelectorAll('#chestRows [data-takegear]')].length >= 1
-        && document.getElementById('chestLedger').textContent.includes('Vale Longknife'),
+        && document.getElementById('chestLedger').textContent.includes('Iron Pot'),
       null, { timeout: 8000 });
-    ok(true, 'phasec: Robin left the Vale Longknife in the chest; the ledger names it');
+    ok(true, 'phasec: Robin left the Iron Pot in the chest — the one gift gear may make; the ledger names it');
     await pageR.click('#chestClose');
     await walkTo(pageP, 26.5, 29.5, 60000);
     await waitPrompt(pageP, 'community chest');
     await pageP.keyboard.press('KeyE');
     await pageP.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
-    await pageP.locator('#chestRows .crow', { hasText: 'Vale Longknife' }).locator('[data-takegear]').click();
+    await pageP.locator('#chestRows .crow', { hasText: 'Iron Pot' }).locator('[data-takegear]').click();
     await pageP.waitForFunction(
-      () => typeof INV !== 'undefined' && INV && INV.gear.some((g) => g[1] === 0 && g[2] === 2),
+      () => typeof INV !== 'undefined' && INV && INV.gear.some((g) => g[1] === 0 && g[2] === 12),
       null, { timeout: 8000 });
-    ok(true, 'phasec: Pell took the Longknife out — it rides in a Gardener’s pack now');
+    ok(true, 'phasec: Pell took the Pot out — a Gardener’s own treasure rides home');
     await pageP.click('#chestClose');
+    // And in the Gardener's hands it serves: Pell takes it up.
+    await pageP.click('#panelBtn');
+    await pageP.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageP.locator('#invBox .crow', { hasText: 'Iron Pot' }).locator('button').click();
+    await pageP.waitForFunction(() => S.me.wd === 12, null, { timeout: 8000 });
+    ok(true, 'phasec: Pell bears the Iron Pot — wd 12 on the wire');
+    await pageP.click('#drawerX');
 
     ok(errorsR.length === 0, 'phasec: no page errors (Robin)' + (errorsR.length ? ' — ' + errorsR.join(' | ') : ''));
     ok(errorsP.length === 0, 'phasec: no page errors (Pell)' + (errorsP.length ? ' — ' + errorsP.join(' | ') : ''));
@@ -838,7 +850,7 @@ async function phaseCJourney(browser) {
 // light (4s, so a walked trail fades to remembered while the camera
 // watches): town light, the light's edge, remembered country, the
 // Stone of the Promise, a kill whose ground stays lit — and then a
-// designs sheet: all eight kits in lawful gear on the green, and
+// designs sheet: the four callings in their gear on the green, and
 // the monster variants in the Warrens.
 async function darknessJourney(browser) {
   const PORT5 = 3221;
@@ -869,11 +881,10 @@ async function darknessJourney(browser) {
   });
   const noteHas = (page, txt, timeout = 12000) => page.waitForFunction(
     (w) => window.__noteHist.some((t) => t.includes(w)), txt, { timeout });
-  const registerKit = async (page, name, cls, kitName) => {
+  const registerClass = async (page, name, cls) => {
     await page.goto(BASE5 + '/');
     await page.fill('#nm', name);
     await page.click(`.clscard[data-cls="${cls}"]`);
-    if (kitName) await page.click(`#kitgrid button:has-text("${kitName}")`);
     await page.click('#reg');
     await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
     if (await page.isVisible('#start')) await page.click('#startGo');
@@ -919,8 +930,8 @@ async function darknessJourney(browser) {
   try {
     // ---- one hero walks out of the light ----
     const w = await mkHero();
-    await registerKit(w.page, 'E2E Thornward', 'warden', 'Oath of Thorns');
-    ok(await w.page.evaluate(() => S.me.kit === 'thorns'), 'darkness: the gate honored the Oath of Thorns');
+    await registerClass(w.page, 'E2E Thornward', 'warden');
+    ok(await w.page.evaluate(() => S.me.cls === 'warden'), 'darkness: the gate took the class alone — no kit step remains');
     ok(await w.page.evaluate(() => shadeAt(28, 30) === 2), 'darkness: the green is lit');
     ok(await w.page.evaluate(() => shadeAt(5, 55) === 0), 'darkness: Wolfwood is black — never seen');
     await w.page.screenshot({ path: path.join(shots, 'dark-town.png') });
@@ -1055,20 +1066,22 @@ async function darknessJourney(browser) {
       }
     }
 
-    // ---- the designs sheet: all eight kits on the green ----
+    // ---- the designs sheet: the four callings on the green ----
+    // (The cast once wore the eight kits; looks follow the class
+    // now, so the sheet parades two heroes per calling instead.)
     const cast = [
-      ['E2E Pathfinder', 'wayfarer', 'Pathfinder', 25.5, 28.5],
-      ['E2E Wildbow', 'wayfarer', 'Wildbow', 31.5, 28.5],
-      ['E2E Roadward', 'warden', 'Oath of Roads', 25.5, 32.5],
-      ['E2E Chronicler', 'lorekeeper', 'Chronicler', 31.5, 32.5],
-      ['E2E Starreader', 'lorekeeper', 'Star-reader', 28.5, 27.5],
-      ['E2E Orchard', 'gardener', 'Orchard-keeper', 24.5, 30.5],
-      ['E2E Herbalist', 'gardener', 'Herbalist', 32.5, 30.5],
+      ['E2E Pathfinder', 'wayfarer', 25.5, 28.5],
+      ['E2E Wildbow', 'wayfarer', 31.5, 28.5],
+      ['E2E Roadward', 'warden', 25.5, 32.5],
+      ['E2E Chronicler', 'lorekeeper', 31.5, 32.5],
+      ['E2E Starreader', 'lorekeeper', 28.5, 27.5],
+      ['E2E Orchard', 'gardener', 24.5, 30.5],
+      ['E2E Herbalist', 'gardener', 32.5, 30.5],
     ];
     const byName = { 'E2E Thornward': w };
-    for (const [name, cls, kit] of cast) {
+    for (const [name, cls] of cast) {
       const h = await mkHero();
-      await registerKit(h.page, name, cls, kit);
+      await registerClass(h.page, name, cls);
       byName[name] = h;
     }
     server.kill('SIGTERM');
@@ -1097,11 +1110,11 @@ async function darknessJourney(browser) {
     server.stderr.on('data', (d) => process.stderr.write('[darkness-server] ' + d));
     await waitUp();
     for (const h of heroes) await enterHero(h.page);
-    ok(true, 'darkness: all eight kit heroes re-entered in their finery');
-    for (const [name, , , sx, sy] of cast) await walkTo(byName[name].page, sx, sy, 45000).catch(() => {});
+    ok(true, 'darkness: all eight heroes re-entered in their finery');
+    for (const [name, , sx, sy] of cast) await walkTo(byName[name].page, sx, sy, 45000).catch(() => {});
     await sleep(600);
     await w.page.screenshot({ path: path.join(shots, 'designs-heroes.png') });
-    ok(true, 'darkness: the designs sheet — eight kits on the green');
+    ok(true, 'darkness: the designs sheet — the four callings on the green');
     // ---- and the monsters, in their varieties ----
     const lairStand = await darkStand(w.page, 44, 5);
     await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 90000);
@@ -1405,7 +1418,7 @@ async function main() {
       await pulseJourney(browser);
       // ---------- the growing world: founding, chest, the road ----------
       await townsJourney(browser);
-      // ---------- Phase C: gear, bows, the law, kits, named country ----------
+      // ---------- Phase C: gear, bows, the heft law, boons, named country ----------
       await phaseCJourney(browser);
       // ---------- the Darkness: light, memory, the Stone, designs ----------
       await darknessJourney(browser);

@@ -66,26 +66,34 @@ held by the game, nothing sold.
 - **Gear is a catalog of named things** (Phase C). Every hero holds
   one pack: stackables (the three seeds, golden acorns, arrows) and
   unique gear instances, with a weapon and an armor equipped from
-  the panel. Twelve weapons and six armors, each with its own
+  the panel. Sixteen weapons and ten armors, each with its own
   damage, cooldown, and reach — blades, a hatchet, a shepherd's
-  crook, staves, a sling, and two bows. **Weapons are free to every
-  hand** — a calling is its kit and boons, not a lock on what it may
-  pick up. Armor still carries **class marks**: any hand may take a
-  thing, but wearing marked armor is law (a Gardener who taps the
-  Star-silver Mail is told, in so many words, that a Gardener may not
-  wear it). Gear is only ever *found* — dropped by
-  monsters, hidden in notable caches, cut loose by alphas, or gifted
-  through a town chest. There is no shop and no currency. Melee
+  crook, staves, a sling, and bows. **The law of gear is heft**:
+  every piece is Light, Medium, or Heavy, and every calling has a
+  native heft (Warden Heavy, Wayfarer Medium, Lorekeeper and
+  Gardener Light). At or below your native heft a thing serves at
+  full effect; one step above, at 70%; two steps, at 45% — and the
+  pack shows the effective number plainly ("Protection 9 → 6 in
+  your hands"). Universal gear never refuses a hand. The exception
+  is the **exclusives** — one weapon and one armor per calling
+  (the Gardener's is a stout iron pot) that no other calling may
+  bear at all; they are found only from alphas and in notable
+  caches, and they are the *only* gear that may be gifted through
+  a town chest — all other gear is earned, never traded. Gear is
+  only ever *found* — dropped by monsters, hidden in notable
+  caches, cut loose by alphas. There is no shop and no currency. Melee
   strikes swing a real arc with the equipped blade drawn in it;
   bows loose server-simulated arrows (one per shot, stopped by
   trees and walls), and arrows themselves are found things — cut at
   **coppices**, dropped by goblins and wolves, cached at notables.
-- **Kits and boons.** Each calling has two kits, chosen at creation
-  (Pathfinder or Wildbow for a Wayfarer, and so on); heroes who
-  predate kits choose at their first level-up instead. At levels
-  2, 3, and 4 the level-up *waits in the panel* until the hero picks
-  one of two permanent boons from their kit — small, honest edges
-  (a longer stride, a fuller cache, a luckier hand), never a treadmill.
+- **Boons.** A hero's type is their calling alone (an earlier
+  design's kits folded into the classes). At levels 2, 3, and 4
+  the level-up *waits in the panel* until the hero picks one of
+  two permanent boons from their class — each pair marrying the
+  class's two old kit lines (a Wayfarer chooses between a
+  Pathfinder's gift and a Wildbow's, and so on). Small, honest
+  edges (a longer stride, a fuller cache, a luckier hand), never
+  a treadmill; boons earned under the old law keep their effect.
 - **The wilds are named country.** Beyond the towns lie zones — in
   the Vale, the **Goblin Warrens**, **Wolfwood**, **Hollow Webs**,
   and **the Troll's Hill** — each announced by name at its edge,
@@ -133,8 +141,8 @@ held by the game, nothing sold.
   together.
 - **The Darkness.** Beyond the towns, the wilds are dark. Towns —
   every town's green, homesteads, and landmarks — are permanent
-  light, and each hero carries a ring of it (about five tiles; a
-  Star-reader's kit runs a little wider, the way any tool helps).
+  light, and each hero carries a ring of it (about five tiles; the
+  Star-Sight boon runs a little wider, the way any tool helps).
   Ground you walk stays lit a while; ground where a foe fell stays
   lit for hours; and the dark pushes back — monsters standing in lit
   country pull it down over minutes, lair country drinks it fastest,

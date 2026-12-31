@@ -68,8 +68,9 @@ const CREEP_PER_TICK = 4_000; // dark edges eat slowly into lit country
 // no meter, nothing to complete. It is the world's hope, stated.
 const STONE_POS = { x: 48, y: 14 };
 const STONE_TEXT = 'The Stone of the Promise. Cut deep into the grey rock, and kept clean by unknown hands: “The Light One will return, and banish all shadow.”';
-// Kit ids in wire order for the ps feed (append, never reorder).
-const KIT_WIRE = ['pathfinder', 'wildbow', 'thorns', 'roads', 'chronicler', 'star-reader', 'orchard-keeper', 'herbalist'];
+// Wardrobe key in the ps feed: a hero's look follows their CLASS
+// (the redesign retired kits; slot 11 of the ps entry carries the
+// class index, and the client paints the class's wardrobe from it).
 
 const WORLD_W = 64;
 const WORLD_H = 64;
@@ -90,117 +91,186 @@ const CLASSES = {
 };
 const CLASS_NAMES = Object.keys(CLASSES);
 // ---------------------------------------------------------------------------
-// Phase C: gear is a catalog of named things, each with its own stats
-// and its own law. `cls` is the class mark. For ARMOR the mark is
-// still law, and the refusal states it; for WEAPONS the marks are
-// history — Daniel lifted them (Dec 31, 2026), and any hand may bear
-// any weapon now. The wire carries def indices, so ORDER HERE IS A
-// WIRE FORMAT — append, never reorder. (The old tier names survive
-// as defs of their own, so the migration in the store hands every
-// hero the named blade their tier always meant.)
+// Phase C: gear is a catalog of named things, each with its own stats.
+// The class redesign (Daniel, Dec 31, 2026) settled its law:
+//
+//   HEFT. Every piece has a heft — Light, Medium, Heavy — and every
+//   class a native heft (Warden Heavy, Wayfarer Medium, Lorekeeper
+//   and Gardener Light). At or below your native heft a thing serves
+//   at full effect; one step above, at 70%; two steps, at 45% —
+//   weapon damage and armor protection alike, the pack showing the
+//   effective number plainly. Universal gear NEVER refuses a hand.
+//
+//   EXCLUSIVES. One weapon and one armor per class carry a mark
+//   (`only`): no other class may bear them at all, and the refusal
+//   names the mark. In their own class's hands they serve at full
+//   effect whatever their heft. They are found only in the world's
+//   finest places — alpha drops and notable caches — and they are
+//   the ONLY gear that may ride the community chest as a gift.
+//
+// The wire carries def indices, so ORDER HERE IS A WIRE FORMAT —
+// append, never reorder. (The old tier names survive as defs of
+// their own, so the migration in the store hands every hero the
+// named blade their tier always meant.)
 // ---------------------------------------------------------------------------
 const WEAPON_DEFS = [
-  { id: 'hedge-knife',        name: 'Hedge Knife',        kind: 'blade',   dmg: 0,  cd: 350, reach: 1.55, cls: null },
-  { id: 'woodmans-hatchet',    name: "Woodman's Hatchet",  kind: 'hatchet', dmg: 2,  cd: 280, reach: 1.45, cls: null },
-  { id: 'vale-longknife',      name: 'Vale Longknife',     kind: 'blade',   dmg: 3,  cd: 330, reach: 1.6,  cls: null },
-  { id: 'huntsmans-blade',     name: "Huntsman's Blade",   kind: 'blade',   dmg: 4,  cd: 340, reach: 1.6,  cls: null },
-  { id: 'shepherds-crook',     name: "Shepherd's Crook",   kind: 'crook',   dmg: 3,  cd: 380, reach: 2.05, cls: ['gardener', 'lorekeeper'] },
-  { id: 'thornwood-staff',     name: 'Thornwood Staff',    kind: 'staff',   dmg: 6,  cd: 520, reach: 1.85, cls: ['lorekeeper'] },
-  { id: 'bright-sword',        name: 'Bright Sword',       kind: 'blade',   dmg: 6,  cd: 360, reach: 1.65, cls: null },
-  { id: 'wardens-broadsword',  name: "Warden's Broadsword", kind: 'blade',  dmg: 8,  cd: 480, reach: 1.7,  cls: ['warden'] },
-  { id: 'star-forged-blade',   name: 'Star-forged Blade',  kind: 'blade',   dmg: 10, cd: 400, reach: 1.7,  cls: ['warden', 'wayfarer'] },
-  { id: 'sling',               name: 'Sling',              kind: 'sling',   dmg: 2,  cd: 450, range: 6,  ranged: true, ammo: null,    cls: null },
-  { id: 'short-bow',           name: 'Short Bow',          kind: 'bow',     dmg: 5,  cd: 550, range: 8,  ranged: true, ammo: 'arrow', cls: ['wayfarer', 'warden'] },
-  { id: 'long-bow',            name: 'Long Bow',           kind: 'longbow', dmg: 8,  cd: 800, range: 11, ranged: true, ammo: 'arrow', cls: ['wayfarer'] },
+  { id: 'hedge-knife',        name: 'Hedge Knife',        kind: 'blade',   dmg: 0,  cd: 350, reach: 1.55, heft: 'light' },
+  { id: 'woodmans-hatchet',    name: "Woodman's Hatchet",  kind: 'hatchet', dmg: 2,  cd: 280, reach: 1.45, heft: 'light' },
+  { id: 'vale-longknife',      name: 'Vale Longknife',     kind: 'blade',   dmg: 3,  cd: 330, reach: 1.6,  heft: 'medium' },
+  { id: 'huntsmans-blade',     name: "Huntsman's Blade",   kind: 'blade',   dmg: 4,  cd: 340, reach: 1.6,  heft: 'medium' },
+  { id: 'shepherds-crook',     name: "Shepherd's Crook",   kind: 'crook',   dmg: 3,  cd: 380, reach: 2.05, heft: 'light' },
+  { id: 'thornwood-staff',     name: 'Thornwood Staff',    kind: 'staff',   dmg: 6,  cd: 520, reach: 1.85, heft: 'medium' },
+  { id: 'bright-sword',        name: 'Bright Sword',       kind: 'blade',   dmg: 6,  cd: 360, reach: 1.65, heft: 'medium' },
+  { id: 'wardens-broadsword',  name: "Warden's Broadsword", kind: 'blade',  dmg: 8,  cd: 480, reach: 1.7,  heft: 'heavy' },
+  { id: 'star-forged-blade',   name: 'Star-forged Blade',  kind: 'blade',   dmg: 10, cd: 400, reach: 1.7,  heft: 'heavy' },
+  { id: 'sling',               name: 'Sling',              kind: 'sling',   dmg: 2,  cd: 450, range: 6,  ranged: true, ammo: null,    heft: 'light' },
+  { id: 'short-bow',           name: 'Short Bow',          kind: 'bow',     dmg: 5,  cd: 550, range: 8,  ranged: true, ammo: 'arrow', heft: 'medium' },
+  { id: 'long-bow',            name: 'Long Bow',           kind: 'longbow', dmg: 8,  cd: 800, range: 11, ranged: true, ammo: 'arrow', heft: 'medium' },
+  // The exclusives — one weapon per calling, marked and unmistakable.
+  { id: 'the-iron-pot',       name: 'The Iron Pot',       kind: 'pot',     dmg: 9,  cd: 430, reach: 1.5,  heft: 'medium', only: 'gardener', daze: 0.3, dazeMs: 1600 },
+  { id: 'oathkeeper',         name: 'Oathkeeper',         kind: 'blade',   dmg: 11, cd: 460, reach: 1.75, heft: 'heavy',  only: 'warden' },
+  { id: 'farshot',            name: 'Farshot',            kind: 'longbow', dmg: 9,  cd: 750, range: 13, ranged: true, ammo: 'arrow', heft: 'medium', only: 'wayfarer' },
+  { id: 'starwood-staff',     name: 'The Starwood Staff', kind: 'staff',   dmg: 9,  cd: 500, reach: 1.95, heft: 'medium', only: 'lorekeeper' },
 ];
 const ARMOR_DEFS = [
-  { id: 'cloth-coat',       name: 'Cloth Coat',        def: 0, spd: 0,     cls: null },
-  { id: 'leather-jerkin',   name: 'Leather Jerkin',    def: 2, spd: 0,     cls: null },
-  { id: 'padded-gambeson',  name: 'Padded Gambeson',   def: 3, spd: 0,     cls: null },
-  { id: 'lorekeepers-robe', name: "Lorekeeper's Robe", def: 1, spd: 0,     cls: ['lorekeeper'], lore: true },
-  { id: 'ring-mail',        name: 'Ring Mail',         def: 4, spd: -0.25, cls: ['warden', 'wayfarer'] },
-  { id: 'star-silver-mail', name: 'Star-silver Mail',  def: 7, spd: -0.35, cls: ['warden'] },
+  { id: 'cloth-coat',       name: 'Cloth Coat',        def: 0, spd: 0,     heft: 'light' },
+  { id: 'leather-jerkin',   name: 'Leather Jerkin',    def: 2, spd: 0,     heft: 'light' },
+  { id: 'padded-gambeson',  name: 'Padded Gambeson',   def: 3, spd: 0,     heft: 'medium' },
+  { id: 'lorekeepers-robe', name: "Lorekeeper's Robe", def: 1, spd: 0,     heft: 'light', lore: true },
+  { id: 'ring-mail',        name: 'Ring Mail',         def: 4, spd: -0.25, heft: 'heavy' },
+  { id: 'star-silver-mail', name: 'Star-silver Mail',  def: 7, spd: -0.35, heft: 'heavy' },
+  // The exclusives — one armor per calling.
+  { id: 'hearthkeepers-apron', name: "Hearthkeeper's Apron", def: 5, spd: 0,     heft: 'light', only: 'gardener' },
+  { id: 'oathworn-mail',       name: 'The Oathworn Mail',    def: 8, spd: -0.35, heft: 'heavy', only: 'warden' },
+  { id: 'the-weathercloak',    name: 'The Weathercloak',     def: 4, spd: 0.15,  heft: 'light', only: 'wayfarer' },
+  { id: 'chroniclers-robe',    name: "The Chronicler's Robe", def: 3, spd: 0,    heft: 'light', only: 'lorekeeper', lore: true },
 ];
 const WEAPON_BY_ID = Object.fromEntries(WEAPON_DEFS.map((d, i) => [d.id, { ...d, idx: i }]));
 const ARMOR_BY_ID = Object.fromEntries(ARMOR_DEFS.map((d, i) => [d.id, { ...d, idx: i }]));
-const FISTS = { id: 'bare-hands', name: 'Bare Hands', kind: 'blade', dmg: 0, cd: 420, reach: 1.35, cls: null, idx: -1 };
-const NO_ARMOR = { id: 'no-armor', name: 'No Armor', def: 0, spd: 0, cls: null, idx: -1 };
+const FISTS = { id: 'bare-hands', name: 'Bare Hands', kind: 'blade', dmg: 0, cd: 420, reach: 1.35, heft: 'light', idx: -1 };
+const NO_ARMOR = { id: 'no-armor', name: 'No Armor', def: 0, spd: 0, heft: 'light', idx: -1 };
 const CLASS_FULL = { wayfarer: 'Wayfarer', lorekeeper: 'Lorekeeper', warden: 'Warden', gardener: 'Gardener' };
+// The heft law, in one place: how much of a thing's strength serves
+// a given class. Exclusives serve their own class fully and no one
+// else at all (mayBear refuses them before this is ever asked).
+const HEFT_ORDER = { light: 0, medium: 1, heavy: 2 };
+const NATIVE_HEFT = { warden: 'heavy', wayfarer: 'medium', lorekeeper: 'light', gardener: 'light' };
+const HEFT_FRACTIONS = [1, 0.7, 0.45]; // at/below native · one step above · two steps above
+function heftFraction(def, cls) {
+  if (!def) return 1;
+  if (def.only) return def.only === cls ? 1 : 0;
+  const steps = (HEFT_ORDER[def.heft] ?? 0) - (HEFT_ORDER[NATIVE_HEFT[cls]] ?? 0);
+  return steps <= 0 ? 1 : HEFT_FRACTIONS[Math.min(steps, 2)];
+}
+const isExclusive = (def) => !!(def && def.only);
+const EXCLUSIVE_IDS = [...WEAPON_DEFS, ...ARMOR_DEFS].filter((d) => d.only).map((d) => d.id);
 // The law, stated the way the Vale states it.
-const lawOf = (def) => (def.cls ? def.cls.map((c) => CLASS_FULL[c]).join(' and ') + ' only' : 'Any class may bear it');
-const mayBear = (def, cls) => !def.cls || def.cls.includes(cls);
+const lawOf = (def) => (def.only ? CLASS_FULL[def.only] + ' only' : 'Any class may bear it');
+const mayBear = (def, cls) => !def.only || def.only === cls;
 
-// Kits (Baldur's Gate 2 style: a class is a law, a kit is a life) and
-// the boons a kit offers at levels 2, 3, and 4 — one of two, chosen,
-// permanent. Boons are built from one shared vocabulary of effects:
+// Boons (the class redesign, Daniel, Dec 31, 2026): kits are gone —
+// a hero's type is their CLASS alone, and at levels 2, 3, and 4 the
+// panel offers one of two boons FROM THE CLASS, each pair drawing one
+// gift from each of the class's two old kit lines, so both lives a
+// calling used to hold live on in its choices. Kit names survive as
+// boon names where they were already boons. Boons are permanent, and
+// every boon ever earnable stays defined in ALL_BOONS below: a hero
+// who earned one under the old law keeps its effect forever (fxOf
+// reads the archive, never the offer tables).
+// Boons are built from one shared vocabulary of effects:
 //   road (path speed) · speed · forage (yield) · luck (drops) · water
 //   (watering strength) · haste (swing cooldown) · bow (range) ·
 //   deter (monster aggro) · placexp (standing from place-actions) ·
 //   chest (giving standing) · cache (notable/lair finds) · orchard
-//   (fruit yield) · lore (standing from plaques) · ward (defense)
-const KITS = {
+//   (fruit yield) · lore (standing from plaques) · ward (defense) ·
+//   ring (a wider carried light — Star-Sight's tool, as the
+//   Star-reader's ring was before it)
+const B = (id, name, desc, fx) => ({ id, name, desc, fx });
+const ALL_BOONS = [
+  // -- the Pathfinder line (Wayfarer) --
+  B('roadwise', 'Roadwise', 'Swifter on every path and bridge.', { road: 0.3 }),
+  B('trailcraft', 'Trailcraft', 'The wilds notice you later.', { deter: 1 }),
+  B('long-strides', 'Long Strides', 'A longer, easier stride everywhere.', { speed: 0.3 }),
+  B('wayfinders-eye', "Wayfinder's Eye", 'Hidden caches give up more to you.', { cache: 0.5 }),
+  B('master-of-roads', 'Master of Roads', 'Roads are rivers, and you swim them.', { road: 0.5, speed: 0.2 }),
+  B('untroubled', 'Untroubled', 'Trouble keeps its distance.', { deter: 2 }),
+  // -- the Wildbow line (Wayfarer) --
+  B('sure-shot', 'Sure Shot', 'Your arrows fly farther.', { bow: 2 }),
+  B('fletcher', 'Fletcher', 'The coppice yields more shafts to your knife.', { forage: 0.35 }),
+  B('long-draw', 'Long Draw', 'A draw to the ear — and farther still.', { bow: 3 }),
+  B('hunters-luck', "Hunter's Luck", 'What falls to you falls richer.', { luck: 0.35 }),
+  B('starshot', 'Starshot', 'Shots that seem to fall from the stars.', { bow: 4 }),
+  B('quick-loose', 'Quick Loose', 'Your hands are quicker at every weapon.', { haste: 0.2 }),
+  // -- the Oath of Thorns line (Warden) --
+  B('briar-swing', 'Briar Swing', 'A quicker, thornier swing.', { haste: 0.15 }),
+  B('bramblehide', 'Bramblehide', 'Your hide turns blows like bramble.', { ward: 1 }),
+  B('thornwall', 'Thornwall', 'You are the hedge that holds.', { ward: 2 }),
+  B('rooted-patience', 'Rooted Patience', 'Tending the place teaches you more.', { placexp: 0.5 }),
+  B('the-hedge-holds', 'The Hedge Holds', 'Nothing gets through the hedge.', { ward: 3 }),
+  B('wrath-of-thorns', 'Wrath of Thorns', 'Thorns answer quickly.', { haste: 0.25 }),
+  // -- the Oath of Roads line (Warden) --
+  B('patrol-step', 'Patrol Step', 'The patrol pace, swift on roads.', { road: 0.3 }),
+  B('bane-of-wilds', 'Bane of the Wilds', 'The wilds drop more for their bane.', { luck: 0.3 }),
+  B('roadwarden', 'Roadwarden', 'Every road in the Vale knows your boots.', { road: 0.45 }),
+  B('monsters-bane', "Monster's Bane", 'A quicker sword against the wilds.', { haste: 0.15 }),
+  B('the-long-patrol', 'The Long Patrol', 'Roads swift, trouble slow.', { road: 0.5, deter: 1 }),
+  B('roads-end', "Road's End", 'Even the patrol carries a bow at the end.', { bow: 2 }),
+  // -- the Chronicler line (Lorekeeper) --
+  B('well-remembered', 'Well-Remembered', 'Plaques and lore give you more standing.', { lore: 3 }),
+  B('generous-record', 'Generous Record', 'Your gifts to the chest are remembered better.', { chest: 1 }),
+  B('deep-lore', 'Deep Lore', 'Old stones speak longer to you.', { lore: 5 }),
+  B('standing-of-the-vale', 'Standing of the Vale', 'Place-actions teach you more.', { placexp: 0.5 }),
+  B('the-vale-remembers', 'The Vale Remembers You', 'Everything you tend, teaches.', { placexp: 0.75 }),
+  B('keeper-of-gifts', 'Keeper of Gifts', 'The chest keeps your name bright.', { chest: 2 }),
+  // -- the Star-reader line (Lorekeeper) --
+  B('star-sight', 'Star-Sight', 'Caches shine a little brighter for you — and your light reaches a little farther.', { cache: 0.5, ring: 1 }),
+  B('far-places', 'Far Places', 'Your stride eats distance.', { speed: 0.25 }),
+  B('cache-finder', 'Cache-Finder', 'What was left for finders, you find fuller.', { cache: 1 }),
+  B('night-walker', 'Night Walker', 'The dark minds its manners around you.', { deter: 1.5 }),
+  B('reader-of-signs', 'Reader of Signs', 'Signs, stones, and caches all open to you.', { cache: 1, lore: 4 }),
+  B('the-far-road', 'The Far Road', 'Roads run kindly under you.', { road: 0.4 }),
+  // -- the Orchard-keeper line (Gardener) --
+  B('orchard-hand', 'Orchard Hand', 'Ripe trees give you more, more often.', { orchard: 0.5 }),
+  B('acorn-luck', 'Acorn Luck', 'Luck, of the acorn kind.', { luck: 0.3 }),
+  B('keeper-of-trees', 'Keeper of Trees', 'The orchard knows its keeper.', { orchard: 1 }),
+  B('patient-hands', 'Patient Hands', 'Your watering sinks deeper.', { water: 0.5 }),
+  B('the-orchard-provides', 'The Orchard Provides', 'Trees and wilds both provide for you.', { orchard: 1, forage: 0.3 }),
+  B('old-oak-friend', 'Old Oak Friend', 'Tending the place teaches you more.', { placexp: 0.5 }),
+  // -- the Herbalist line (Gardener) --
+  B('green-fingers', 'Green Fingers', 'Bushes and patches yield more to you.', { forage: 0.35 }),
+  B('seed-sense', 'Seed Sense', 'You find more, of everything green.', { forage: 0.2, luck: 0.2 }),
+  B('bumper-harvest', 'Bumper Harvest', 'A generous hand, generously answered.', { forage: 0.6 }),
+  B('kind-water', 'Kind Water', 'Your watering is a kindness that counts double-deep.', { water: 0.75 }),
+  B('the-wild-garden', 'The Wild Garden', 'The whole wilds are your garden.', { forage: 0.8 }),
+  B('sowers-blessing', "Sower's Blessing", 'What you plant and tend teaches you more.', { placexp: 0.6 }),
+];
+const BOON_BY_ID = {};
+for (const b of ALL_BOONS) BOON_BY_ID[b.id] = b;
+// What each class is OFFERED at levels 2, 3, and 4 — one of two,
+// chosen, permanent. Each pair marries the class's two old lines.
+const boonPair = (a, b) => [BOON_BY_ID[a], BOON_BY_ID[b]];
+const BOONS = {
   wayfarer: [
-    { id: 'pathfinder', name: 'Pathfinder', desc: 'Roads, sight, and speed — the far corners are home.' },
-    { id: 'wildbow', name: 'Wildbow', desc: 'The bow, the wilds, and a steady hand.' },
+    boonPair('roadwise', 'sure-shot'),
+    boonPair('long-strides', 'long-draw'),
+    boonPair('master-of-roads', 'starshot'),
   ],
   warden: [
-    { id: 'thorns', name: 'Oath of Thorns', desc: 'Hold ground. Nothing passes you.' },
-    { id: 'roads', name: 'Oath of Roads', desc: 'Patrol the roads; the wilds learn your step.' },
+    boonPair('briar-swing', 'patrol-step'),
+    boonPair('thornwall', 'roadwarden'),
+    boonPair('the-hedge-holds', 'the-long-patrol'),
   ],
   lorekeeper: [
-    { id: 'chronicler', name: 'Chronicler', desc: 'Lore and standing — what is remembered, grows.' },
-    { id: 'star-reader', name: 'Star-reader', desc: 'Notables, caches, and the far places.' },
+    boonPair('well-remembered', 'star-sight'),
+    boonPair('deep-lore', 'cache-finder'),
+    boonPair('the-vale-remembers', 'reader-of-signs'),
   ],
   gardener: [
-    { id: 'orchard-keeper', name: 'Orchard-keeper', desc: 'Trees, acorns, and patience.' },
-    { id: 'herbalist', name: 'Herbalist', desc: 'Forage and seeds — the wild garden provides.' },
+    boonPair('orchard-hand', 'green-fingers'),
+    boonPair('keeper-of-trees', 'bumper-harvest'),
+    boonPair('the-orchard-provides', 'the-wild-garden'),
   ],
 };
-const B = (id, name, desc, fx) => ({ id, name, desc, fx });
-const BOONS = {
-  pathfinder: [
-    [B('roadwise', 'Roadwise', 'Swifter on every path and bridge.', { road: 0.3 }), B('trailcraft', 'Trailcraft', 'The wilds notice you later.', { deter: 1 })],
-    [B('long-strides', 'Long Strides', 'A longer, easier stride everywhere.', { speed: 0.3 }), B('wayfinders-eye', "Wayfinder's Eye", 'Hidden caches give up more to you.', { cache: 0.5 })],
-    [B('master-of-roads', 'Master of Roads', 'Roads are rivers, and you swim them.', { road: 0.5, speed: 0.2 }), B('untroubled', 'Untroubled', 'Trouble keeps its distance.', { deter: 2 })],
-  ],
-  wildbow: [
-    [B('sure-shot', 'Sure Shot', 'Your arrows fly farther.', { bow: 2 }), B('fletcher', 'Fletcher', 'The coppice yields more shafts to your knife.', { forage: 0.35 })],
-    [B('long-draw', 'Long Draw', 'A draw to the ear — and farther still.', { bow: 3 }), B('hunters-luck', "Hunter's Luck", 'What falls to you falls richer.', { luck: 0.35 })],
-    [B('starshot', 'Starshot', 'Shots that seem to fall from the stars.', { bow: 4 }), B('quick-loose', 'Quick Loose', 'Your hands are quicker at every weapon.', { haste: 0.2 })],
-  ],
-  thorns: [
-    [B('briar-swing', 'Briar Swing', 'A quicker, thornier swing.', { haste: 0.15 }), B('bramblehide', 'Bramblehide', 'Your hide turns blows like bramble.', { ward: 1 })],
-    [B('thornwall', 'Thornwall', 'You are the hedge that holds.', { ward: 2 }), B('rooted-patience', 'Rooted Patience', 'Tending the place teaches you more.', { placexp: 0.5 })],
-    [B('the-hedge-holds', 'The Hedge Holds', 'Nothing gets through the hedge.', { ward: 3 }), B('wrath-of-thorns', 'Wrath of Thorns', 'Thorns answer quickly.', { haste: 0.25 })],
-  ],
-  roads: [
-    [B('patrol-step', 'Patrol Step', 'The patrol pace, swift on roads.', { road: 0.3 }), B('bane-of-wilds', 'Bane of the Wilds', 'The wilds drop more for their bane.', { luck: 0.3 })],
-    [B('roadwarden', 'Roadwarden', 'Every road in the Vale knows your boots.', { road: 0.45 }), B('monsters-bane', "Monster's Bane", 'A quicker sword against the wilds.', { haste: 0.15 })],
-    [B('the-long-patrol', 'The Long Patrol', 'Roads swift, trouble slow.', { road: 0.5, deter: 1 }), B('roads-end', "Road's End", 'Even the patrol carries a bow at the end.', { bow: 2 })],
-  ],
-  chronicler: [
-    [B('well-remembered', 'Well-Remembered', 'Plaques and lore give you more standing.', { lore: 3 }), B('generous-record', 'Generous Record', 'Your gifts to the chest are remembered better.', { chest: 1 })],
-    [B('deep-lore', 'Deep Lore', 'Old stones speak longer to you.', { lore: 5 }), B('standing-of-the-vale', 'Standing of the Vale', 'Place-actions teach you more.', { placexp: 0.5 })],
-    [B('the-vale-remembers', 'The Vale Remembers You', 'Everything you tend, teaches.', { placexp: 0.75 }), B('keeper-of-gifts', 'Keeper of Gifts', 'The chest keeps your name bright.', { chest: 2 })],
-  ],
-  'star-reader': [
-    [B('star-sight', 'Star-Sight', 'Caches shine a little brighter for you.', { cache: 0.5 }), B('far-places', 'Far Places', 'Your stride eats distance.', { speed: 0.25 })],
-    [B('cache-finder', 'Cache-Finder', 'What was left for finders, you find fuller.', { cache: 1 }), B('night-walker', 'Night Walker', 'The dark minds its manners around you.', { deter: 1.5 })],
-    [B('reader-of-signs', 'Reader of Signs', 'Signs, stones, and caches all open to you.', { cache: 1, lore: 4 }), B('the-far-road', 'The Far Road', 'Roads run kindly under you.', { road: 0.4 })],
-  ],
-  'orchard-keeper': [
-    [B('orchard-hand', 'Orchard Hand', 'Ripe trees give you more, more often.', { orchard: 0.5 }), B('acorn-luck', 'Acorn Luck', 'Luck, of the acorn kind.', { luck: 0.3 })],
-    [B('keeper-of-trees', 'Keeper of Trees', 'The orchard knows its keeper.', { orchard: 1 }), B('patient-hands', 'Patient Hands', 'Your watering sinks deeper.', { water: 0.5 })],
-    [B('the-orchard-provides', 'The Orchard Provides', 'Trees and wilds both provide for you.', { orchard: 1, forage: 0.3 }), B('old-oak-friend', 'Old Oak Friend', 'Tending the place teaches you more.', { placexp: 0.5 })],
-  ],
-  herbalist: [
-    [B('green-fingers', 'Green Fingers', 'Bushes and patches yield more to you.', { forage: 0.35 }), B('seed-sense', 'Seed Sense', 'You find more, of everything green.', { forage: 0.2, luck: 0.2 })],
-    [B('bumper-harvest', 'Bumper Harvest', 'A generous hand, generously answered.', { forage: 0.6 }), B('kind-water', 'Kind Water', 'Your watering is a kindness that counts double-deep.', { water: 0.75 })],
-    [B('the-wild-garden', 'The Wild Garden', 'The whole wilds are your garden.', { forage: 0.8 }), B('sowers-blessing', "Sower's Blessing", 'What you plant and tend teaches you more.', { placexp: 0.6 })],
-  ],
-};
-const BOON_BY_ID = {};
-for (const list of Object.values(BOONS)) for (const pair of list) for (const b of pair) BOON_BY_ID[b.id] = b;
 // What monsters carry, now that gear is a thing (Phase C drop table):
 // gear chances are per-def [defId, probability]; arrows are a range.
 const DROP_TABLE = [
@@ -210,10 +280,10 @@ const DROP_TABLE = [
   { gear: [['bright-sword', 0.25], ['ring-mail', 0.20], ['star-forged-blade', 0.18]], arrows: [0.5, 2, 3] }, // cave troll
 ];
 const ALPHA_DROPS = [
-  { gear: [['bright-sword', 0.6], ['vale-longknife', 0.4]], arrows: [1, 2, 4] },
-  { gear: [['ring-mail', 0.5], ['short-bow', 0.4]], arrows: [1, 3, 5] },
-  { gear: [['thornwood-staff', 0.6], ['lorekeepers-robe', 0.4]], arrows: [] },
-  { gear: [['star-forged-blade', 0.5], ['star-silver-mail', 0.35], ['wardens-broadsword', 0.3]], arrows: [1, 2, 4] },
+  { gear: [['bright-sword', 0.6], ['vale-longknife', 0.4], ['the-iron-pot', 0.10], ['oathkeeper', 0.08]], arrows: [1, 2, 4] },
+  { gear: [['ring-mail', 0.5], ['short-bow', 0.4], ['farshot', 0.10], ['the-weathercloak', 0.10]], arrows: [1, 3, 5] },
+  { gear: [['thornwood-staff', 0.6], ['lorekeepers-robe', 0.4], ['starwood-staff', 0.12], ['chroniclers-robe', 0.10]], arrows: [] },
+  { gear: [['star-forged-blade', 0.5], ['star-silver-mail', 0.35], ['wardens-broadsword', 0.3], ['oathworn-mail', 0.12], ['hearthkeepers-apron', 0.10], ['the-iron-pot', 0.06], ['oathkeeper', 0.06], ['farshot', 0.06], ['starwood-staff', 0.06]], arrows: [1, 2, 4] },
 ];
 const CACHE_GEAR = ['vale-longknife', 'short-bow', 'padded-gambeson', 'lorekeepers-robe', 'ring-mail', 'shepherds-crook'];
 const PROJ_SPEED = 15; // tiles per second, an arrow's honest flight
@@ -272,10 +342,14 @@ const NOOK = { x0: 54, y0: 9, x1: 61, y1: 19 };
 
 function xpNeed(level) { return 40 + (level - 1) * 60; }
 function maxHp(p) { return CLASSES[p.cls].hp + (p.level - 1) * 6; }
-function effAtk(p) { return CLASSES[p.cls].atk + (p.level - 1) * 2 + (p.wDef ? p.wDef.dmg : 0); }
-function effDef(p) { return CLASSES[p.cls].def + (p.aDef ? p.aDef.def : 0) + (p.fx ? (p.fx.ward || 0) : 0); }
+// What the equipped things truly contribute in THIS hero's hands:
+// the heft law, applied to weapon damage and armor protection alike.
+const effWeaponDmg = (p) => (p.wDef ? Math.round(p.wDef.dmg * heftFraction(p.wDef, p.cls)) : 0);
+const effArmorDef = (p) => (p.aDef ? Math.round(p.aDef.def * heftFraction(p.aDef, p.cls)) : 0);
+function effAtk(p) { return CLASSES[p.cls].atk + (p.level - 1) * 2 + effWeaponDmg(p); }
+function effDef(p) { return CLASSES[p.cls].def + effArmorDef(p) + (p.fx ? (p.fx.ward || 0) : 0); }
 // A hero's boons, summed into one effect sheet. The machinery is one;
-// only the names and the law differ by kit.
+// only the names and the law differ by class.
 function fxOf(p) {
   const fx = {};
   for (const id of p.boons || []) {
@@ -981,7 +1055,10 @@ function createServer(overrides = {}) {
     store.setWorldMeta('alphaPeace', JSON.stringify(alphaPeace));
     darkDirty = false;
   }
-  const ringOf = (p) => (p.kit === 'star-reader' ? RING_R_STAR : RING_R);
+  // The one sparing widening of a hero's ring: Star-Sight's gift, a
+  // boon's tool — as it was the Star-reader kit's tool before the
+  // redesign folded the kits into their classes. Never a rank.
+  const ringOf = (p) => (p.fx && p.fx.ring ? RING_R_STAR : RING_R);
   const stampLitAt = (x, y, now) => { const e = litUntil.get(x + ',' + y); return e !== undefined && e > now; };
   function isLitAt(x, y, now = Date.now()) {
     if (x < 0 || y < 0 || x >= world.w || y >= world.h) return false;
@@ -1290,7 +1367,7 @@ function createServer(overrides = {}) {
     const hpMul = alphaName ? (kindIdx === 3 ? 2 : 3) : 1;
     const m = {
       kind: kindIdx, x: pos.x + 0.5, y: pos.y + 0.5, hp: spec.hp * hpMul, maxHp: spec.hp * hpMul,
-      moveCdUntil: 0, biteCdUntil: 0, deadUntil: 0, home: pos,
+      moveCdUntil: 0, biteCdUntil: 0, deadUntil: 0, dazedUntil: 0, home: pos,
       fx: 0, fy: 1, wdx: 0, wdy: 0, wanderUntil: 0,
       zone: zone || null, alpha: alphaName || null,
       // A face of its own, fixed for the life of this body: goblins
@@ -1338,7 +1415,7 @@ function createServer(overrides = {}) {
   function persist(p) {
     store.setCharacter(p.id, {
       level: p.level, xp: p.xp, renown: p.renown,
-      kit: p.kit, boons: p.boons, pending: p.pending,
+      boons: p.boons, pending: p.pending,
     });
   }
   // Standing flows in, and levels follow — but a level between 2 and
@@ -1368,29 +1445,18 @@ function createServer(overrides = {}) {
   }
   const sendNote = (p, text) => { if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'note', text })); };
 
-  // -- kits, boons, and the pack ----------------------------------------------
-  // What the panel offers a hero whose level-up waits: first a kit
-  // (for heroes who predate kits, and for the newly arrived who
-  // skipped the choice), then one of two boons from that kit.
+  // -- boons, and the pack ------------------------------------------------------
+  // What the panel offers a hero whose level-up waits: one of two
+  // boons from their class, at levels 2, 3, and 4.
   function pendingOffer(p) {
     if (p.pending <= 0) return null;
-    if (!p.kit) {
-      return { kit: 1, lv: p.level + 1, opts: (KITS[p.cls] || []).map((k) => [k.name, k.desc, k.id]) };
-    }
-    const pairs = (BOONS[p.kit] || [])[p.level - 1];
+    const pairs = (BOONS[p.cls] || [])[p.level - 1];
     if (!pairs) return null;
-    return { kit: 0, lv: p.level + 1, opts: pairs.map((b) => [b.name, b.desc, b.id]) };
-  }
-  function chooseKit(p, kitId) {
-    const kit = (KITS[p.cls] || []).find((k) => k.id === kitId);
-    if (!kit) return;
-    p.kit = kit.id;
-    persist(p);
-    sendNote(p, `Your kit is chosen: ${kit.name}. ${kit.desc} The level-up that waits is yours to finish in the panel.`);
+    return { lv: p.level + 1, opts: pairs.map((b) => [b.name, b.desc, b.id]) };
   }
   function chooseBoon(p, idx) {
-    if (!p.kit || p.pending <= 0) return;
-    const pairs = (BOONS[p.kit] || [])[p.level - 1];
+    if (p.pending <= 0) return;
+    const pairs = (BOONS[p.cls] || [])[p.level - 1];
     const boon = pairs && pairs[idx];
     if (!boon) return;
     p.boons.push(boon.id);
@@ -1418,11 +1484,11 @@ function createServer(overrides = {}) {
     }));
   }
 
-  // Equip or put away a piece of gear. Weapons are free to every
-  // hand now (Daniel's revision, Dec 31, 2026 — a hero's calling is
-  // their kit and boons, not a lock on what they may pick up). Armor
-  // keeps its class marks: the law still waits at the pack for armor,
-  // and a refusal states it. Taking a thing was always lawful.
+  // Equip or put away a piece of gear. Universal gear never refuses
+  // a hand — the heft law decides how well it serves (effAtk/effDef),
+  // and the pack shows the effective number. Only the EXCLUSIVES
+  // keep a mark: another class may not bear them at all, and the
+  // refusal states the law. Taking a thing was always lawful.
   function equipItem(p, id) {
     const g = store.getGear(Number(id));
     if (!g || g.owner_id !== p.id) return;
@@ -1435,8 +1501,8 @@ function createServer(overrides = {}) {
       if (isW) { p.wItem = null; p.wDef = FISTS; } else { p.aItem = null; p.aDef = NO_ARMOR; }
       sendNote(p, `You put away the ${def.name}.`);
     } else {
-      if (!isW && !mayBear(def, p.cls)) {
-        return sendNote(p, `A ${CLASS_FULL[p.cls]} may not wear the ${def.name}. The law: ${lawOf(def)}.`);
+      if (!mayBear(def, p.cls)) {
+        return sendNote(p, `A ${CLASS_FULL[p.cls]} may not ${isW ? 'bear' : 'wear'} the ${def.name}. The law: ${lawOf(def)}.`);
       }
       store.setEquipped(p.id, isW ? 'weapon' : 'armor', g.id);
       if (isW) { p.wItem = g; p.wDef = def; } else { p.aItem = g; p.aDef = def; }
@@ -1705,11 +1771,8 @@ function createServer(overrides = {}) {
       for (const ch of name) color = (color * 31 + ch.charCodeAt(0)) % 360;
     }
     color = Math.abs(Math.floor(color)) % 360;
-    // A kit chosen at the gate is honored; a hero with none chooses at
-    // their first level-up instead (the grandfathering path).
-    const kitIn = String(req.body?.kit || '');
-    const kit = (KITS[cls] || []).some((k) => k.id === kitIn) ? kitIn : null;
-    const player = store.createPlayer(name, color, cls, kit);
+    // A hero's type is the class alone — creation has no kit step.
+    const player = store.createPlayer(name, color, cls);
     const s = newSession('register', null);
     pending.get(s.id).playerId = player.id;
     res.json({
@@ -1763,7 +1826,54 @@ function createServer(overrides = {}) {
     if (!s) return res.status(400).json({ error: 'Sign-in session expired — try again.' });
     const who = checkAssertion(s.credId, req.body?.response, s.challenge);
     if (!who) return res.status(401).json({ error: 'Sign-in failed.' });
+    // A passkey can outlive its hero — that is the restart door: the
+    // hero was swept, the credential kept. Such a passkey is told to
+    // make a new hero (the recreate ceremony below), never handed a
+    // ticket to an empty chair.
+    if (!store.getPlayer(who.playerId)) return res.json({ needsHero: true, credId: who.credId });
     res.json({ ticket: mintTicket(who.playerId) });
+  });
+
+  // Recreate: a heroless passkey (the restart state) binds itself to
+  // a fresh hero. Same shape as registration, but the ceremony is an
+  // assertion with the EXISTING credential — the proof that the same
+  // person holds it — and the credential is re-pointed at the new
+  // hero. A passkey that still HAS a hero is refused: enter, or start
+  // over from inside the Vale.
+  app.post('/auth/recreate/start', (req, res) => {
+    const credId = String(req.body?.credId || '');
+    const cred = store.getCredential(credId);
+    if (!cred) return res.status(404).json({ error: 'Unknown passkey — register first.' });
+    if (store.getPlayer(cred.player_id)) {
+      return res.status(409).json({ error: 'That passkey still has a hero — enter with it, or start over from inside the Vale.' });
+    }
+    const name = cleanName(req.body?.name);
+    const clsIn = req.body?.cls ?? req.body?.class;
+    const cls = CLASS_NAMES.includes(clsIn) ? clsIn : null;
+    if (!name) return res.status(400).json({ error: 'A name is required.' });
+    if (!cls) return res.status(400).json({ error: 'Choose a class.' });
+    let color = Number(req.body?.color);
+    if (!Number.isFinite(color)) {
+      color = 0;
+      for (const ch of name) color = (color * 31 + ch.charCodeAt(0)) % 360;
+    }
+    color = Math.abs(Math.floor(color)) % 360;
+    const player = store.createPlayer(name, color, cls);
+    const s = newSession('recreate', credId);
+    pending.get(s.id).playerId = player.id;
+    res.json({ session: s.id, publicKey: getOptions(s, credId) });
+  });
+
+  app.post('/auth/recreate/finish', (req, res) => {
+    const s = takeSession(req.body?.session, 'recreate');
+    if (!s) return res.status(400).json({ error: 'Recreation session expired — try again.' });
+    const who = checkAssertion(s.credId, req.body?.response, s.challenge);
+    if (!who) return res.status(401).json({ error: 'That passkey could not be verified.' });
+    store.rebindCredential(s.credId, s.playerId);
+    // The arrival itself, as at registration: if this newcomer finds
+    // no unclaimed plot anywhere, the world grows a town for them.
+    maybeFoundTown(s.playerId);
+    res.json({ credId: s.credId, playerId: s.playerId, ticket: mintTicket(s.playerId) });
   });
 
   // Author console: same passkey ceremony, but the credential ID must be
@@ -1908,6 +2018,26 @@ function createServer(overrides = {}) {
     try { p.ws.close(); } catch { /* already gone */ }
   }
 
+  // Start over: the hero is swept exactly as in a delete — every
+  // player-keyed row, the plot released, the founded towns' founder
+  // unnamed, gifts already in a chest staying the town's — BUT the
+  // passkey credential survives. The player lands in hero creation
+  // and binds the same passkey to a fresh hero (the recreate
+  // ceremony). The difference from delete is one row and one door:
+  // the credential row stays, and creation, not the landing, waits.
+  function restartHero(p) {
+    store.restartPlayer(p.id);
+    if (players.get(p.id) === p) players.delete(p.id);
+    pulses.delete(p.id);
+    zoneNotes.delete(p.id);
+    seenByPlayer.delete(p.id);
+    seenDirty.delete(p.id);
+    for (const [t, rec] of tickets) if (rec.playerId === p.id) tickets.delete(t);
+    for (const [id, s] of pending) if (s.playerId === p.id) pending.delete(id);
+    try { p.ws.send(JSON.stringify({ t: 'restarted' })); } catch { /* already gone */ }
+    try { p.ws.close(); } catch { /* already gone */ }
+  }
+
   function attachPlayer(ws, playerId) {
     const row = store.getPlayer(playerId);
     if (!row) { ws.close(); return; }
@@ -1948,7 +2078,7 @@ function createServer(overrides = {}) {
     const p = {
       id: playerId, name: row.name, color: row.color, cls: row.class,
       level: row.level, xp: row.xp, renown: row.renown,
-      kit: row.kit || null, boons: JSON.parse(row.boons || '[]'), pending: row.pending_levels || 0,
+      boons: JSON.parse(row.boons || '[]'), pending: row.pending_levels || 0,
       wItem: wRow, aItem: aRow,
       wDef: wRow ? WEAPON_BY_ID[wRow.def] : FISTS, aDef: aRow ? ARMOR_BY_ID[aRow.def] : NO_ARMOR,
       pouch: row.acorn_pouch ?? row.acorns,
@@ -2006,8 +2136,6 @@ function createServer(overrides = {}) {
       chestTake(p, String(msg.item || ''));
     } else if (msg.t === 'equip') {
       equipItem(p, msg.id);
-    } else if (msg.t === 'kit') {
-      chooseKit(p, String(msg.kit || ''));
     } else if (msg.t === 'boon') {
       chooseBoon(p, Number(msg.i) || 0);
     } else if (msg.t === 'chestgivegear') {
@@ -2018,6 +2146,8 @@ function createServer(overrides = {}) {
       submitAd(p, msg.text);
     } else if (msg.t === 'delhero') {
       deleteHero(p);
+    } else if (msg.t === 'restart') {
+      restartHero(p);
     } else if (msg.t === 'pulse') {
       answerPulse(p, msg);
     }
@@ -2076,7 +2206,16 @@ function createServer(overrides = {}) {
   function hurtMonster(p, m, dmg, now) {
     if (p) p.lastCombatAt = now; // a blow dealt is combat, for the pulse's sake
     m.hp -= dmg;
-    if (m.hp > 0) return;
+    if (m.hp > 0) {
+      // The Iron Pot's signature: a fair chance the blow CONKS the
+      // foe — it stands dazed, neither chasing nor biting, while the
+      // stars clear. (Checked here, on a landed hit that did not fell.)
+      if (p && p.wDef && p.wDef.daze && Math.random() < p.wDef.daze) {
+        m.dazedUntil = now + (p.wDef.dazeMs || 1500);
+        sendNote(p, `Conked! The ${MONSTER_KINDS[m.kind].name} reels, dazed.`);
+      }
+      return;
+    }
     killMonster(p, m, now);
   }
 
@@ -2395,10 +2534,14 @@ function createServer(overrides = {}) {
     sendChest(p, town);
   }
 
-  // Gear rides the chest too: named things, given and taken one at a
-  // time, the ledger naming them as it names every gift. The class
-  // law does not apply here — taking is always lawful; bearing a
-  // thing is judged when it is equipped, in the pack.
+  // Gear and the chest — the one exception, stated plainly (Daniel,
+  // Dec 31, 2026): weapons and armor are EARNED, never traded, and
+  // universal gear never enters the chest. The exception is the
+  // class EXCLUSIVES: a marked treasure of a calling may be given
+  // through the chest, so that the hero who finds what they cannot
+  // bear can pass it to the hands it was made for. Taking is always
+  // lawful — anything resting in a chest may be taken up into a
+  // pack; bearing it is judged at equip, in the pack.
   function chestGiveGear(p, id) {
     const town = chestNear(p);
     if (!town) return sendNote(p, 'The community chest stands on the green.');
@@ -2406,6 +2549,9 @@ function createServer(overrides = {}) {
     if (!g || g.owner_id !== p.id) return;
     const def = WEAPON_BY_ID[g.def] || ARMOR_BY_ID[g.def];
     if (!def) return;
+    if (!def.only) {
+      return sendNote(p, `The ${def.name} cannot be given here. Gear is earned, never traded — only a calling’s own marked treasures may ride the chest as gifts.`);
+    }
     store.moveGearToTown(g.id, town.id);
     if (p.wItem && p.wItem.id === g.id) { p.wItem = null; p.wDef = FISTS; store.setEquipped(p.id, 'weapon', null); }
     if (p.aItem && p.aItem.id === g.id) { p.aItem = null; p.aDef = NO_ARMOR; store.setEquipped(p.id, 'armor', null); }
@@ -2451,7 +2597,11 @@ function createServer(overrides = {}) {
     const cacheMult = 1 + (p.fx && p.fx.cache ? p.fx.cache : 0);
     let found = '';
     if (Math.random() < 0.35 * cacheMult) {
-      const defId = CACHE_GEAR[Math.floor(Math.random() * CACHE_GEAR.length)];
+      // A cache is one of the world's finest places: now and then
+      // what sleeps in the oiled cloth is a calling's marked treasure.
+      const defId = Math.random() < 0.12
+        ? EXCLUSIVE_IDS[Math.floor(Math.random() * EXCLUSIVE_IDS.length)]
+        : CACHE_GEAR[Math.floor(Math.random() * CACHE_GEAR.length)];
       store.addGear(defId, { ownerId: p.id });
       sendInv(p);
       const gdef = WEAPON_BY_ID[defId] || ARMOR_BY_ID[defId];
@@ -2553,6 +2703,7 @@ function createServer(overrides = {}) {
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
       if (m.hp <= 0) { m.hp = m.maxHp; m.deadUntil = 0; } // respawn restores
+      if (now < (m.dazedUntil || 0)) continue; // conked: it neither chases nor bites
       const spec = MONSTER_KINDS[m.kind];
       // Contact damage, on a per-monster cooldown.
       if (now >= m.biteCdUntil) {
@@ -2686,7 +2837,7 @@ function createServer(overrides = {}) {
       p.wDef ? p.wDef.idx : -1,
       p.swingAt && now - p.swingAt < 400 ? now - p.swingAt : -1,
       CLASS_NAMES.indexOf(p.cls),
-      p.kit ? KIT_WIRE.indexOf(p.kit) : -1,
+      CLASS_NAMES.indexOf(p.cls), // the wardrobe key: looks follow the class now
       p.aDef ? p.aDef.idx : -1,
     ]);
     monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100), m.alpha || '', m.variant || 0]); });
@@ -2761,7 +2912,7 @@ function createServer(overrides = {}) {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
           rn: p.renown, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
           plot: p.plotId, tn: townNameAt(p.x, p.y), zn: zoneNameAt(Math.floor(p.x), Math.floor(p.y)),
-          kit: p.kit, pb: pendingOffer(p),
+          ring: ringOf(p), pb: pendingOffer(p),
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
           prompt: act ? [act.kind, act.label] : null,
         },
@@ -2817,7 +2968,7 @@ function createServer(overrides = {}) {
     internals: {
       players, monsters, projectiles, gate, pulses, tickets, pending, terrain, tileAt, passable,
       inDanger,
-      maxHp, effAtk, effDef, stageOf, plotIdAt, orchardTiles, ripeAt,
+      maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
       stripeInfo: () => ({ configured: stripeConfigured(), priced: stripePriced(), ready: stripeReady(), priceCents: cfg.adPriceCents }),
@@ -2859,7 +3010,8 @@ if (require.main === module) {
 
 module.exports = {
   createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, MONSTER_KINDS,
-  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, KITS, BOONS, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
+  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
+  heftFraction, NATIVE_HEFT, HEFT_FRACTIONS, isExclusive, EXCLUSIVE_IDS,
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
   TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,

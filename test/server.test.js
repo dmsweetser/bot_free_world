@@ -49,7 +49,7 @@ test('registration requires a valid class and persists it', async (t) => {
   const player = handle.store.getPlayer(stored.player_id);
   assert.equal(player.class, 'warden');
   assert.equal(player.level, 1);
-  assert.equal(player.kit, null, 'no kit was chosen at this gate — it waits for the first level-up');
+  assert.equal(player.kit, null, 'kits are retired — the class alone is the hero’s type');
   assert.equal(player.weapon_item, null, 'gear is granted as items on first entry, not at registration');
 });
 

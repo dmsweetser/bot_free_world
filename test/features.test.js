@@ -197,6 +197,123 @@ test('delete my hero: every row keyed to the hero goes; the world and others sta
 });
 
 // ---------------------------------------------------------------------------
+// Start over (the class redesign): the hero is swept like a delete,
+// but the passkey survives and binds a fresh hero.
+// ---------------------------------------------------------------------------
+
+test('start over: every row keyed to the hero goes — but the passkey survives and binds a fresh hero', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const store = handle.store;
+  const credA = makeCredential();
+  const a = await joinPlayer(handle, base, wsBase, credA, 'Weary', 'warden');
+  const b = await joinPlayer(handle, base, wsBase, makeCredential(), 'Steady', 'gardener');
+  const A = a.playerId, B = b.playerId;
+  // A life worth sweeping, same as the delete test builds.
+  const plots = store.allPlots();
+  store.claimPlot(plots[2].plot_id, A);
+  store.addPlanting(plots[2].plot_id, plots[2].x + 1, plots[2].y + 1, 'sapling', Date.now());
+  store.addSeed(A, 'flowers', 2);
+  const ownBlade = store.addGear('bright-sword', { ownerId: A });
+  const gifted = store.addGear('the-iron-pot', { ownerId: A });
+  store.moveGearToTown(gifted.id, 1); // resting in the Vale's chest — the town's now
+  store.chestLedgerAdd(1, A, 'Weary', 'garden', 1, 'gave', Date.now());
+  store.addChestStanding(A, '2026-12-31', 2);
+  handle.internals.foundTown(A);
+  const town2 = store.allTowns()[1];
+  assert.equal(town2.created_for, A);
+  const notable = store.allNotables()[0];
+  store.claimNotable(notable.id, A);
+  store.addAd(A, 'Weary', null, 'Weary’s pies, Saturdays', Date.now());
+  store.setSeen(A, 1, Buffer.alloc(64, 1));
+  const proj = handle.internals.project();
+  store.addProjectTrip(proj.id, A);
+  // Progress worth losing: level, standing, a boon.
+  store.setCharacter(A, { level: 3, xp: 10, renown: 500, boons: ['thornwall'], pending: 0 });
+
+  // The deed: one message from inside A's own session.
+  a.conn.ws.send(JSON.stringify({ t: 'restart' }));
+  await waitFor(() => a.conn.msgs.some((m) => m.t === 'restarted'));
+  await waitFor(() => !handle.internals.players.has(A));
+  await sleep(150);
+  // The hero and every keyed row are gone — exactly as in a delete.
+  assert.equal(store.getPlayer(A), null, 'the hero row is gone');
+  const count = (sql) => store.db.prepare(sql).get(A).n;
+  assert.equal(count('SELECT COUNT(*) AS n FROM homesteads WHERE owner_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM plantings WHERE plot_id = ?'), 0, 'the planting went with the homestead');
+  assert.equal(count('SELECT COUNT(*) AS n FROM inventory WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM gear_items WHERE owner_id = ?'), 0);
+  assert.equal(store.getGear(ownBlade.id), null, 'their own blade is gone');
+  assert.equal(count('SELECT COUNT(*) AS n FROM chest_ledger WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM chest_standing WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM notable_claims WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM ad_submissions WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM seen_tiles WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM project_contributors WHERE player_id = ?'), 0);
+  assert.equal(store.getGear(gifted.id).town_id, 1, 'the gifted Pot stays the town’s');
+  assert.equal(store.allTowns().find((x) => x.id === town2.id).created_for, null, 'the founded town stands, founder unnamed');
+  assert.equal(store.homesteadByPlot(plots[2].plot_id), null, 'the plot is back in the pool');
+  // …BUT the credential survives — the one row a delete would take.
+  const credRow = store.getCredential(a.credId);
+  assert.ok(credRow, 'the passkey record SURVIVES the restart');
+  assert.equal(credRow.id, a.credId, 'it is the same credential');
+  // Entry with a heroless passkey is told to create, not ticketed.
+  const eStart = await post(base, '/auth/enter/start', { credId: a.credId });
+  assert.equal(eStart.status, 200);
+  const eAssert = buildAssertion(credA, { challenge: b64uDecode(eStart.json.publicKey.challenge) });
+  const eFin = await post(base, '/auth/enter/finish', {
+    session: eStart.json.session,
+    response: {
+      id: a.credId,
+      authenticatorData: b64uEncode(eAssert.authenticatorData),
+      clientDataJSON: b64uEncode(eAssert.clientDataJSON),
+      signature: b64uEncode(eAssert.signature),
+    },
+  });
+  assert.equal(eFin.status, 200);
+  assert.equal(eFin.json.needsHero, true, 'a heroless passkey is sent to creation');
+  assert.equal(eFin.json.ticket, undefined, 'no ticket to an empty chair');
+  // The recreate ceremony: same passkey, fresh hero.
+  const rStart = await post(base, '/auth/recreate/start', { credId: a.credId, name: 'Renewed', cls: 'gardener', color: 200 });
+  assert.equal(rStart.status, 200, JSON.stringify(rStart.json));
+  const rAssert = buildAssertion(credA, { challenge: b64uDecode(rStart.json.publicKey.challenge) });
+  const rFin = await post(base, '/auth/recreate/finish', {
+    session: rStart.json.session,
+    response: {
+      id: a.credId,
+      authenticatorData: b64uEncode(rAssert.authenticatorData),
+      clientDataJSON: b64uEncode(rAssert.clientDataJSON),
+      signature: b64uEncode(rAssert.signature),
+    },
+  });
+  assert.equal(rFin.status, 200, JSON.stringify(rFin.json));
+  const newId = rFin.json.playerId;
+  assert.ok(newId && newId !== A, 'a new hero stands in the passkey’s keeping');
+  assert.equal(store.getCredential(a.credId).player_id, newId, 'the SAME credential now binds the new hero');
+  const fresh = store.getPlayer(newId);
+  assert.equal(fresh.name, 'Renewed');
+  assert.equal(fresh.class, 'gardener');
+  assert.equal(fresh.level, 1, 'fresh at level 1');
+  assert.equal(fresh.renown, 0);
+  assert.deepEqual(JSON.parse(fresh.boons), [], 'no boons carried over');
+  // The ticket works: the new hero walks in, a stranger with a
+  // familiar key — starters in hand, nothing else.
+  const conn2 = await tryConnect(wsBase, rFin.json.ticket);
+  assert.equal(conn2.opened, true);
+  await waitFor(() => handle.internals.players.has(newId));
+  const p2 = handle.internals.players.get(newId);
+  assert.equal(p2.level, 1);
+  assert.deepEqual(store.gearOf(newId).map((g) => g.def).sort(), ['cloth-coat', 'hedge-knife'], 'starters only — the old pack is gone');
+  conn2.ws.close();
+  // And a passkey that HAS a hero cannot use the recreate door.
+  const busy = await post(base, '/auth/recreate/start', { credId: a.credId, name: 'Usurper', cls: 'warden' });
+  assert.equal(busy.status, 409, 'a living hero’s passkey is refused at the recreate door');
+  // B is untouched throughout.
+  assert.ok(store.getPlayer(B), 'the other hero remains');
+  b.conn.ws.close();
+});
+
+// ---------------------------------------------------------------------------
 // The sponsored pipeline — no Stripe, then a stubbed Stripe
 // ---------------------------------------------------------------------------
 

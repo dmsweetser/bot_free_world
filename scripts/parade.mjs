@@ -3,7 +3,7 @@
 // enters the live world; this boots a throwaway server on localhost
 // with a temporary database, walks in through the real gate, then
 // freezes the frame loop and paints close-up lineups with the
-// client's own draw functions — every kit, every monster variant,
+// client's own draw functions — every calling, every monster variant,
 // the alphas, and the cast under all three lights of the Darkness
 // (lit / remembered / at the light's edge), plus a terrain strip.
 //
@@ -68,22 +68,25 @@ try {
 
   const paint = (fn) => page.evaluate(fn);
 
-  // ---------- Sheet 1: the eight kits, portrait-close ----------
+  // ---------- Sheet 1: the four callings, portrait-close ----------
   await paint(() => {
     TILE = 150;
     cx.setTransform(DPR, 0, 0, DPR, 0, 0);
     // a meadow backdrop with a worn path down the middle
     for (let y = 0; y < 8; y++) for (let x = 0; x < 11; x++) cx.drawImage(spr.grass[(x * 3 + y * 7) % 6], x * TILE, y * TILE, TILE, TILE);
     for (let y = 0; y < 8; y++) cx.drawImage(spr.dirt[y % 3], 5 * TILE, y * TILE, TILE, TILE);
+    // Looks follow the class now (the redesign): two portraits per
+    // calling, told apart by cloak, gear, and face — the Gardener
+    // at the end carries the Iron Pot, the class's own treasure.
     const cast = [
-      { cls: 'wayfarer', kit: 'pathfinder', color: cloakCol(128), wd: 10, ad: 4, fv: FV[2], seed: 11 },
-      { cls: 'wayfarer', kit: 'wildbow', color: cloakCol(88), wd: 11, ad: 1, fv: FV[2], seed: 23, moving: true, phase: 1.1 },
-      { cls: 'warden', kit: 'thorns', color: cloakCol(222), wd: 2, ad: 2, fv: FV[2], seed: 7 },
-      { cls: 'warden', kit: 'roads', color: cloakCol(4), wd: 6, ad: 4, fv: FV[1], seed: 31, swing: 0.45 },
-      { cls: 'lorekeeper', kit: 'chronicler', color: cloakCol(272), wd: 5, ad: 3, fv: FV[2], seed: 5 },
-      { cls: 'lorekeeper', kit: 'star-reader', color: cloakCol(208), wd: 4, ad: 0, fv: FV[2], seed: 41 },
-      { cls: 'gardener', kit: 'orchard-keeper', color: cloakCol(42), wd: 4, ad: 1, fv: FV[3], seed: 17 },
-      { cls: 'gardener', kit: 'herbalist', color: cloakCol(152), wd: 1, ad: 0, fv: FV[2], seed: 53, moving: true, phase: 2.4 },
+      { cls: 'wayfarer', look: 'pathfinder', color: cloakCol(128), wd: 10, ad: 4, fv: FV[2], seed: 11 },
+      { cls: 'wayfarer', look: 'pathfinder', color: cloakCol(88), wd: 11, ad: 1, fv: FV[2], seed: 23, moving: true, phase: 1.1 },
+      { cls: 'warden', look: 'thorns', color: cloakCol(222), wd: 1, ad: 2, fv: FV[2], seed: 7 },
+      { cls: 'warden', look: 'thorns', color: cloakCol(4), wd: 6, ad: 4, fv: FV[1], seed: 31, swing: 0.45 },
+      { cls: 'lorekeeper', look: 'chronicler', color: cloakCol(272), wd: 5, ad: 3, fv: FV[2], seed: 5 },
+      { cls: 'lorekeeper', look: 'chronicler', color: cloakCol(208), wd: 4, ad: 0, fv: FV[2], seed: 41 },
+      { cls: 'gardener', look: 'orchard-keeper', color: cloakCol(42), wd: 4, ad: 1, fv: FV[3], seed: 17 },
+      { cls: 'gardener', look: 'orchard-keeper', color: cloakCol(152), wd: 12, ad: 6, fv: FV[2], seed: 53, moving: true, phase: 2.4 },
     ];
     cast.forEach((o, i) => {
       const col = i % 4, row = (i / 4) | 0;
@@ -132,7 +135,7 @@ try {
       for (let y = 0; y < 3; y++) for (let x = 0; x < 13; x++) cx.drawImage(spr.grass[(x * 3 + y * 5 + row) % 6], x * TILE, (row * 2.95 + y) * TILE, TILE, TILE);
       camX = 0; camY = 0;
       const fy = (row * 2.95 + 2.45);
-      drawFigure(1.6 * TILE, fy * TILE, { cls: 'warden', kit: 'roads', color: cloakCol(4), wd: 6, ad: 4, fv: FV[2], seed: 31, scale: 1 });
+      drawFigure(1.6 * TILE, fy * TILE, { cls: 'warden', look: 'thorns', color: cloakCol(4), wd: 6, ad: 4, fv: FV[2], seed: 31, scale: 1 });
       drawMonster({ idx: 71, kind: 0, variant: 1, name: null, hp: 100, x: 3.6, y: fy - 0.38 }, performance.now());
       drawMonster({ idx: 72, kind: 1, variant: 2, name: null, hp: 100, x: 5.9, y: fy - 0.38 }, performance.now());
       drawMonster({ idx: 73, kind: 2, variant: 2, name: null, hp: 100, x: 8.0, y: fy - 0.38 }, performance.now());
@@ -146,7 +149,7 @@ try {
         g.addColorStop(0, 'rgba(255,196,90,0.20)'); g.addColorStop(0.55, 'rgba(255,180,80,0.07)'); g.addColorStop(1, 'rgba(0,0,0,0)');
         cx.fillStyle = g; cx.fillRect(0, y0, 13 * TILE, 2.95 * TILE);
         // the near cast stands inside the ring; the far troll is cut by it
-        drawFigure(1.6 * TILE, fy * TILE, { cls: 'warden', kit: 'roads', color: cloakCol(4), wd: 6, ad: 4, fv: FV[2], seed: 31, scale: 1 });
+        drawFigure(1.6 * TILE, fy * TILE, { cls: 'warden', look: 'thorns', color: cloakCol(4), wd: 6, ad: 4, fv: FV[2], seed: 31, scale: 1 });
         drawMonster({ idx: 71, kind: 0, variant: 1, name: null, hp: 100, x: 3.6, y: fy - 0.38 }, performance.now());
         cx.save();
         const cut = cx.createLinearGradient(9.2 * TILE, 0, 11.6 * TILE, 0);

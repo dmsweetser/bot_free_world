@@ -112,9 +112,6 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
     <button type="button" class="clscard" data-cls="gardener"><canvas width="52" height="52"></canvas><b>Gardener</b><span>Modest, with luckier drops</span></button>
   </div>
 </div>
-<div class="fld" id="kitFld">Your kit — a bent you grow into; its gifts come at levels 2, 3 and 4
-  <div class="clsgrid" id="kitgrid"></div>
-</div>
 <div class="row">
   <button id="reg">Create character &amp; passkey</button>
   <button id="ent">Enter with my passkey</button>
@@ -160,6 +157,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   </div>
   <div class="row"><button id="boardBtn">Notice board</button><button id="helpBtn">How to play</button></div>
   <div class="row"><a href="/privacy" target="_blank" rel="noopener" style="color:#ffd23e">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener" style="color:#ffd23e">Source code</a></div>
+  <h3 style="margin:12px 0 4px">Start over</h3>
+  <div id="restartBox" class="small"></div>
   <h3 style="margin:12px 0 4px">Leaving for good</h3>
   <div id="delBox" class="small"></div>
   <div id="townLine" class="small" style="margin:8px 0"></div>
@@ -168,7 +167,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="small" style="margin-top:10px">Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use.<br>
   Strike: Space · Use: E · Seeds: 1–3.<br><br>
   Claim a tilled plot with Use. Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while you are away. Water a neighbor's planting for kindness. Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together.<br><br>
-  Gear is found, never bought: monsters drop it, caches hide it, neighbors gift it through the chest. Your pack (this panel) equips it — any weapon fits any hand, and its numbers are written on it; some armor answers only to certain callings, and its law is written on it. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
+  Gear is found, never bought: monsters drop it, caches hide it. Your pack (this panel) equips it — any hand may take up any weapon or armor, but heft tells: a thing serves at full strength at or below your calling's native heft (Wardens Heavy, Wayfarers Medium, Lorekeepers and Gardeners Light), less above it, and the pack shows the number that truly serves in your hands. Each calling also has two marked treasures — a weapon and an armor no other calling may bear — found only from greater beasts and in caches; those alone may be gifted through a town's chest, so they can reach the hands they were made for. Bows spend arrows; arrows are cut at coppices, dropped by goblins and wolves, and found in caches. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast. Levels 2, 3 and 4 wait in this panel until you choose their boon.</div>
 </div>
 
 <div id="start"><div id="startCard">
@@ -224,23 +223,30 @@ const FLOOR=new Set(['.','d','f','h','=','S','p','w']);
 const ST=[[50,11],[50,17]], BOARD={x:30,y:27};
 // The gear catalog, mirrored from the server (same order = same idx):
 // weapons carry [name, kind, damage, pace-ms, reach-or-range, ranged,
-// spends-arrows] — numbers, not law: any hand may bear any weapon now.
-// Armor carries [name, the law] — its class marks still bind.
+// spends-arrows, heft, exclusive-to-class-or-null]; armor carries
+// [name, protection, pace-effect, heft, exclusive-to-class-or-null].
+// The law is heft: a thing serves a class at full strength at or
+// below the class's native heft, 70% one step above, 45% two — and
+// the pack shows the number that truly serves YOU. Only the marked
+// exclusives refuse another class's hands outright.
 const WCAT=[
- ['Hedge Knife','blade',0,350,1.55,0,0],['Woodman\'s Hatchet','blade',2,280,1.45,0,0],['Vale Longknife','blade',3,330,1.6,0,0],['Huntsman\'s Blade','blade',4,340,1.6,0,0],
- ['Shepherd\'s Crook','crook',3,380,2.05,0,0],['Thornwood Staff','staff',6,520,1.85,0,0],['Bright Sword','blade',6,360,1.65,0,0],['Warden\'s Broadsword','blade',8,480,1.7,0,0],
- ['Star-forged Blade','blade',10,400,1.7,0,0],['Sling','sling',2,450,6,1,0],['Short Bow','bow',5,550,8,1,1],['Long Bow','longbow',8,800,11,1,1]];
-const ACAT=[['Cloth Coat','any hand'],['Leather Jerkin','any hand'],['Padded Gambeson','any hand'],['Lorekeeper\'s Robe','Lorekeeper'],['Ring Mail','Warden or Wayfarer'],['Star-silver Mail','Warden']];
+ ['Hedge Knife','blade',0,350,1.55,0,0,'light',null],['Woodman\'s Hatchet','hatchet',2,280,1.45,0,0,'light',null],['Vale Longknife','blade',3,330,1.6,0,0,'medium',null],['Huntsman\'s Blade','blade',4,340,1.6,0,0,'medium',null],
+ ['Shepherd\'s Crook','crook',3,380,2.05,0,0,'light',null],['Thornwood Staff','staff',6,520,1.85,0,0,'medium',null],['Bright Sword','blade',6,360,1.65,0,0,'medium',null],['Warden\'s Broadsword','blade',8,480,1.7,0,0,'heavy',null],
+ ['Star-forged Blade','blade',10,400,1.7,0,0,'heavy',null],['Sling','sling',2,450,6,1,0,'light',null],['Short Bow','bow',5,550,8,1,1,'medium',null],['Long Bow','longbow',8,800,11,1,1,'medium',null],
+ ['The Iron Pot','pot',9,430,1.5,0,0,'medium','gardener'],['Oathkeeper','blade',11,460,1.75,0,0,'heavy','warden'],['Farshot','longbow',9,750,13,1,1,'medium','wayfarer'],['The Starwood Staff','staff',9,500,1.95,0,0,'medium','lorekeeper']];
+const ACAT=[
+ ['Cloth Coat',0,0,'light',null],['Leather Jerkin',2,0,'light',null],['Padded Gambeson',3,0,'medium',null],['Lorekeeper\'s Robe',1,0,'light',null],['Ring Mail',4,-0.25,'heavy',null],['Star-silver Mail',7,-0.35,'heavy',null],
+ ['Hearthkeeper\'s Apron',5,0,'light','gardener'],['The Oathworn Mail',8,-0.35,'heavy','warden'],['The Weathercloak',4,0.15,'light','wayfarer'],['The Chronicler\'s Robe',3,0,'light','lorekeeper']];
 const CLASS_KEYS=['wayfarer','lorekeeper','warden','gardener'];
-const KITN={pathfinder:'Pathfinder',wildbow:'Wildbow',thorns:'Oath of Thorns',roads:'Oath of Roads',chronicler:'Chronicler','star-reader':'Star-reader','orchard-keeper':'Orchard-keeper',herbalist:'Herbalist'};
-const KITS_C={
- wayfarer:[['pathfinder','Pathfinder','The long roads and the hidden caches.'],['wildbow','Wildbow','The bow, the wilds, the far shot.']],
- warden:[['thorns','Oath of Thorns','The green defended, thorn by thorn.'],['roads','Oath of Roads','The roads kept safe for everyone on them.']],
- lorekeeper:[['chronicler','Chronicler','Every name and deed, remembered.'],['star-reader','Star-reader','Notables, caches, and the far places.']],
- gardener:[['orchard-keeper','Orchard-keeper','The green things, tended and multiplied.'],['herbalist','Herbalist','What grows is gathered, and shared.']]};
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
 const SHORT={board:'Board',claim:'Claim',plant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read',stone:'Read'};
-const KIT_WIRE_C=['pathfinder','wildbow','thorns','roads','chronicler','star-reader','orchard-keeper','herbalist'];
+// Heft, mirrored from the server: each calling's native heft, and
+// the share of a thing that serves above it.
+const HEFT_ORD={light:0,medium:1,heavy:2},NATIVE_HEFT={warden:'heavy',wayfarer:'medium',lorekeeper:'light',gardener:'light'},HEFT_FRAC=[1,0.7,0.45];
+const heftFracC=(heft,only,cls)=>{if(only)return only===cls?1:0;if(!cls)return 1;const s=(HEFT_ORD[heft]||0)-(HEFT_ORD[NATIVE_HEFT[cls]]||0);return s<=0?1:HEFT_FRAC[Math.min(s,2)]};
+// A hero's wardrobe follows their calling now (the kits folded into
+// their classes): each class wears the look of its best-known life.
+const LOOK_OF={wayfarer:'pathfinder',warden:'thorns',lorekeeper:'chronicler',gardener:'orchard-keeper'};
 
 let ws=null,myId=0,grid='',PL=[],S=null,Sprev=null,SpT=0,SprevT=0,seed='sapling',INV=null;
 let MW=64,MH=64,OBJL=[]; // the world's true size, and its standing objects (chests, notables)
@@ -297,8 +303,26 @@ function note(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeou
 // ---------------- passkey ceremonies (unchanged doors) ----------------
 async function createKey(pk){pk.challenge=d64(pk.challenge);pk.user.id=d64(pk.user.id);const c=await navigator.credentials.create({publicKey:pk});return{id:e64(c.rawId),attestationObject:e64(c.response.attestationObject),clientDataJSON:e64(c.response.clientDataJSON)}}
 async function getKey(pk){pk.challenge=d64(pk.challenge);if(pk.allowCredentials)pk.allowCredentials=pk.allowCredentials.map(c=>({...c,id:d64(c.id)}));const a=await navigator.credentials.get({publicKey:pk});return{id:e64(a.rawId),authenticatorData:e64(a.response.authenticatorData),clientDataJSON:e64(a.response.clientDataJSON),signature:e64(a.response.signature)}}
+// After a start-over, the passkey survives its hero: the gate then
+// creates the NEW hero against the SAME passkey (the recreate
+// ceremony) instead of minting a fresh one.
+let recreateMode=false;
+function enterRecreate(){
+  recreateMode=true;
+  $('ent').hidden=true;
+  $('reg').textContent='Create my new hero';
+  $('err').textContent='Your passkey outlived your hero. Choose a name and a calling, and begin again.';
+}
 $('reg').onclick=async()=>{$('err').textContent='';try{
-  const st=await post('/auth/register/start',{name:$('nm').value,cls:chosenCls,color:chosenHue,kit:chosenKit});
+  if(recreateMode){
+    const credId=localStorage.getItem('bfw');if(!credId)throw new Error('No passkey on this device — create a character first.');
+    const st=await post('/auth/recreate/start',{credId,name:$('nm').value,cls:chosenCls,color:chosenHue});
+    const resp=await getKey(st.publicKey);
+    const fin=await post('/auth/recreate/finish',{session:st.session,response:resp});
+    localStorage.setItem('bfw',fin.credId);connect(fin.ticket);
+    return;
+  }
+  const st=await post('/auth/register/start',{name:$('nm').value,cls:chosenCls,color:chosenHue});
   const resp=await createKey(st.publicKey);
   const fin=await post('/auth/register/finish',{session:st.session,response:resp});
   localStorage.setItem('bfw',fin.credId);connect(fin.ticket);
@@ -308,6 +332,7 @@ $('ent').onclick=async()=>{$('err').textContent='';try{
   const st=await post('/auth/enter/start',{credId});
   const resp=await getKey(st.publicKey);
   const fin=await post('/auth/enter/finish',{session:st.session,response:resp});
+  if(fin.needsHero){enterRecreate();return}
   connect(fin.ticket);
 }catch(err){$('err').textContent=err.message}};
 
@@ -323,6 +348,7 @@ function connect(ticket){
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
     else if(m.t==='deleted'){try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen')}catch(e){} location.reload()}
+    else if(m.t==='restarted'){try{localStorage.removeItem('bfwSeen')}catch(e){} $('game').hidden=true;$('gate').hidden=false;enterRecreate()}
     else if(m.t==='pulse'){answerPulse(m)}
   };
   ws.onclose=()=>{note('You have left the Vale.')};
@@ -341,17 +367,7 @@ async function answerPulse(m){
 // Cloak colors are a palette of named hues, not a number: a color is
 // chosen by eye and worn only on the cloak, in a muted storybook band.
 const PALETTE=[['Forest',128],['Moss',88],['Fern',152],['Sea',176],['Sky',208],['Slate',222],['Plum',272],['Heather',318],['Brick',4],['Rust',16],['Ochre',42],['Wheat',52]];
-let chosenHue=128,chosenCls='wayfarer',chosenKit='pathfinder';
-function paintKits(){
-  const g=$('kitgrid');if(!g)return;
-  g.innerHTML='';
-  for(const[id,name,desc]of KITS_C[chosenCls]||[]){
-    const b=document.createElement('button');b.type='button';b.className='clscard'+(id===chosenKit?' on':'');
-    b.innerHTML=`<b>${name}</b><span>${desc}</span>`;
-    b.onclick=()=>{chosenKit=id;paintKits()};
-    g.appendChild(b);
-  }
-}
+let chosenHue=128,chosenCls='wayfarer';
 const cloakCol=h=>`hsl(${h},42%,40%)`;
 function drawCardHero(cvEl,cls,hue){
   const g=cvEl.getContext('2d');g.clearRect(0,0,52,52);
@@ -383,12 +399,9 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
   }
   document.querySelectorAll('#clsgrid .clscard').forEach(c=>c.onclick=()=>{
     chosenCls=c.dataset.cls;
-    chosenKit=(KITS_C[chosenCls]||[])[0]?.[0]||null;
     document.querySelectorAll('#clsgrid .clscard').forEach(x=>x.classList.toggle('on',x===c));
-    paintKits();
   });
   paintCards();
-  paintKits();
   // The painted vale over the door: sky, hills, the river, burrow
   // mounds and orchard rows — the same world, drawn small.
   const g=$('gateArt').getContext('2d'),W=660,H=190;
@@ -516,18 +529,27 @@ function closeBoard(){if($('board').style.display==='flex'){$('board').style.dis
 $('adsub').onclick=()=>{const t=$('adt').value.trim();if(t){send({t:'ad',text:t});$('adt').value=''}};
 $('adclose').onclick=()=>closeBoard();
 
-// ---------------- the pack, kits, and boons ----------------
+// ---------------- the pack and boons ----------------
 // One inventory: stackables counted, gear as named things. Tapping a
-// piece equips it (or puts it away). Weapons carry their numbers —
-// any hand may bear them; armor still carries its law, and the
-// server states the law again if you ask amiss.
+// piece equips it (or puts it away). Every piece carries its numbers
+// AND the number that truly serves in YOUR hands — the heft law,
+// shown plainly, never hidden. Only the marked exclusives refuse
+// another calling's hands, and their line says whose they are.
+let myCls=null; // my own calling, learned from the state feed — the pack's "in your hands" is reckoned against it
 function gearName(kind,idx){return kind===0?(WCAT[idx]?WCAT[idx][0]:'gear'):(ACAT[idx]?ACAT[idx][0]:'gear')}
-function gearLaw(kind,idx){return kind===1?(ACAT[idx]?ACAT[idx][1]:''):''}
 function gearStats(idx){const w=WCAT[idx];if(!w)return'';
   const pace=w[3]<=300?'very quick':w[3]<=420?'quick':w[3]<=560?'steady':'slow and heavy';
-  const dmg=w[2]>0?('damage +'+w[2]):'no damage bonus';
-  return w[5]?`${dmg} · range ${w[4]} · ${pace}${w[6]?' · spends arrows':' · stones lie free'}`:`${dmg} · reach ${w[4]} · ${pace}`}
-function gearLine(kind,idx){return kind===0?gearStats(idx):('The law: '+gearLaw(kind,idx))}
+  const f=heftFracC(w[7],w[8],myCls),eff=Math.round(w[2]*f);
+  const dmg=(w[2]>0?('damage +'+w[2]):'no damage bonus')+(myCls&&f<1?` → +${eff} in your hands`:'');
+  const tail=w[8]?`${CN[w[8]]} only`:`${w[7]} heft`;
+  return w[5]?`${dmg} · range ${w[4]} · ${pace}${w[6]?' · spends arrows':' · stones lie free'} · ${tail}`:`${dmg} · reach ${w[4]} · ${pace} · ${tail}`}
+function armorLine(idx){const a=ACAT[idx];if(!a)return'';
+  const f=heftFracC(a[3],a[4],myCls),eff=Math.round(a[1]*f);
+  const prot='Protection '+a[1]+(myCls&&f<1?` → ${eff} in your hands`:'');
+  const spd=a[2]>0?' · lightens your step':a[2]<0?' · slows you a little':'';
+  const tail=a[4]?`${CN[a[4]]} only`:`${a[3]} heft`;
+  return `${prot}${spd} · ${tail}`}
+function gearLine(kind,idx){return kind===0?gearStats(idx):armorLine(idx)}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
@@ -557,6 +579,24 @@ function renderDel(stage){
   }
 }
 renderDel(0);
+// ---------------- starting over ----------------
+// The gentler door beside the grave one: the hero is swept exactly
+// as in a delete, but the PASSKEY survives — you land in creation
+// and begin again with the same key, a fresh hero at level 1.
+function renderRestart(stage){
+  const box=$('restartBox');if(!box)return;
+  if(stage===1){
+    box.innerHTML=`<div>This sweeps your hero away — homestead and plantings, pack and gear, standing, boons, notices, remembered map — <b>but your passkey stays</b>. You will land in creation and begin again at level 1 with a new hero on the same passkey. Gifts already resting in a town's chest stay the town's. <b>It cannot be undone.</b></div>`+
+    `<div class="row" style="margin-top:6px"><button id="restartYes" style="background:#5a4a30;border-color:#7a653c">Yes — start over</button><button id="restartNo">Keep my hero</button></div>`;
+    $('restartYes').onclick=()=>send({t:'restart'});
+    $('restartNo').onclick=()=>renderRestart(0);
+  }else{
+    box.innerHTML=`<div>Want to begin again? Your hero can be swept away and a new one made — on the same passkey, no new key to keep.</div>`+
+    `<div class="row" style="margin-top:6px"><button id="restartBtn" style="background:#5a4a30;border-color:#7a653c">Start over</button></div>`;
+    $('restartBtn').onclick=()=>renderRestart(1);
+  }
+}
+renderRestart(0);
 
 let lastPbKey='';
 function renderBoon(pb){
@@ -565,12 +605,11 @@ function renderBoon(pb){
   const box=$('boonBox');if(!box)return;
   $('panelBtn').textContent=pb?'☰ The Vale — a level waits ✦':'☰ The Vale';
   if(!pb){box.innerHTML='';return}
-  const head=pb.kit?`A level waits — first, choose your kit`:`Level ${pb.lv} waits — choose its boon`;
+  const head=`Level ${pb.lv} waits — choose its boon`;
   box.innerHTML=`<div class="crow" style="display:block"><b>${head}</b><div class="small">The choice is permanent, and the level lands when you make it.</div>`+
     pb.opts.map((o,i)=>`<div style="margin-top:6px"><button data-boon="${i}" style="width:100%;text-align:left"><b>${o[0]}</b><br><span class="small">${o[1]}</span></button></div>`).join('')+`</div>`;
   box.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>{
-    const o=pb.opts[+b.dataset.boon];
-    if(pb.kit)send({t:'kit',kit:o[2]});else send({t:'boon',i:+b.dataset.boon});
+    send({t:'boon',i:+b.dataset.boon});
     lastPbKey='__clicked__'; // force the next state to re-render (and clear the panel flag)
   });
 }
@@ -587,9 +626,12 @@ function openChest(m){
       `<span class="cb"><button data-give="${item}" ${inPouch>0?'':'disabled'}>Give 1</button>`+
       `<button data-take="${item}" ${inChest>0?'':'disabled'}>Take 1</button></span></div>`;
   }).join('');
-  const cg=(m.gear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in the chest · ${gearLine(g[1],g[2])}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
-  const mg=(m.myGear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">gear, in your pack</span></span><span class="cb"><button data-givegear="${g[0]}">Give</button></span></div>`).join('');
-  if(cg||mg)$('chestRows').innerHTML+=`<h4 style="margin:12px 0 2px">Gear — given and taken as gifts</h4>`+cg+mg;
+  const cg=(m.gear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">a marked treasure, in the chest · ${gearLine(g[1],g[2])}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
+  const isExcl=g=>g[1]===0?(WCAT[g[2]]&&WCAT[g[2]][8]):(ACAT[g[2]]&&ACAT[g[2]][4]);
+  const mg=(m.myGear||[]).map(g=>isExcl(g)
+    ?`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">a marked treasure, in your pack · ${gearLine(g[1],g[2])}</span></span><span class="cb"><button data-givegear="${g[0]}">Give</button></span></div>`
+    :`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">in your pack · earned, never traded</span></span></div>`).join('');
+  if(cg||mg)$('chestRows').innerHTML+=`<h4 style="margin:12px 0 2px">Marked treasures — the chest's one gear-gift</h4><div class="small" style="margin-bottom:4px">Gear is earned, never traded — except a calling's own marked treasures, which may be given here so they can reach the hands they were made for.</div>`+cg+mg;
   $('chestLedger').innerHTML=(m.ledger&&m.ledger.length)
     ? m.ledger.map(l=>`<div>${l}</div>`).join('')
     : '<div>Nothing yet. The first gift is waiting to be given.</div>';
@@ -909,7 +951,7 @@ function drawMinimap(){
   mmc.clearRect(0,0,128,128);
   mmc.drawImage(mmBase,sx,sy,Math.min(WIN,MW),Math.min(WIN,MH),0,0,128,128);
   // the little map knows the same three shades as the world
-  RINGS=S?S.ps.map(p=>({x:p[3],y:p[4],r:p[0]===myId&&S.me&&S.me.kit==='star-reader'?6.5:5.5})):[];
+  RINGS=S?S.ps.map(p=>({x:p[3],y:p[4],r:(p[0]===myId&&S.me&&S.me.ring)||5.5})):[];
   for(let yy=0;yy<WIN;yy++)for(let xx=0;xx<WIN;xx++){
     const wx=sx+xx,wy=sy+yy;
     if(wx>=MW||wy>=MH)continue;
@@ -942,7 +984,8 @@ function onState(){
     (me.zn?`— ${me.zn} —<br>`:me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
     (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet');
   document.querySelectorAll('#seeds button').forEach((b,i)=>{b.textContent=`${i+1} ${['Sapling','Garden row','Flowers'][i]} (×${sd[i]})`});
-  $('meLine').textContent=`${CN[me.cls]||me.cls}${me.kit?' · '+KITN[me.kit]:''} · Level ${me.lv} · Renown ${me.rn}`;
+  $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
+  if(me.cls&&me.cls!==myCls){myCls=me.cls;renderInv()}
   renderBoon(me.pb||null);
   $('xpf').style.width=clamp(me.xp/me.xn*100,0,100)+'%';
   $('townLine').textContent=me.tn?`You stand in ${me.tn}. Its chest is on the green.`:'You stand in the wilds between towns. Mind the wolves.';
@@ -1018,10 +1061,10 @@ function sampleActors(){
   const rt=performance.now()-130;
   let A=S,B=S,f=0;
   if(Sprev&&SpT>SprevT){if(rt<=SprevT){A=Sprev;B=Sprev}else if(rt<SpT){A=Sprev;B=S;f=(rt-SprevT)/(SpT-SprevT)}}
-  const mixPs=(a,b)=>({id:b[0],name:b[1],color:b[2],x:lerp(a[3],b[3],f),y:lerp(a[4],b[4],f),lv:b[5],hp:b[6],face:b[7],wd:b[8],sw:b[9],cls:CLASS_KEYS[b[10]],kit:b[11]>=0?KIT_WIRE_C[b[11]]:null,ad:b[12]});
+  const mixPs=(a,b)=>({id:b[0],name:b[1],color:b[2],x:lerp(a[3],b[3],f),y:lerp(a[4],b[4],f),lv:b[5],hp:b[6],face:b[7],wd:b[8],sw:b[9],cls:CLASS_KEYS[b[10]],look:LOOK_OF[CLASS_KEYS[b[10]]],ad:b[12]});
   const bPs=new Map(B.ps.map(p=>[p[0],p]));
   for(const a of A.ps){const b=bPs.get(a[0]);if(b){ps.set(a[0],mixPs(a,b));bPs.delete(a[0])}}
-  for(const b of bPs.values())ps.set(b[0],{id:b[0],name:b[1],color:b[2],x:b[3],y:b[4],lv:b[5],hp:b[6],face:b[7],wd:b[8],sw:b[9],cls:CLASS_KEYS[b[10]],kit:b[11]>=0?KIT_WIRE_C[b[11]]:null,ad:b[12]});
+  for(const b of bPs.values())ps.set(b[0],{id:b[0],name:b[1],color:b[2],x:b[3],y:b[4],lv:b[5],hp:b[6],face:b[7],wd:b[8],sw:b[9],cls:CLASS_KEYS[b[10]],look:LOOK_OF[CLASS_KEYS[b[10]]],ad:b[12]});
   const bMs=new Map(B.ms.map(m=>[m[0],m]));
   for(const a of A.ms){const b=bMs.get(a[0]);if(b){ms.set(a[0],{idx:b[0],kind:b[1],x:lerp(a[2],b[2],f),y:lerp(a[3],b[3],f),hp:b[4],name:b[5],variant:b[6]||0});bMs.delete(a[0])}}
   for(const b of bMs.values())ms.set(b[0],{idx:b[0],kind:b[1],x:b[2],y:b[3],hp:b[4],name:b[5],variant:b[6]||0});
@@ -1202,7 +1245,7 @@ function drawPlant(pl,now){
 // an angle and SWING through a real arc when a strike lands (o.swing
 // is the swing's progress, 0..1); a bow is held across the body; a
 // sling hangs ready with its stone.
-const WBL=[11,12,14,15,0,0,17,19,21],WBC=['#8a6f4d','#9aa3ad','#c3ccd4','#d7dee6','','','#e8f1fa','#d7dee6','#ffe9a0'];
+const WBL=[11,12,14,15,0,0,17,19,21,0,0,0,0,20,0],WBC=['#8a6f4d','#9aa3ad','#c3ccd4','#d7dee6','','','#e8f1fa','#d7dee6','#ffe9a0','','','','','#f0d488',''];
 function drawWeapon(sx,sy,o,bob){
 const wd=o.wd;if(wd==null||wd<0||!WCAT[wd])return;
 const kind=WCAT[wd][1],u=TILE/48*(o.scale||1);
@@ -1263,6 +1306,16 @@ if(kind==='staff'){
   cx.strokeStyle='#7a5a30';cx.lineWidth=2.2*u;
   cx.beginPath();cx.arc(24.5*u,-3.4*u,3.4*u,Math.PI*0.45,Math.PI*1.75);cx.stroke();
   dot(3.6*u,0,1.5*u,'#54381e');
+}else if(kind==='pot'){
+  // the Iron Pot: black iron, swung by its handle — a gardener's
+  // argument, settled the hearth's way
+  cx.strokeStyle='#2e2a26';cx.lineWidth=1.6*u;
+  cx.beginPath();cx.moveTo(2*u,0);cx.quadraticCurveTo(6*u,-4.6*u,10.5*u,-3.4*u);cx.stroke(); // the bail handle, gripped and swung
+  cx.fillStyle='#3a352f';cx.beginPath();cx.ellipse(13*u,0.8*u,5.6*u,4.6*u,0,0,7);cx.fill(); // the pot's round belly
+  cx.fillStyle='#4a443c';cx.beginPath();cx.ellipse(11.2*u,-1.6*u,3.4*u,2.2*u,-0.5,0,7);cx.fill(); // lamplight on the iron
+  cx.fillStyle='#24211d';cx.beginPath();cx.ellipse(13*u,-3.6*u,4.4*u,1.5*u,0,0,7);cx.fill(); // the rim
+  cx.fillStyle='#17140f';cx.beginPath();cx.ellipse(13*u,-3.7*u,3.4*u,1*u,0,0,7);cx.fill(); // the dark inside
+  dot(8.6*u,3.4*u,0.9*u,'rgba(255,235,200,0.35)');
 }else{
   const L=(WBL[wd]||14)*u,col=WBC[wd]||'#c3ccd4';
   if(wd===1){ // the hatchet: haft, steel head, bright edge
@@ -1325,12 +1378,36 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   starPin(sx-4.6*u,sy-6.4*u,1.1*u,'rgba(255,211,62,0.8)');starPin(sx+4.8*u,sy-5.2*u,0.9*u,'rgba(255,211,62,0.65)');
   cx.fillStyle='#8a6f4d';cx.fillRect(sx-9*u,sy-13*u+bob,18*u,1.8*u); // a cord belt, tied
   cx.strokeStyle='#c9a227';cx.lineWidth=0.9*u;cx.beginPath();cx.moveTo(sx+2*u,sy-11.4*u+bob);cx.lineTo(sx+2.8*u,sy-8*u+bob);cx.stroke();
-}else if(ad===4||ad===5){ // ring-mail, and star-silver brighter still
-  const silver=ad===5;
+}else if(ad===9){ // the Chronicler's Robe: a deeper indigo than the common robe, starred with gilt
+  cx.fillStyle='#2c2a55';torso(9*u,sy-1.6*u);cx.fill();
+  ell(sx-3*u,top+6*u,5*u,7*u,-0.3,'rgba(170,180,255,0.15)');
+  cx.fillStyle='#211f42';cx.beginPath();cx.moveTo(sx-9*u,sy-4*u);cx.lineTo(sx+9*u,sy-4*u);cx.lineTo(sx+7*u,sy-1.6*u);cx.lineTo(sx-7*u,sy-1.6*u);cx.closePath();cx.fill();
+  cx.strokeStyle='#c9a227';cx.lineWidth=1.2*u;cx.beginPath();cx.moveTo(sx,top+2*u);cx.lineTo(sx,sy-3*u);cx.stroke();
+  cx.strokeStyle='rgba(201,162,39,0.85)';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx-8.2*u,sy-2.6*u);cx.lineTo(sx+8.2*u,sy-2.6*u);cx.stroke();
+  starPin(sx-4.6*u,sy-6.4*u,1.3*u,'rgba(255,211,62,0.95)');starPin(sx+4.8*u,sy-5.2*u,1.05*u,'rgba(255,211,62,0.8)');starPin(sx+0.4*u,sy-9.4*u,0.85*u,'rgba(255,211,62,0.65)');
+  cx.fillStyle='#8a6f4d';cx.fillRect(sx-9*u,sy-13*u+bob,18*u,1.8*u);
+  cx.strokeStyle='#c9a227';cx.lineWidth=0.9*u;cx.beginPath();cx.moveTo(sx+2*u,sy-11.4*u+bob);cx.lineTo(sx+2.8*u,sy-8*u+bob);cx.stroke();
+}else if(ad===6){ // the Hearthkeeper's Apron: stout canvas over the heart, pockets deep with seeds
+  cx.fillStyle='#a68d5e';torso(7.6*u,sy-7.5*u);cx.fill();
+  ell(sx-2.6*u,top+5*u,4.4*u,5.6*u,-0.35,'rgba(255,244,214,0.16)');
+  cx.strokeStyle='#6e5136';cx.lineWidth=1.5*u; // the neck and waist straps
+  cx.beginPath();cx.moveTo(sx-5.4*u,top+0.6*u);cx.lineTo(sx+5.4*u,sy-10*u+bob);cx.moveTo(sx+5.4*u,top+0.6*u);cx.lineTo(sx-5.4*u,sy-10*u+bob);cx.stroke();
+  cx.fillStyle='#8a6f4d';cx.beginPath();cx.roundRect(sx-5*u,sy-11.4*u+bob,4.4*u,3.8*u,0.8*u);cx.roundRect(sx+0.6*u,sy-11.4*u+bob,4.4*u,3.8*u,0.8*u);cx.fill(); // two pockets
+  dot(sx-2.8*u,sy-10.2*u+bob,0.8*u,'#c8402e');dot(sx+2.8*u,sy-10.2*u+bob,0.8*u,'#69b44c'); // something red, something green, kept close
+  cx.strokeStyle='rgba(90,74,50,0.5)';cx.lineWidth=0.7*u;cx.setLineDash([1.5*u,1.5*u]);
+  cx.beginPath();cx.moveTo(sx-7*u,sy-8.4*u+bob);cx.lineTo(sx+7*u,sy-8.4*u+bob);cx.stroke();cx.setLineDash([]);
+}else if(ad===8){ // the Weathercloak: it lies over the cloak itself — a clasp, a hem that sheds the rain
+  cx.strokeStyle='#c9a227';cx.lineWidth=1*u;
+  cx.beginPath();cx.moveTo(sx-7.2*u,sy-25.8*u+bob);cx.quadraticCurveTo(sx,sy-23.4*u+bob,sx+7.2*u,sy-25.8*u+bob);cx.stroke(); // the clasp chain at the throat
+  dot(sx,sy-24.4*u+bob,1.3*u,'#c9a227');
+  cx.strokeStyle='rgba(255,244,205,0.4)';cx.lineWidth=1.1*u;
+  cx.beginPath();cx.moveTo(sx-10.8*u,sy-8*u+bob);cx.quadraticCurveTo(sx,sy-5.4*u+bob,sx+10.8*u,sy-8*u+bob);cx.stroke(); // the bright hem
+}else if(ad===4||ad===5||ad===7){ // ring-mail, star-silver, and the Oathworn darker and heavier than both
+  const silver=ad===5,oath=ad===7;
   const mg=cx.createLinearGradient(sx-9*u,0,sx+9*u,0);
-  if(silver){mg.addColorStop(0,'#aebfd2');mg.addColorStop(0.45,'#e8f1fa');mg.addColorStop(1,'#b9c9da')}else{mg.addColorStop(0,'#767f88');mg.addColorStop(0.45,'#a7b1ba');mg.addColorStop(1,'#79828b')}
+  if(silver){mg.addColorStop(0,'#aebfd2');mg.addColorStop(0.45,'#e8f1fa');mg.addColorStop(1,'#b9c9da')}else if(oath){mg.addColorStop(0,'#4c5257');mg.addColorStop(0.45,'#787f87');mg.addColorStop(1,'#43484e')}else{mg.addColorStop(0,'#767f88');mg.addColorStop(0.45,'#a7b1ba');mg.addColorStop(1,'#79828b')}
   cx.fillStyle=mg;torso(8.8*u,sy-6.5*u);cx.fill();
-  cx.fillStyle=silver?'#d5e2ee':'#98a2ab'; // pauldrons, bright on the shoulder
+  cx.fillStyle=silver?'#d5e2ee':oath?'#5d646c':'#98a2ab'; // pauldrons, bright on the shoulder
   cx.beginPath();cx.arc(sx-8.6*u,sy-24.8*u+bob,3.4*u,0,7);cx.arc(sx+8.6*u,sy-24.8*u+bob,3.4*u,0,7);cx.fill();
   cx.strokeStyle='rgba(40,48,56,0.5)';cx.lineWidth=0.8*u;
   cx.beginPath();cx.arc(sx-8.6*u,sy-24.8*u+bob,3.4*u,Math.PI*0.1,Math.PI*0.9);cx.stroke();cx.beginPath();cx.arc(sx+8.6*u,sy-24.8*u+bob,3.4*u,Math.PI*0.1,Math.PI*0.9);cx.stroke();
@@ -1344,12 +1421,13 @@ if(ad===1){ // leather jerkin: brown, with its straps and stitching
   if(silver&&Math.sin(now*0.0021+(o.seed||0)*11)>0.93)starPin(sx-6*u,sy-12*u+bob,1.8*u,'rgba(255,255,255,0.85)');
 }
 }
-// A kit is a life, and it shows:
-// the Wildbow's quiver, the Thorns' shield, the Roads' lantern, the
-// Chronicler's book, the Star-reader's pin, the Orchard-keeper's
-// pruning hook, the Herbalist's satchel and herb bundle.
+// A calling is a life, and it shows — each class wears the wardrobe
+// of its best-known life now (the kits folded into their classes):
+// the Pathfinder's bedroll for Wayfarers, the Thorns' shield for
+// Wardens, the Chronicler's book for Lorekeepers, the
+// Orchard-keeper's pruning hook for Gardeners.
 function drawKitGear(sx,sy,o,bob,u,now){
-const kit=o.kit;if(!kit)return;
+const kit=o.look;if(!kit)return;
 if(kit==='pathfinder'){
   cx.fillStyle='#6e5136';cx.beginPath();cx.roundRect(sx-7*u,sy-31.5*u+bob,14*u,4.4*u,2.2*u);cx.fill(); // the bedroll, behind the shoulders
   cx.fillStyle='rgba(255,235,200,0.14)';cx.fillRect(sx-7*u,sy-31.5*u+bob,14*u,1.3*u);
@@ -1450,7 +1528,7 @@ cx.strokeStyle='rgba(255,238,196,0.28)';cx.lineWidth=1*u; // the lit edge of the
 cx.beginPath();cx.moveTo(sx-7.5*u,sy-26.6*u+bob);cx.quadraticCurveTo(sx-10.6*u,sy-19*u+bob,sx-11.2*u+sway,sy-9*u);cx.stroke();
 if(fy>0.3){cx.strokeStyle='rgba(0,0,0,0.20)';cx.lineWidth=1*u;cx.beginPath();cx.moveTo(sx+fx*1.6*u,sy-25.6*u+bob);cx.lineTo(sx+fx*2*u+sway*0.7,sy-6.6*u);cx.stroke()} // the cloak's front opening
 // arms: sleeved, with hands of skin
-const sleeve=o.ad===4?'#8d979f':o.ad===5?'#b9c9da':o.ad===3?'#3b3a6d':o.ad===2?'#a68d5e':o.ad===1?'#6e5136':col;
+const sleeve=o.ad===4?'#8d979f':o.ad===5?'#b9c9da':o.ad===7?'#787f87':o.ad===9?'#2c2a55':o.ad===3?'#3b3a6d':o.ad===6?'#a68d5e':o.ad===2?'#a68d5e':o.ad===1?'#6e5136':col;
 const arm=(x0,y0,x1,y1)=>{
   cx.strokeStyle='rgba(0,0,0,0.20)';cx.lineWidth=4.4*u;cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke();
   cx.strokeStyle=sleeve;cx.lineWidth=3.4*u;cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke();
@@ -1497,7 +1575,7 @@ if(o.cls==='wayfarer'){
   cx.strokeStyle='rgba(255,244,205,0.25)';cx.lineWidth=0.9*u;cx.beginPath();cx.arc(sx,cy+1.4*u,8.2*u,Math.PI*1.15,Math.PI*1.5);cx.stroke();
   cx.fillStyle=col;cx.beginPath();cx.moveTo(sx-1*u,cy-6.2*u);cx.quadraticCurveTo(sx+2.6*u,cy-8.6*u,sx+4.4*u,cy-5.4*u);cx.lineTo(sx+1.4*u,cy-4.2*u);cx.closePath();cx.fill(); // the hood's folded point
 }else if(o.cls==='lorekeeper'){
-  const star=o.kit==='star-reader',bend=(seed%2?1.4:-1.4)*u;
+  const star=false,bend=(seed%2?1.4:-1.4)*u; // the Star-reader's tall hat retired with the kits; Star-Sight's wider light remains, as a boon
   cx.fillStyle='#3b3a6d';
   cx.beginPath();cx.moveTo(sx-1.5*u+bend,cy-(star?27:24)*u);cx.lineTo(sx-8.5*u,cy-3*u);cx.lineTo(sx+8.5*u,cy-3*u);cx.closePath();cx.fill();
   tri(sx-1.5*u+bend,cy-(star?27:24)*u,sx-8.5*u,cy-3*u,sx-3*u,cy-3*u,'rgba(255,255,255,0.10)');
@@ -1520,8 +1598,8 @@ if(o.cls==='wayfarer'){
   cx.strokeStyle='rgba(120,90,30,0.55)';cx.lineWidth=0.8*u;
   cx.beginPath();cx.arc(sx,cy-1*u,4.2*u,Math.PI*1.1,Math.PI*1.9);cx.stroke();cx.beginPath();cx.arc(sx,cy-1*u,2.6*u,Math.PI*1.15,Math.PI*1.85);cx.stroke(); // the weave of the straw
   ell(sx,cy-1*u,10.5*u,2.8*u,0,'#dcb95e');
-  ell(sx,cy-1.5*u,5.8*u,1.5*u,0,o.kit==='orchard-keeper'?'#4e8a3a':o.kit==='herbalist'?'#7a4a2a':'#8a6f4d'); // the hat band, colored by the life
-  if(o.kit==='herbalist'){dot(sx+5.6*u,cy-2*u,1.2*u,'#ff8fb3');dot(sx+5.6*u,cy-2*u,0.5*u,'#ffe066')}
+  ell(sx,cy-1.5*u,5.8*u,1.5*u,0,o.look==='orchard-keeper'?'#4e8a3a':'#8a6f4d'); // the hat band, colored by the life
+  
 }else{
   cx.fillStyle=hair;cx.beginPath();cx.arc(sx,cy-1*u,6.4*u,Math.PI*1.02,Math.PI*1.98);cx.fill();
 }
@@ -1791,7 +1869,7 @@ function frame(now){
   const{ps,ms}=sampleActors();
   const meRaw=S.ps.find(p=>p[0]===myId);
   // every hero present carries their ring of light into the shading
-  const myRing=S.me&&S.me.kit==='star-reader'?6.5:5.5;
+  const myRing=(S.me&&S.me.ring)||5.5;
   RINGS=[];
   for(const p of ps.values())RINGS.push(p.id===myId?{x:myPos.x,y:myPos.y,r:myRing}:{x:p.x,y:p.y,r:5.5});
   if(!ps.has(myId))RINGS.push({x:myPos.x,y:myPos.y,r:myRing});
@@ -1806,11 +1884,11 @@ function frame(now){
     else if(it[1]===2)drawMonster(it[2],now);
     else if(it[1]===3){
       const p=it[2],a=animFor('p'+p.id,p.x,p.y);
-      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:p.cls,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,wd:p.wd,ad:p.ad,kit:p.kit,swing:p.sw>=0?Math.min(1,p.sw/170):0,seed:p.id});
+      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:p.cls,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,wd:p.wd,ad:p.ad,look:p.look,swing:p.sw>=0?Math.min(1,p.sw/170):0,seed:p.id});
     }else if(meRaw){
       const a=animFor('me',myPos.x,myPos.y);
       const swingT=mySwing&&now-mySwing<220?clamp((now-mySwing)/170,0,1):0;
-      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,wd:S.me.wd,ad:S.me.ad,kit:S.me.kit,swing:swingT,seed:myId});
+      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,wd:S.me.wd,ad:S.me.ad,look:LOOK_OF[S.me.cls],swing:swingT,seed:myId});
     }
   }
   // arrows and sling-stones in flight

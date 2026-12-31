@@ -94,11 +94,15 @@ test('a hero carries a ring of light — and no hero’s light is stronger for a
   assert.equal(D.isLitAt(14, 50), true, 'four tiles out is lit');
   assert.equal(D.isLitAt(17, 50), false, 'seven tiles out is dark');
   assert.equal(D.isLitAt(10, 58), false, 'the ring ends well before eight tiles');
-  // The one sparing widening: a Star-reader's kit, a tool — not a rank.
-  p.kit = 'star-reader';
-  assert.equal(D.isLitAt(16, 50), true, 'a Star-reader sees a little farther (5.5 tiles out)');
-  p.kit = null;
-  assert.equal(D.isLitAt(16, 50), false, 'and without the kit, not');
+  // The one sparing widening: the Star-Sight boon's ring, a tool —
+  // not a rank. (It was the Star-reader kit's tool before the
+  // redesign folded the kits into their classes.)
+  p.boons = ['star-sight'];
+  p.fx = handle.internals.fxOf(p);
+  assert.equal(D.isLitAt(16, 50), true, 'a Star-Sight bearer sees a little farther (5.5 tiles out)');
+  p.boons = [];
+  p.fx = handle.internals.fxOf(p);
+  assert.equal(D.isLitAt(16, 50), false, 'and without the boon, not');
   conn.ws.close();
 });
 
@@ -317,7 +321,7 @@ test('the Stone of the Promise: words only, nothing attached', async (t) => {
   conn.ws.close();
 });
 
-test('the wire carries the new faces: kit, armor, and monster variants', async (t) => {
+test('the wire carries the new faces: class look, armor, and monster variants', async (t) => {
   const { handle, base, wsBase } = await startTestServer(DARK_OFF);
   t.after(() => handle.close());
   freezeAll(handle);
@@ -327,10 +331,9 @@ test('the wire carries the new faces: kit, armor, and monster variants', async (
     if (m.alpha) assert.equal(m.variant, m.kind === 3 ? 1 : 2, 'alphas wear the grandest build');
   }
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Thornward', 'warden');
-  p.kit = 'thorns';
   await waitFor(() => { const s = lastState(conn); return s && s.ps.some((e) => e[0] === p.id && e.length >= 13); });
   const mine = lastState(conn).ps.find((e) => e[0] === p.id);
-  assert.equal(mine[11], 2, 'kit index on the wire (thorns)');
+  assert.equal(mine[11], 2, 'the wardrobe key on the wire is the class index (warden) — looks follow the class');
   assert.equal(mine[12], 0, 'armor index on the wire (cloth coat)');
   p.x = 40.5; p.y = 7.5; // into the Warrens, where goblins stand in his light
   await waitFor(() => { const s = lastState(conn); return s && s.ms.length > 0; });
