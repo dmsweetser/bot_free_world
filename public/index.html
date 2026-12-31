@@ -999,7 +999,12 @@ function pRect(g,x,y,w,h,col){pFill(g,col,()=>g.rect(x,y,w,h))}
 function pLine(g,x1,y1,x2,y2,col,w){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke()}
 
 function grassSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(100+v*7);
-  g.fillStyle=['#335832','#365a34','#385c36','#3b5f38','#3e613a','#40643c','#42663e','#446940','#466b42','#486e44'][v];g.fillRect(0,0,TS,TS);
+  // The ten bases once ran dark-to-light end to end, and the
+  // per-tile hash dealt them out like a quilt — alternating
+  // near-black and near-lime squares (the loop's screenshots,
+  // Dec 31). The band is narrower now: variety in the flecks and
+  // flowers, one country in the ground.
+  g.fillStyle=['#375a35','#385c37','#3a5e39','#3c603b','#3e623d','#40643f','#426641','#446843','#466a45','#486c47'][v];g.fillRect(0,0,TS,TS);
   // paper grass: little cut triangles and flat flecks, nothing blended
   for(let i=0;i<22;i++){const x=6+r()*84,y=20+r()*70;g.fillStyle=PAL.grass[(r()*4)|0];g.beginPath();g.moveTo(x-3,y);g.lineTo(x,y-6-r()*5);g.lineTo(x+3,y);g.closePath();g.fill()}
   for(let i=0;i<7;i++){g.fillStyle=PAL.grass[(r()*4)|0];g.beginPath();g.arc(r()*TS,r()*TS,2+r()*2.4,0,7);g.fill()}
@@ -1009,8 +1014,8 @@ function grassSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(100+v*7);
       g.fillStyle=col;for(const[dx,dy]of[[-2.6,0],[2.6,0],[0,-2.6],[0,2.6]]){g.beginPath();g.arc(x+dx,y+dy,2,0,7);g.fill()}
       g.fillStyle='#ffb63e';g.beginPath();g.arc(x,y,1.5,0,7);g.fill()}
   }
-  if(v===7||v===9){ // moss patches, deep and damp — flat dark paper
-    for(let i=0;i<4;i++)pEll(g,r()*TS,r()*TS,9+r()*13,5+r()*8,'#284430');
+  if(v===7||v===9){ // moss patches, deep and damp — flat dark paper (softened with the bases, so a moss tile is a mood, not a hole)
+    for(let i=0;i<4;i++)pEll(g,r()*TS,r()*TS,9+r()*13,5+r()*8,'#2f4d33');
   }
   return c}
 function dirtSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(300+v*11);
