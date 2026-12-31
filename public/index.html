@@ -42,8 +42,8 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 /* ---- the game shell ---- */
 #game{position:fixed;inset:0;overflow:hidden;background:#20331c}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-#grade{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(255,176,84,.08),rgba(0,0,0,0) 34%,rgba(10,16,48,.10))}
-#vig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(22,14,2,.42) 100%)}
+#grade{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(255,176,84,.10),rgba(0,0,0,0) 34%,rgba(10,16,48,.15))}
+#vig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(22,14,2,.48) 100%)}
 .panelbox{background:rgba(14,22,12,.78);border:1px solid rgba(255,255,255,.16);border-radius:10px;backdrop-filter:blur(2px)}
 #hud{position:absolute;top:10px;left:10px;z-index:5;padding:7px 10px;pointer-events:none;font-size:12.5px;max-width:47vw}
 .hearts{position:relative;font-size:15px;letter-spacing:2px;line-height:1.1;color:rgba(255,255,255,.22);white-space:nowrap}
@@ -2003,7 +2003,8 @@ if(m.name){ // the alpha's name, in gold, above the bar
 }
 }
 let particles=[];
-function initParticles(){particles=[];for(let i=0;i<30;i++)particles.push({x:Math.random()*MW,y:Math.random()*MH,ph:Math.random()*7,s:0.6+Math.random()*0.8,leaf:i%3===0})}
+function initParticles(){particles=[];for(let i=0;i<55;i++)particles.push({x:Math.random()*MW,y:Math.random()*MH,ph:Math.random()*7,s:0.6+Math.random()*0.8,leaf:i%3===0,fire:i>=37})}
+let veilC=null,veilS=null,veilG=null,veilSG=null; // the Darkness veil's softening canvases (Inc 3)
 initParticles();
 let lastFrame=0;
 function frame(now){
@@ -2085,18 +2086,57 @@ function frame(now){
     if(pr[2]===1){dot(sx,sy,2.4,'#9a9a92')}
     else{cx.strokeStyle='#d8c9a3';cx.lineWidth=2;cx.beginPath();cx.moveTo(sx-3,sy+3);cx.lineTo(sx+3,sy-3);cx.stroke();dot(sx+3,sy-3,1.6,'#5a4632')}
   }
-  // the Darkness itself: remembered country dim, unseen country black
+  // the Darkness itself: remembered country dim, unseen country
+  // black. The veil between lit and remembered now falls off in a
+  // curve instead of a staircase: the remembered tiles are painted
+  // to a tile-sized canvas, shrunk once (canvas smoothing does the
+  // blur), and laid back large. Only the veil is softened — a tile
+  // the server calls unseen is stamped solid #04050a afterwards, on
+  // top, exactly as before: the falloff interpolates only between
+  // shades already revealed, never into the dark.
+  const vw2=x1-x0+1,vh2=y1-y0+1;
+  if(!veilC||veilC.width!==vw2||veilC.height!==vh2){
+    veilC=mkC(vw2,vh2);veilG=veilC.getContext('2d');
+    veilS=mkC(Math.max(1,Math.round(vw2/2)),Math.max(1,Math.round(vh2/2)));veilSG=veilS.getContext('2d');
+  }
+  veilG.clearRect(0,0,vw2,vh2);veilG.fillStyle='rgba(9,11,26,0.55)';
+  const darkTiles=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const s=shadeAt(x,y);
     if(s===2){markSeenC(x,y);continue}
-    cx.fillStyle=s===1?'rgba(9,11,26,0.55)':'#04050a';
-    cx.fillRect((x-camX)*TILE,(y-camY)*TILE,TILE,TILE);
+    if(s===1)veilG.fillRect(x-x0,y-y0,1,1);else darkTiles.push(x,y);
   }
-  // the warmth a hero carries, pooled on the ground
-  if(myPos){const gx=(myPos.x-camX)*TILE,gy=(myPos.y+0.2-camY)*TILE;
-    const gr2=cx.createRadialGradient(gx,gy,TILE*0.5,gx,gy,TILE*4.4);
-    gr2.addColorStop(0,'rgba(255,196,100,0.10)');gr2.addColorStop(1,'rgba(255,196,100,0)');
-    cx.fillStyle=gr2;cx.fillRect(gx-TILE*4.4,gy-TILE*4.4,TILE*8.8,TILE*8.8)}
+  veilSG.imageSmoothingEnabled=true;veilSG.clearRect(0,0,veilS.width,veilS.height);
+  veilSG.drawImage(veilC,0,0,vw2,vh2,0,0,veilS.width,veilS.height);
+  cx.imageSmoothingEnabled=true;
+  cx.drawImage(veilS,(x0-camX)*TILE,(y0-camY)*TILE,vw2*TILE,vh2*TILE);
+  cx.imageSmoothingEnabled=false;
+  cx.fillStyle='#04050a';
+  for(let i=0;i<darkTiles.length;i+=2)cx.fillRect((darkTiles[i]-camX)*TILE,(darkTiles[i+1]-camY)*TILE,TILE,TILE);
+  // Warmth, pooled on the ground: every hero carries a pool in
+  // their ring, and the kept places glow — chest, board, chapel,
+  // towers, the Stone, and a tended wild lamp. A pool is drawn only
+  // where the ground is already lit (shadeAt says so): light
+  // decorates the truth, it never extends it.
+  const pool=(wx,wy,r,a)=>{const gx=(wx-camX)*TILE,gy=(wy-camY)*TILE;
+    const gr2=cx.createRadialGradient(gx,gy,TILE*0.4,gx,gy,r);
+    gr2.addColorStop(0,`rgba(255,196,100,${a})`);gr2.addColorStop(1,'rgba(255,196,100,0)');
+    cx.fillStyle=gr2;cx.fillRect(gx-r,gy-r,r*2,r*2)};
+  for(const p of ps.values()){if(p.id!==myId)pool(p.x,p.y+0.2,TILE*4.4,0.09)}
+  if(myPos)pool(myPos.x,myPos.y+0.2,TILE*4.4,0.10);
+  for(const o of OBJL){
+    if(![0,1,2,3,4,7].includes(o[0]))continue;
+    if(o[1]<x0-2||o[1]>x1+2||o[2]<y0-2||o[2]>y1+2)continue;
+    if(shadeAt(o[1],o[2])!==2)continue;
+    pool(o[1]+0.5,o[2]+0.5,TILE*2.3,0.16);
+  }
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(grid[y*MW+x]==='P'&&shadeAt(x,y)===2)pool(x+0.5,y+0.5,TILE*2.3,0.16);
+  for(const w of S.wp||[]){
+    if(!(w[4]&1))continue; // a wild lamp glows only while it is tended
+    if(w[0]<x0-2||w[0]>x1+2||w[1]<y0-2||w[1]>y1+2)continue;
+    if(shadeAt(w[0],w[1])!==2)continue;
+    pool(w[0]+0.5,w[1]+0.5,TILE*2.6,0.17);
+  }
   // nameplates
   cx.textAlign='center';
   const plate=(x,y,name,lv,hp)=>{
@@ -2118,7 +2158,12 @@ function frame(now){
     const psh=shadeAt(Math.floor(pt.x),Math.floor(pt.y));
     if(psh===0)continue; // no leaf drifts through country no one can see
     const sx=(pt.x-camX)*TILE,sy=(pt.y-camY)*TILE+Math.sin(now*0.002+pt.ph)*3;
-    if(pt.leaf){cx.save();cx.translate(sx,sy);cx.rotate(now*0.001*pt.s+pt.ph);ell(0,0,3.2*pt.s,1.7*pt.s,0,'rgba(214,178,84,0.55)');cx.restore()}
+    if(pt.fire){ // fireflies keep to the remembered country: motes in the dim, never in the unseen
+      if(psh!==1)continue;
+      const tw=0.5+0.5*Math.sin(now*0.003+pt.ph*3);
+      dot(sx,sy,3.2,`rgba(190,230,120,${0.10*tw})`);dot(sx,sy,1.5,`rgba(215,245,150,${0.35+0.5*tw})`);
+    }
+    else if(pt.leaf){cx.save();cx.translate(sx,sy);cx.rotate(now*0.001*pt.s+pt.ph);ell(0,0,3.2*pt.s,1.7*pt.s,0,'rgba(214,178,84,0.55)');cx.restore()}
     else{dot(sx,sy,1.3*pt.s,'rgba(255,240,190,0.5)')}
   }
 }
