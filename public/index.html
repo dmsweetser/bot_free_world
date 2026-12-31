@@ -663,31 +663,61 @@ function hash(x,y){let h=Math.imul(x+913,374761393)^Math.imul(y+517,668265263);h
 function rng(seed){let a=(seed>>>0)||1;return()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296}}
 const spr={};let waterTiles=new Map();
 function speck(g,r,n,cols,rmax){for(let i=0;i<n;i++){g.fillStyle=cols[(r()*cols.length)|0];g.globalAlpha=0.12+r()*0.25;const s=1+r()*rmax;g.fillRect(r()*TS,r()*TS,s,s)}g.globalAlpha=1}
+// One shelf of tones for every painter — the era discipline: a tight,
+// earthy palette, with the heat reserved for gold, fruit and blood.
+const PAL={grass:['#6fa34c','#4c7a33','#86b95e','#3c6429'],leaf:['#2c5a27','#386e30','#4c8a3d'],dirt:['#8a6a3e','#b8935c','#77572f','#c2a06b'],wood:['#6b4a2a','#54381e','#8a5a2e','#a8834f'],stone:['#7e868d','#8f979e','#aeb6bd','#6d757c'],bone:'#efe8d2',gold:'#ffd23e',blood:'#c8402e'};
 function grassSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(100+v*7);
   g.fillStyle=`hsl(${96+v*2},38%,${33.5+v*0.5}%)`;g.fillRect(0,0,TS,TS);
   for(let i=0;i<5;i++){g.fillStyle='rgba(30,60,20,0.10)';g.beginPath();g.ellipse(r()*TS,r()*TS,10+r()*22,6+r()*14,r()*3,0,7);g.fill()}
-  speck(g,r,300,['#6fa34c','#4c7a33','#86b95e','#3c6429'],2.4);
+  speck(g,r,300,PAL.grass,2.4);
   g.strokeStyle='rgba(38,74,28,0.5)';g.lineWidth=1.4;
   for(let i=0;i<26;i++){const x=r()*TS,y=TS-r()*TS*0.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+(r()*4-2),y-4-r()*5);g.stroke()}
+  if(v>=6){ // meadow variants: a scatter of tiny field flowers
+    const fc=['#ffe9a8','#ffffff','#e8a2c0','#ffd23e'];
+    for(let i=0;i<12;i++){g.fillStyle=fc[(r()*4)|0];g.globalAlpha=0.55+r()*0.4;g.beginPath();g.arc(r()*TS,TS*0.25+r()*TS*0.7,1.1+r()*0.9,0,7);g.fill()}
+    g.globalAlpha=1;
+  }
+  if(v===7||v===9){ // moss patches, deep and damp
+    for(let i=0;i<4;i++){g.fillStyle='rgba(22,44,15,0.20)';g.beginPath();g.ellipse(r()*TS,r()*TS,8+r()*14,5+r()*9,r()*3,0,7);g.fill()}
+  }
   return c}
 function dirtSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(300+v*11);
   g.fillStyle=`hsl(33,36%,${47+v*2}%)`;g.fillRect(0,0,TS,TS);
-  speck(g,r,240,['#8a6a3e','#b8935c','#77572f','#c2a06b'],3);
+  speck(g,r,240,PAL.dirt,3);
   for(let i=0;i<7;i++){g.fillStyle='rgba(90,70,45,0.35)';g.beginPath();g.ellipse(r()*TS,r()*TS,3+r()*5,2+r()*3,0,0,7);g.fill()}
+  if(v>=3){ // a pebble bed, washed down from the hills
+    for(let i=0;i<9;i++){const x=r()*TS,y=r()*TS;g.fillStyle='#8f979e';g.beginPath();g.ellipse(x,y,2.6+r()*3.4,1.8+r()*2.2,r()*3,0,7);g.fill();g.fillStyle='rgba(255,255,255,0.20)';g.beginPath();g.ellipse(x-1,y-1,1.2+r()*1.4,0.8+r()*1,0,0,7);g.fill()}
+  }
+  if(v===4){ // cracked dry earth
+    g.strokeStyle='rgba(70,50,26,0.5)';g.lineWidth=1.3;
+    for(let i=0;i<3;i++){let x=r()*TS,y=r()*TS;g.beginPath();g.moveTo(x,y);for(let j=0;j<4;j++){x+=(r()*16-8);y+=(r()*16-8);g.lineTo(x,y)}g.stroke()}
+  }
   return c}
 function forestSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(500+v*13);
   g.fillStyle=`hsl(110,34%,${19+v}%)`;g.fillRect(0,0,TS,TS);
   speck(g,r,320,['#1d3315','#35512a','#40602f','#16260f'],2.6);
   for(let i=0;i<3;i++){g.fillStyle='rgba(190,220,150,0.20)';g.beginPath();g.arc(r()*TS,r()*TS,1.6,0,7);g.fill()}
+  if(v>=3){ // leaf litter: last autumn, still on the floor
+    speck(g,r,110,PAL.dirt,2.2);
+    g.strokeStyle='rgba(90,70,45,0.45)';g.lineWidth=1.4;
+    for(let i=0;i<4;i++){const x=r()*TS,y=r()*TS;g.beginPath();g.moveTo(x,y);g.lineTo(x+6+r()*10,y+(r()*4-2));g.stroke()}
+  }
   return c}
 function hollowSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(700+v*17);
   g.fillStyle=`hsl(36,10%,${46+v*2}%)`;g.fillRect(0,0,TS,TS);
   speck(g,r,200,['#6d6455','#8d8474','#5d5546','#9c9484'],3);
   for(let i=0;i<6;i++){g.fillStyle='#8f8f8c';g.beginPath();g.ellipse(r()*TS,r()*TS,4+r()*7,3+r()*4,r()*3,0,7);g.fill();g.fillStyle='rgba(255,255,255,0.18)';g.beginPath();g.ellipse(r()*TS,r()*TS,2+r()*3,1.4+r()*2,0,0,7);g.fill()}
+  if(v===3){ // the high hollow: stone split by frost
+    g.strokeStyle='rgba(40,36,30,0.55)';g.lineWidth=1.5;
+    for(let i=0;i<3;i++){let x=r()*TS,y=r()*TS;g.beginPath();g.moveTo(x,y);for(let j=0;j<3;j++){x+=(r()*20-10);y+=(r()*14-4);g.lineTo(x,y)}g.stroke()}
+    speck(g,r,60,['#5d5546','#9c9484'],2);
+  }
   return c}
 function plotSprite(v){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(900+v*19);
   g.fillStyle='#6e5136';g.fillRect(0,0,TS,TS);
-  for(let y=8;y<TS;y+=16){g.fillStyle='#593d24';g.fillRect(0,y,TS,6);g.fillStyle='#7d5c39';g.fillRect(0,y+6,TS,3)}
+  if(v===2){ // some gardeners run their furrows the other way
+    for(let x=8;x<TS;x+=16){g.fillStyle='#593d24';g.fillRect(x,0,6,TS);g.fillStyle='#7d5c39';g.fillRect(x+6,0,3,TS)}
+  }else for(let y=8;y<TS;y+=16){g.fillStyle='#593d24';g.fillRect(0,y,TS,6);g.fillStyle='#7d5c39';g.fillRect(0,y+6,TS,3)}
   speck(g,r,120,['#5d422a','#7d5c39','#4e3520'],2.4);
   return c}
 function waterBase(g,r){
@@ -729,7 +759,7 @@ function trunk(g,x,y0,y1,w){
 }
 function treeSprite(v){const c=mkC(TS,144),g=c.getContext('2d'),r=rng(1200+v*23);
   trunk(g,TS/2,84,142,15);
-  canopy(g,TS/2+(v?5:-4),46,40,'#2c5a27','#386e30','#4c8a3d',r);
+  canopy(g,TS/2+(v?5:-4),46,40,PAL.leaf[0],PAL.leaf[1],PAL.leaf[2],r);
   return c}
 function orchardSprite(){const c=mkC(TS,144),g=c.getContext('2d'),r=rng(1500);
   trunk(g,TS/2,88,142,12);
@@ -801,9 +831,9 @@ function barnRoofSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(3600);
   return c}
 function bushSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(3900);
   g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(TS/2,TS-8,34,7,0,0,7);g.fill();
-  canopy(g,TS/2,58,30,'#2c5a27','#386e30','#4c8a3d',r);
-  canopy(g,TS/2-20,68,20,'#2c5a27','#386e30','#4c8a3d',r);
-  canopy(g,TS/2+21,68,19,'#2c5a27','#386e30','#4c8a3d',r);
+  canopy(g,TS/2,58,30,PAL.leaf[0],PAL.leaf[1],PAL.leaf[2],r);
+  canopy(g,TS/2-20,68,20,PAL.leaf[0],PAL.leaf[1],PAL.leaf[2],r);
+  canopy(g,TS/2+21,68,19,PAL.leaf[0],PAL.leaf[1],PAL.leaf[2],r);
   return c}
 function oakSprite(){const c=mkC(TS,144),g=c.getContext('2d'),r=rng(4200);
   trunk(g,TS/2,80,142,21);
@@ -906,13 +936,13 @@ function lairSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(7500);
   g.fillStyle='#e8e2cc';g.beginPath();g.arc(19,89,2.2,0,7);g.arc(31,81,2.2,0,7);g.arc(75,91,2.2,0,7);g.arc(65,83,2.2,0,7);g.fill();
   return c}
 function buildSprites(){
-  spr.grass=[0,1,2,3,4,5].map(grassSprite);
+  spr.grass=[0,1,2,3,4,5,6,7,8,9].map(grassSprite);
   spr.coppice=coppiceSprite();
   spr.lair=lairSprite();
-  spr.dirt=[0,1,2].map(dirtSprite);
-  spr.forest=[0,1,2].map(forestSprite);
-  spr.hollow=[0,1,2].map(hollowSprite);
-  spr.plot=[plotSprite(0),plotSprite(1)];
+  spr.dirt=[0,1,2,3,4].map(dirtSprite);
+  spr.forest=[0,1,2,3,4].map(forestSprite);
+  spr.hollow=[0,1,2,3].map(hollowSprite);
+  spr.plot=[plotSprite(0),plotSprite(1),plotSprite(2)];
   const wc=mkC(TS,TS);waterBase(wc.getContext('2d'),rng(5));spr.water=wc;
   spr.bridge=bridgeSprite();
   spr.chest=chestSprite();
@@ -1100,18 +1130,69 @@ function animFor(key,x,y){
   return a;
 }
 function shadow(sx,sy,rx,ry){ell(sx,sy,rx,ry,0,'rgba(10,16,6,0.30)')}
+// Floor families, and the ground's two unifying passes: a field tone
+// shared across a 4x4 patch of country (the mottle), and neighbor-
+// aware edges — so ground blends the way a painted map does instead
+// of cutting at every tile line. All of it keys off hash/rng seeds:
+// every player sees the same Vale, every frame the same Vale.
+const FAM={d:'d',f:'f',h:'h',G:'h',p:'p','~':'w','=':'w'};
+const famOf=c=>FAM[c]||'g';
+const MOTT={g:['#7fae56','#59853a','#8fae4e'],f:['#223d18','#16260f','#2c4a24'],d:['#c2a06b','#a8834f','#8a6a3e'],h:['#8d8474','#6d6455','#9c9484']};
+function drawEdges(x,y,px,py){
+  const me=famOf(grid[y*MW+x]);if(me==='w')return;
+  const fams=[y>0?famOf(grid[(y-1)*MW+x]):me,
+    x<MW-1?famOf(grid[y*MW+x+1]):me,
+    y<MH-1?famOf(grid[(y+1)*MW+x]):me,
+    x>0?famOf(grid[y*MW+x-1]):me];
+  if(fams[0]===me&&fams[1]===me&&fams[2]===me&&fams[3]===me)return;
+  const r=rng(((x*73856093)^(y*19349663)^0x9e3779b9)>>>0);
+  for(let side=0;side<4;side++)if(fams[side]!==me)edgeSide(px,py,side,me,fams[side],r);
+}
+function edgeSide(px,py,side,me,th,r){
+  const T=TILE;
+  const pt=t=>side===0?[px+t*T,py]:side===2?[px+t*T,py+T]:side===1?[px+T,py+t*T]:[px,py+t*T];
+  const ix=side===1?-1:side===3?1:0,iy=side===0?1:side===2?-1:0;
+  const band=(dep,col)=>{cx.fillStyle=col;
+    if(side===0)cx.fillRect(px,py,T,dep);else if(side===2)cx.fillRect(px,py+T-dep,T,dep);
+    else if(side===1)cx.fillRect(px+T-dep,py,dep,T);else cx.fillRect(px,py,dep,T)};
+  const fleck=(n,col,rr)=>{for(let i=0;i<n;i++){const[ex,ey]=pt(0.06+r()*0.88);dot(ex+ix*(2+r()*5),ey+iy*(2+r()*5),rr,col)}};
+  if(th==='w'){band(6,'rgba(22,32,28,0.30)');band(2,'rgba(16,24,20,0.35)');return} // the wet darkening where land meets water
+  if(th==='g'){
+    if(me==='f'){fleck(6,'rgba(150,190,100,0.35)',1.7);return} // meadow light caught at the forest's hem
+    cx.strokeStyle=me==='h'?'rgba(96,116,74,0.55)':'rgba(58,98,38,0.62)';cx.lineWidth=1.7; // grass fingers into its neighbour
+    for(let i=0;i<10;i++){const[ex,ey]=pt(0.06+r()*0.88),len=6+r()*9,j=(r()*5-2.5);
+      cx.beginPath();cx.moveTo(ex,ey);cx.lineTo(ex+ix*len+j*(iy!==0?1:0),ey+iy*len+j*(ix!==0?1:0));cx.stroke()}
+    return;
+  }
+  if(th==='f'){
+    if(me==='g'){band(12,'rgba(20,36,13,0.27)');band(5,'rgba(20,36,13,0.22)')} // the wood's shade, spilling out
+    fleck(5,'rgba(138,106,62,0.4)',1.8);return; // leaf litter drifts across the line
+  }
+  if(th==='d'){
+    if(me==='g'||me==='f'){ // the path's dust, scuffed onto green
+      for(let i=0;i<6;i++){const[ex,ey]=pt(0.08+r()*0.84);ell(ex,ey,8,3.4,side%2?Math.PI/2:0,'rgba(168,131,79,0.38)')}
+    }else fleck(6,'rgba(168,131,79,0.38)',1.8);
+    return;
+  }
+  if(th==='h'){fleck(6,'rgba(141,132,116,0.42)',1.8);return} // stone dust from the high country
+  if(th==='p'){fleck(6,'rgba(110,81,54,0.42)',1.9);return} // turned soil at the garden's edge
+}
 function drawFloor(x,y,now){
   const c=grid[y*MW+x],px=(x-camX)*TILE,py=(y-camY)*TILE,h=hash(x,y);
   let s;
-  if(c==='d')s=spr.dirt[(h*3)|0];
-  else if(c==='f')s=spr.forest[(h*3)|0];
-  else if(c==='h'||c==='G')s=spr.hollow[(h*3)|0];
-  else if(c==='p')s=spr.plot[(h*2)|0];
+  if(c==='d')s=spr.dirt[(h*5)|0];
+  else if(c==='f')s=spr.forest[(h*5)|0];
+  else if(c==='h'||c==='G')s=spr.hollow[(h*4)|0];
+  else if(c==='p')s=spr.plot[(h*3)|0];
   else if(c==='~')s=waterTiles.get(x+','+y)||spr.water;
   else if(c==='=')s=spr.bridge;
-  else if(c==='T'||c==='o')s=(x<24&&y>40)?spr.forest[(h*3)|0]:spr.grass[(h*6)|0];
-  else s=spr.grass[(h*6)|0];
+  else if(c==='T'||c==='o')s=(x<24&&y>40)?spr.forest[(h*5)|0]:spr.grass[(h*10)|0];
+  else s=spr.grass[(h*10)|0];
   cx.drawImage(s,px,py,TILE,TILE);
+  // the large-scale mottle: one tone across a 4x4 patch of country
+  const mf=famOf(c);
+  if(MOTT[mf]){const mh=hash(x>>2,y>>2);cx.globalAlpha=0.05+((mh*7)%1)*0.05;cx.fillStyle=MOTT[mf][(mh*3)|0];cx.fillRect(px,py,TILE,TILE);cx.globalAlpha=1}
+  drawEdges(x,y,px,py);
   if(c==='y'){
     cx.drawImage(spr.coppice,px,py,TILE,TILE);
     if(fgReady.has(x+','+y)){ // pale cut ends: shafts ready to take

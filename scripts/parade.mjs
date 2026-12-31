@@ -181,6 +181,26 @@ try {
   await sleep(120);
   await page.screenshot({ path: path.join(shots, prefix + 'terrain.png') });
 
+  // ---------- Sheet 6: the boundary strip (final phase, Inc 1) ----------
+  await paint(() => {
+    TILE = 96;
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.fillStyle = '#04050a'; cx.fillRect(0, 0, 1560, 1060);
+    // a synthetic country of boundary pairs, drawn by the real
+    // drawFloor: grass|dirt, grass|forest, dirt|hollow, grass|plot,
+    // grass|water — flipped halfway down so the edges run both ways
+    const top = ['.', 'd', '.', '.', 'f', '.', 'd', 'h', '.', '.', 'p', '.', '.', '~'];
+    const bot = ['d', '.', '.', 'f', '.', '.', 'h', 'd', '.', 'p', '.', '.', '~', '.'];
+    MW = 14; MH = 6;
+    const rows = [];
+    for (let y = 0; y < 6; y++) rows.push((y < 3 ? top : bot).join(''));
+    grid = rows.join('');
+    camX = 0; camY = 0;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawFloor(x, y, performance.now());
+  });
+  await sleep(120);
+  await page.screenshot({ path: path.join(shots, prefix + 'boundaries.png') });
+
   if (errors.length) { console.error('PAGE ERRORS:', errors.join(' | ')); process.exitCode = 1; }
   console.log('parade sheets written with prefix', JSON.stringify(prefix));
 } finally {
