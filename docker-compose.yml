@@ -1,0 +1,19 @@
+# Bot-Free World — one service, one process, one named volume for the
+# SQLite database. Copy .env.example to .env first (no secrets exist in
+# this system; .env carries only deployment facts like the public
+# origin and the author's credential ID).
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      PORT: "3000"
+      DB_PATH: /data/bot_free_world.db
+    ports:
+      - "3000:3000"
+    volumes:
+      - botfree-data:/data
+    restart: unless-stopped
+
+volumes:
+  botfree-data:

@@ -1,0 +1,251 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot-Free World — the Vale</title>
+<style>
+body{margin:0;background:#17251a;color:#e8e4d8;font:14px/1.45 system-ui,sans-serif}
+#wrap{max-width:980px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:4px 0}
+.small{font-size:12px;color:#b9bfae}
+#gate,#game{margin-top:10px}
+input,select,button{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-radius:6px;padding:6px 8px;font:inherit}
+button{cursor:pointer;background:#37503a}
+button:hover{background:#446549}
+button.on{background:#8a6d1f}
+#err{color:#ff9d8a;min-height:18px}
+#flex{display:flex;gap:12px;flex-wrap:wrap}
+canvas{background:#3f7a34;border:2px solid #4a5d43;border-radius:6px;max-width:100%;height:auto}
+#side{flex:1;min-width:230px}
+.bar{height:10px;background:#40282a;border-radius:5px;overflow:hidden}
+.bar>i{display:block;height:100%;background:#7fc95e}
+#lb div{display:flex;justify-content:space-between}
+#note{min-height:20px;color:#ffd23e}
+#board{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:9}
+#boardCard{background:#22301f;border:1px solid #6b7d55;border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto}
+.ad{border:1px solid #55663f;border-radius:8px;padding:8px;margin:8px 0;background:#2b3d24}
+.ad b{color:#ffd23e;font-size:11px;letter-spacing:.06em}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+</style>
+<div id="wrap">
+<h1>Bot-Free World — the Vale</h1>
+<div class="small">A small vale that remembers you. Entry — and staying — requires a passkey with user verification: a present human, or no one.</div>
+
+<div id="gate">
+  <div class="row">
+    <input id="nm" placeholder="Your name" maxlength="24" size="16">
+    <label class="small">Hue <input id="hue" type="range" min="0" max="359" value="120" style="width:90px;padding:0"></label>
+    <select id="cls">
+      <option value="wayfarer">Wayfarer — balanced, quicker steps</option>
+      <option value="lorekeeper">Lorekeeper — fragile, hardest-hitting</option>
+      <option value="warden">Warden — tanky, high HP and defense</option>
+      <option value="gardener">Gardener — modest, luckier gear drops</option>
+    </select>
+    <button id="reg">Create character &amp; passkey</button>
+    <button id="ent">Enter with my passkey</button>
+  </div>
+  <div id="err"></div>
+  <div class="small">New here? Create a character — your device will ask you to make a passkey (fingerprint, face, or PIN). Returning? Enter with the same passkey. There is no password and no other way in.</div>
+</div>
+
+<div id="game" hidden>
+  <div id="flex">
+    <canvas id="cv" width="640" height="640"></canvas>
+    <div id="side">
+      <div class="bar"><i id="hpf" style="width:100%"></i></div>
+      <div id="hud"></div>
+      <div id="note"></div>
+      <div class="row">
+        <button id="strike">Strike (Space)</button>
+        <button id="use">Use (E)</button>
+        <button id="boardBtn">Notice board</button>
+      </div>
+      <div class="small">Plant on your plot — seed in hand:</div>
+      <div class="row" id="seeds">
+        <button data-s="sapling" class="on">1 Sapling</button>
+        <button data-s="garden">2 Garden row</button>
+        <button data-s="flowers">3 Flowers</button>
+      </div>
+      <div class="row">
+        <input id="hname" placeholder="Name your home" maxlength="24" size="16">
+        <button id="hbtn">Set name</button>
+      </div>
+      <div id="proj" class="small"></div>
+      <h3 style="margin:10px 0 4px">Standing in the Vale</h3>
+      <div id="lb"></div>
+      <div class="small" style="margin-top:8px">Move: WASD / arrows · Strike: Space · Use: E · Claim a tilled plot with E, plant and tend it — it grows on real days while you are away. Water a neighbor's planting for kindness. The notice board stands at the green. Two standing stones east, past the bridge, open the troll's nook only for two together.</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="board"><div id="boardCard">
+  <h3 style="margin:2px 0">The Notice Board</h3>
+  <div class="small">Sponsored notices, text only. The game's author approves each one by hand before it appears here; sponsors settle with the author directly.</div>
+  <div id="ads"></div>
+  <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
+  <div id="admsg" class="small"></div>
+  <div class="row"><button id="adclose">Close</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+const e64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const d64=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
+const post=async(u,j)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(j)});const o=await r.json().catch(()=>({}));if(!r.ok)throw new Error(o.error||('HTTP '+r.status));return o};
+let ws=null,myId=0,grid='',PL=[],S=null,seed='sapling',ads=[],adIx=0,adTimer=null,myHome='';
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+const note=t=>{$('note').textContent=t};
+
+async function createKey(pk){pk.challenge=d64(pk.challenge);pk.user.id=d64(pk.user.id);const c=await navigator.credentials.create({publicKey:pk});return{id:e64(c.rawId),attestationObject:e64(c.response.attestationObject),clientDataJSON:e64(c.response.clientDataJSON)}}
+async function getKey(pk){pk.challenge=d64(pk.challenge);if(pk.allowCredentials)pk.allowCredentials=pk.allowCredentials.map(c=>({...c,id:d64(c.id)}));const a=await navigator.credentials.get({publicKey:pk});return{id:e64(a.rawId),authenticatorData:e64(a.response.authenticatorData),clientDataJSON:e64(a.response.clientDataJSON),signature:e64(a.response.signature)}}
+
+$('reg').onclick=async()=>{$('err').textContent='';try{
+  const st=await post('/auth/register/start',{name:$('nm').value,cls:$('cls').value,color:+$('hue').value});
+  const resp=await createKey(st.publicKey);
+  const fin=await post('/auth/register/finish',{session:st.session,response:resp});
+  localStorage.setItem('bfw',fin.credId);connect(fin.ticket);
+}catch(err){$('err').textContent=err.message}};
+$('ent').onclick=async()=>{$('err').textContent='';try{
+  const credId=localStorage.getItem('bfw');if(!credId)throw new Error('No passkey on this device yet — create a character first.');
+  const st=await post('/auth/enter/start',{credId});
+  const resp=await getKey(st.publicKey);
+  const fin=await post('/auth/enter/finish',{session:st.session,response:resp});
+  connect(fin.ticket);
+}catch(err){$('err').textContent=err.message}};
+
+function connect(ticket){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?ticket='+encodeURIComponent(ticket));
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
+    if(m.t==='w'){myId=m.id;grid=m.map;PL=m.pl||[];$('gate').hidden=true;$('game').hidden=false}
+    else if(m.t==='map'){grid=m.map}
+    else if(m.t==='s'){S=m;hud()}
+    else if(m.t==='note'){note(m.text)}
+    else if(m.t==='board'){openBoard(m.ads)}
+    else if(m.t==='admsg'){$('admsg').textContent=m.text}
+    else if(m.t==='pulse'){answerPulse(m)}
+  };
+  ws.onclose=()=>{note('You have left the Vale.')};
+}
+async function answerPulse(m){
+  note('The Vale asks: are you still here? Touch your passkey…');
+  try{
+    const credId=localStorage.getItem('bfw');
+    const a=await navigator.credentials.get({publicKey:{challenge:d64(m.challenge),rpId:location.hostname,allowCredentials:[{type:'public-key',id:d64(credId)}],userVerification:'required',timeout:30000}});
+    send({t:'pulse',pid:m.pid,auth:e64(a.response.authenticatorData),cdj:e64(a.response.clientDataJSON),sig:e64(a.response.signature)});
+    note('Presence confirmed. The Vale remembers you.');
+  }catch{note('The pulse went unanswered — you fade from the Vale.')}
+}
+
+// movement
+const keys={};let dir={x:0,y:0};
+const DIRS={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+function setSeed(s){seed=s;document.querySelectorAll('#seeds button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));send({t:'seed',pt:s})}
+document.querySelectorAll('#seeds button').forEach(b=>b.onclick=()=>setSeed(b.dataset.s));
+addEventListener('keydown',ev=>{
+  if(ev.target.tagName==='INPUT'||ev.target.tagName==='SELECT')return;
+  if(DIRS[ev.code]){keys[ev.code]=1;ev.preventDefault()}
+  else if(ev.code==='Space'){send({t:'hit'});ev.preventDefault()}
+  else if(ev.code==='KeyE'){send({t:'act'})}
+  else if(ev.code==='Digit1')setSeed('sapling');
+  else if(ev.code==='Digit2')setSeed('garden');
+  else if(ev.code==='Digit3')setSeed('flowers');
+  dir={x:0,y:0};for(const k in keys)if(DIRS[k]){dir.x+=DIRS[k][0];dir.y+=DIRS[k][1]}
+  dir.x=Math.sign(dir.x);dir.y=Math.sign(dir.y);
+});
+addEventListener('keyup',ev=>{delete keys[ev.code];dir={x:0,y:0};for(const k in keys)if(DIRS[k]){dir.x+=DIRS[k][0];dir.y+=DIRS[k][1]}dir.x=Math.sign(dir.x);dir.y=Math.sign(dir.y)});
+setInterval(()=>send({t:'mv',x:dir.x,y:dir.y}),120);
+$('strike').onclick=()=>send({t:'hit'});
+$('use').onclick=()=>send({t:'act'});
+$('boardBtn').onclick=()=>send({t:'board'});
+$('hbtn').onclick=()=>{send({t:'hname',text:$('hname').value});$('hname').value=''};
+
+// notice board panel
+function openBoard(list){ads=list||[];adIx=0;$('board').style.display='flex';drawAds();clearInterval(adTimer);if(ads.length>3)adTimer=setInterval(()=>{adIx=(adIx+3)%ads.length;drawAds()},8000)}
+function drawAds(){$('ads').innerHTML=ads.length?ads.slice(adIx,adIx+3).map(a=>`<div class="ad"><b>SPONSORED</b><br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):'<div class="small">No notices pinned just now.</div>'}
+$('adsub').onclick=()=>{const t=$('adt').value.trim();if(t){send({t:'ad',text:t});$('adt').value=''}};
+$('adclose').onclick=()=>{$('board').style.display='none';clearInterval(adTimer)};
+
+const WN=['Hedge Knife',"Huntsman's Blade",'Bright Sword','Star-forged Blade'];
+const AN=['Cloth Coat','Leather Jerkin','Ring-mail','Star-silver Mail'];
+const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
+function hud(){const me=S.me;if(!me)return;
+  $('hpf').style.width=Math.max(0,Math.round(me.hp/me.max*100))+'%';
+  const home=S.hs.find(h=>h[0]===me.plot);
+  myHome=home?home[2]:'';
+  $('hud').innerHTML=`HP ${me.hp}/${me.max} · Level ${me.lv} ${CN[me.cls]||me.cls}<br>`+
+  `Standing ${me.xp}/${me.xn} · Renown ${me.rn}<br>`+
+  `Weapon: ${WN[me.w]} · Armor: ${AN[me.a]}<br>`+
+  `Golden acorns: ${me.ac}<br>`+
+  (me.plot>=0?`Homestead: ${myHome?('“'+myHome+'”'):'claimed, unnamed'}`:'No homestead yet — stand on tilled soil, press E')+
+  (me.carry?'<br>Carrying a bundle to the barn site':'');
+  const pr=S.pr;
+  $('proj').textContent=pr.d?(`Harvest barn raised by: ${pr.by.join(', ')||'the Vale'}`):(`Village work — raise the harvest barn: ${pr.p} of ${pr.g} bundles`);
+  $('lb').innerHTML=S.lb.map(r=>`<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+}
+
+// rendering — everything is drawn; there are no assets.
+const cv=$('cv'),cx=cv.getContext('2d');
+const ST=[[50,11],[50,17]];
+function rect(x,y,w,h,c){cx.fillStyle=c;cx.fillRect(x,y,w,h)}
+function circ(x,y,r,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+function draw(){
+  requestAnimationFrame(draw);
+  if(!grid)return;
+  rect(0,0,640,640,'#3f7a34');
+  const ripe=new Set(S?S.or.map(a=>a[0]+','+a[1]):[]);
+  const owned=new Map(S?S.hs.map(h=>[h[0],h]):[]);
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const c=grid[y*64+x],px=x*10,py=y*10;
+    if(c==='d')rect(px,py,10,10,'#9a7b4f');
+    else if(c==='f')rect(px,py,10,10,'#24401f');
+    else if(c==='h')rect(px,py,10,10,'#8a7f6a');
+    else if(c==='p'){rect(px,py,10,10,'#6e5136');rect(px,py+3,10,1,'#593f27');rect(px,py+7,10,1,'#593f27')}
+    else if(c==='~'){rect(px,py,10,10,'#3a6ea5');rect(px+1,py+4,7,1,'#7fa8cf')}
+    else if(c==='='){rect(px,py,10,10,'#9b9b93');rect(px,py+3,10,1,'#7c7c74');rect(px,py+7,10,1,'#7c7c74')}
+    else if(c==='T'){rect(px+4,py+6,2,4,'#6b4a2a');circ(px+5,py+4,4.4,'#2c5a27')}
+    else if(c==='o'){rect(px+4,py+6,2,4,'#6b4a2a');circ(px+5,py+4,4.4,'#35702c');if(ripe.has(x+','+y))circ(px+5,py+4,1.6,'#ffd23e')}
+    else if(c==='H'){cx.fillStyle='#8f979e';cx.beginPath();cx.moveTo(px,py+10);cx.lineTo(px+5,py+1);cx.lineTo(px+10,py+10);cx.fill()}
+    else if(c==='B'){cx.fillStyle='#7a5c36';cx.beginPath();cx.arc(px+5,py+9,5,Math.PI,0);cx.fill();circ(px+5,py+7,2.4,'#3a2a16');circ(px+5.8,py+7,0.7,'#ffd23e')}
+    else if(c==='S'){const i=ST.findIndex(s=>s[0]===x&&s[1]===y);rect(px+2,py,6,10,S&&S.st[i]?'#ffd23e':'#a9a9a0')}
+    else if(c==='G'){if(S&&S.gt){rect(px,py,10,10,'#557f43');circ(px+5,py+5,1.6,'#fff3b0')}else{rect(px+1,py,3,10,'#5d5d55');rect(px+6,py,3,10,'#5d5d55')}}
+    else if(c==='M'){cx.fillStyle='#7d6a4d';cx.beginPath();cx.arc(px+5,py+10,5,Math.PI,0);cx.fill();rect(px+1,py+6,8,1,'#5d4c33')}
+    else if(c==='N'){rect(px,py,10,10,'#b09a72');rect(px,py,2,2,'#6b4a2a');rect(px+8,py,2,2,'#6b4a2a');rect(px,py+8,2,2,'#6b4a2a');rect(px+8,py+8,2,2,'#6b4a2a')}
+    else if(c==='n'){rect(px,py+3,10,7,'#8a4436');cx.fillStyle='#5d2f24';cx.beginPath();cx.moveTo(px-1,py+4);cx.lineTo(px+5,py);cx.lineTo(px+11,py+4);cx.fill();rect(px+4,py+6,2,4,'#3a2a16')}
+    else if(c==='P'){rect(px+1,py+4,2,6,'#6b4a2a');rect(px+7,py+4,2,6,'#6b4a2a');rect(px,py,10,5,'#8a6b42');rect(px+2,py+1,6,3,'#efe8d2')}
+  }
+  // plot borders + plantings
+  PL.forEach((a,i)=>{
+    const h=owned.get(i);
+    cx.strokeStyle=h?'rgba(255,210,62,.85)':'rgba(255,255,255,.30)';
+    cx.strokeRect(a[0]*10+.5,a[1]*10+.5,49,39);
+    if(h)for(const pl of h[3])plant(pl[0],pl[1],pl[2],pl[3]);
+  });
+  if(!S)return;
+  for(const m of S.ms)monster(m[0],m[1],m[2],m[3]);
+  for(const p of S.ps)avatar(p);
+}
+function plant(x,y,type,stage){const px=x*10,py=y*10;
+  if(stage===0){circ(px+3,py+6,1.1,'#4a3319');circ(px+7,py+5,1.1,'#4a3319')}
+  else if(stage===1){rect(px+3,py+4,1.6,5,'#69b44c');rect(px+6,py+3,1.6,6,'#69b44c')}
+  else if(type===0){rect(px+4,py+5,2,5,'#6b4a2a');circ(px+5,py+4,3.6,'#35702c')}
+  else if(type===1){rect(px+1,py+3,8,2,'#4e8a3a');rect(px+1,py+7,8,2,'#4e8a3a');circ(px+3,py+4,1,'#e8862e');circ(px+7,py+8,1,'#e8862e')}
+  else{circ(px+3,py+4,1.3,'#ff8fb3');circ(px+6,py+6,1.3,'#ffe066');circ(px+4,py+7,1.3,'#ffffff')}
+}
+function monster(kind,x,y,hp){const px=x*10,py=y*10;
+  if(kind===0){rect(px+2,py+3,6,6,'#4e9a3a');rect(px+1,py+2,2,2,'#4e9a3a');rect(px+7,py+2,2,2,'#4e9a3a');circ(px+3.8,py+5,0.8,'#101408');circ(px+6.2,py+5,0.8,'#101408')}
+  else if(kind===1){rect(px+1,py+4,7,4,'#8d8d94');rect(px+7,py+3,3,3,'#8d8d94');rect(px+2,py+8,1.6,2,'#6d6d74');rect(px+6,py+8,1.6,2,'#6d6d74')}
+  else if(kind===2){circ(px+5,py+5,3,'#2e2138');cx.strokeStyle='#2e2138';cx.beginPath();for(let i=0;i<4;i++){cx.moveTo(px+2,py+2+i*2);cx.lineTo(px,py+1+i*2);cx.moveTo(px+8,py+2+i*2);cx.lineTo(px+10,py+1+i*2)}cx.stroke();circ(px+4,py+4,0.7,'#ff5a4e');circ(px+6,py+4,0.7,'#ff5a4e')}
+  else{rect(px+1,py+1,8,9,'#6f7d5a');rect(px+2,py,6,3,'#7d8c66');circ(px+3.5,py+1.6,0.8,'#ffd23e');circ(px+6.5,py+1.6,0.8,'#ffd23e');rect(px+8,py+5,2,5,'#6b4a2a')}
+  if(hp<100){rect(px,py-2,10,1.6,'#40282a');rect(px,py-2,10*hp/100,1.6,'#c95e5e')}
+}
+function avatar(p){const[id,name,color,x,y,lv,hpp]=p,px=x*10,py=y*10;
+  circ(px+5,py+5,4,`hsl(${color},65%,55%)`);
+  if(id===myId){cx.strokeStyle='#fff';cx.beginPath();cx.arc(px+5,py+5,4.8,0,7);cx.stroke()}
+  cx.font='7px system-ui';cx.textAlign='center';
+  cx.fillStyle='#101408';cx.fillText(`${name} ${lv}`,px+5.4,py-2.4);
+  cx.fillStyle='#fff';cx.fillText(`${name} ${lv}`,px+5,py-2.8);
+  if(hpp<100){rect(px,py-1.6,10,1.4,'#40282a');rect(px,py-1.6,10*hpp/100,1.4,'#7fc95e')}
+}
+draw();
+</script>

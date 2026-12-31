@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot-Free World — Author console</title>
+<style>
+body{margin:0;background:#1d1d24;color:#e8e4d8;font:14px/1.5 system-ui,sans-serif}
+#wrap{max-width:760px;margin:0 auto;padding:16px}
+button{background:#37503a;color:#e8e4d8;border:1px solid #4a5d43;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+button.rej{background:#5a3230}
+.card{border:1px solid #55663f;border-radius:8px;padding:10px;margin:10px 0;background:#26262e}
+.small{font-size:12px;color:#b9bfae}
+#err{color:#ff9d8a}
+</style>
+<div id="wrap">
+<h1>Author console — notice board</h1>
+<p class="small">Sign in with the author's passkey (the credential listed in AUTHOR_CREDENTIAL_IDS). Players' passkeys will be turned away. Approving a notice runs it on the village board for 7 days. Rejected notices stay on record as rejected.</p>
+<button id="login">Sign in with passkey</button>
+<div id="err"></div>
+<div id="main" hidden>
+  <h2>Pending submissions</h2>
+  <div id="pending"></div>
+  <h2>Recent decisions</h2>
+  <div id="recent"></div>
+</div>
+</div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+const e64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const d64=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
+const post=async(u,j,token)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(j)});const o=await r.json().catch(()=>({}));if(!r.ok)throw new Error(o.error||('HTTP '+r.status));return o};
+let token=null;
+$('login').onclick=async()=>{$('err').textContent='';try{
+  const credId=localStorage.getItem('bfw');
+  if(!credId)throw new Error('No passkey found on this device — register your author character in the game first.');
+  const st=await post('/auth/author/start',{credId});
+  const pk=st.publicKey;pk.challenge=d64(pk.challenge);pk.allowCredentials=pk.allowCredentials.map(c=>({...c,id:d64(c.id)}));
+  const a=await navigator.credentials.get({publicKey:pk});
+  const fin=await post('/auth/author/finish',{session:st.session,response:{id:e64(a.rawId),authenticatorData:e64(a.response.authenticatorData),clientDataJSON:e64(a.response.clientDataJSON),signature:e64(a.response.signature)}});
+  token=fin.token;$('main').hidden=false;$('login').hidden=true;refresh();
+}catch(err){$('err').textContent=err.message}};
+async function refresh(){
+  const r=await fetch('/author/api/list',{headers:{Authorization:'Bearer '+token}});
+  const o=await r.json();
+  $('pending').innerHTML=o.pending.length?o.pending.map(a=>`<div class="card"><div>${a.text}</div><div class="small">— ${a.by}</div><button onclick="decide(${a.id},'approve')">Approve · run 7 days</button> <button class="rej" onclick="decide(${a.id},'reject')">Reject</button></div>`).join(''):'<div class="small">Nothing waiting.</div>';
+  $('recent').innerHTML=o.ads.filter(a=>a.status!=='pending').map(a=>`<div class="card"><div>${a.text}</div><div class="small">— ${a.by} · ${a.status}${a.run_until?(' · runs until '+new Date(a.run_until).toLocaleString()):''}</div></div>`).join('')||'<div class="small">No decisions yet.</div>';
+}
+async function decide(id,action){try{await post('/author/api/decide',{id,action},token);refresh()}catch(err){$('err').textContent=err.message}}
+</script>

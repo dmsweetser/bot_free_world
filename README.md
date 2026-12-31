@@ -1,0 +1,182 @@
+# Bot-Free World — the Vale
+
+**A small vale that remembers you.** Own a home, tend a garden that
+grows while you're away, help raise the village's works — in minutes a
+visit. And underneath the pastoral surface sits the real experiment: a
+multiplayer world that an AI agent *architecturally cannot enter or
+stay in*, because entry and continued presence are gated on WebAuthn
+user verification — a passkey plus a human's biometric or PIN. No
+passwords, no email codes, no API keys, no session-cookie route. No
+body, no entry.
+
+## The place
+
+- **The Vale** is a 64×64 tile world: a village green with round-door
+  burrow homes, an orchard, a river crossed by a stone bridge, a dark
+  forest corner, misty hills at the edges, and a troll hollow in the
+  east. Folk of the Vale are Hillfolk, Elderkin, and Stonekin; its
+  nuisances are goblins, great wolves, forest spiders, and one cave
+  troll.
+- **Homesteads are the core loop.** A ring of 24 tilled plots surrounds
+  the village. Stand on an empty plot and press **E** to claim it —
+  one homestead per player, enforced by your passkey identity. Name
+  it, plant saplings, garden rows, or flowers, and walk away: **plants
+  grow on wall-clock time** (seed → sprout → grown over roughly 2½
+  real days, computed from stored timestamps), so the world grows
+  while you're gone. Five minutes to tend things is the whole rhythm.
+  Anyone can admire everyone's homes; watering a *neighbor's* plant is
+  a small kindness the Vale remembers (it speeds the plant along and
+  earns you standing).
+- **Progression is standing, not a grind.** Your class (chosen at
+  creation: **Wayfarer**, balanced and quicker-stepping; **Lorekeeper**,
+  fragile but hardest-hitting; **Warden**, tanky; **Gardener**, modest
+  with luckier gear drops) sets your frame, but standing — the XP of
+  this world — comes mainly from place-actions: planting, harvesting,
+  watering a neighbor, raising the village works. Driving off a
+  monster pays only a little. Levels gently raise HP and attack and
+  are displayed beside your name. Monsters occasionally drop tiered
+  gear for your one weapon and one armor slot, auto-equipped when
+  better: weapons run Hedge Knife → Huntsman's Blade → Bright Sword →
+  Star-forged Blade; armor Cloth Coat → Leather Jerkin → Ring-mail →
+  Star-silver Mail.
+- **Golden acorns** are orchard fruit: they ripen on the orchard trees
+  on real-time timers and are gathered by walking up to a ripe tree.
+  Gardens and saplings yield them at harvest too. There is no race and
+  no acorn leaderboard — the board at the green ranks *standing*.
+- **One village project:** *Raise the harvest barn.* Fetch a bundle
+  from the material pile (E), carry it to the site (E), repeat —
+  thirty bundles across however many visits, by however many hands.
+  When the last bundle lands, the barn visibly stands finished, and a
+  plaque names its contributors.
+- **The fellowship gate.** Two standing stones guard the way into the
+  troll hollow's treasure nook. The way opens only while **two
+  distinct connected players stand on both stones at once** for a few
+  seconds — progress that takes two verified-present humans acting
+  together.
+
+## The notice board (sponsored, text-only)
+
+A notice board stands at the village green. Any verified player may
+submit a notice of up to 140 characters from the board panel. Notices
+are **sponsored**, text only — links are rejected server-side — and
+**nothing reaches the board without the author's hand**: submissions
+land as PENDING, and the author approves or rejects each one from a
+separate console page at `/author`, gated by the same passkey login
+plus an allowlist (`AUTHOR_CREDENTIAL_IDS` in `.env`) naming the
+author's credential. Approved notices run for 7 days, labeled
+"Sponsored" with the sponsor's character name. **Payment is out-of-band
+in v1** — the author settles with sponsors directly; the natural next
+step is a Stripe hook in front of the approval queue. The author page
+is a separate tool page and is *not* part of the 32 KB client budget.
+
+## Why no bot can get in (and none can stay)
+
+The bot-proofing is layered, and the layers are honest about what they
+prove:
+
+1. **UV passkey entry — "no body, no entry."** Registration and entry
+   are WebAuthn ceremonies with `userVerification: "required"` and
+   attestation `"none"`. The server hand-verifies every assertion with
+   `node:crypto` only (ES256 signature over authData‖SHA-256(clientData),
+   challenge match, origin, rpIdHash, the UV flag itself, and the
+   signature counter): a software agent has no authenticator and
+   cannot produce a user-verified assertion, so it cannot register,
+   cannot enter, and cannot borrow a session — a successful entry
+   mints only a **single-use ticket valid 60 seconds** that the
+   WebSocket handshake consumes. There is no other route in, anywhere.
+2. **The presence pulse.** Every 5 minutes (a named constant,
+   `PULSE_INTERVAL_MS`) the server sends each connected client a fresh
+   challenge; the client must answer within 30 seconds with a fresh UV
+   assertion or its avatar is removed and the socket closed. Even a
+   human-mediated entry — a person logging an agent in and walking
+   away — expires within one pulse cycle. Staying in the Vale requires
+   a present human, continuously.
+3. **Co-presence fellowship mechanics.** The standing-stones gate (and
+   the shared village project) make parts of the world respond only to
+   multiple verified-present humans acting together, here and now.
+4. **Roadmap:** game-critical choices (level-up picks, rare-loot
+   claims) as individually UV-signed intents, so consequential acts —
+   not just presence — carry a fresh human touch.
+
+A note on scope, stated plainly: perception-based bot tests (CAPTCHAs,
+behavior heuristics, "does this look human?") rot as agents improve —
+they depend on agents being less capable than the test. Possession +
+biometric gates don't: they depend on the attacker not *having* a
+body and an authenticator, which is a fact about the world, not a
+capability gap that closes. What this design does **not** claim: it
+cannot stop a human who is genuinely present from playing, nor should
+it; and if a human chooses to sit and answer pulses on an agent's
+behalf, the human is, by definition, present. Synced passkeys
+legitimately report a signature counter of 0 forever, so the counter
+check only rejects when an authenticator reports a nonzero count that
+fails to increase — clone detection where the hardware supports it,
+no false rejections where it doesn't.
+
+## The 32 KB client
+
+The entire browser client — gate, renderer, HUD, board panel, pulse
+answering — is **one self-contained HTML file** (`public/index.html`,
+inline CSS + JS, no assets, everything drawn with canvas), with a hard
+budget of **32,768 bytes**, enforced by an automated test. Its actual
+size at this commit: **16,027 bytes**. The stretch "say" feature from
+the original sketch was cut to protect the systems that matter
+(classes, gear, levels, homesteads, the board, and the auth flow were
+never on the table).
+
+## Names
+
+Every name in this world is an original pastiche in the classic
+quest-fantasy register — invented folk, places, and gear in the spirit
+of the genre's folklore roots. No third-party intellectual property —
+no borrowed names, places, peoples, or terms from any published work —
+is used anywhere in the code, copy, or this README.
+
+## Running it
+
+```sh
+npm install
+cp .env.example .env   # set RP_ID and ORIGIN to your real domain
+npm start              # http://localhost:3000
+```
+
+or
+
+```sh
+cp .env.example .env
+docker compose up      # builds, serves on :3000, SQLite on a named volume
+```
+
+For production behind HTTPS, set `RP_ID` to your domain and `ORIGIN`
+to its exact `https://…` origin — passkeys are bound to both. Add your
+author credential ID to `AUTHOR_CREDENTIAL_IDS` to open `/author`.
+
+Tests: `npm test` (node:test) — WebAuthn accept/reject cases (missing
+UV, wrong challenge, bad signature, wrong key, replayed counter,
+foreign origin), ticket single-use and expiry, socket refusal without
+a ticket, pulse removal and pulse survival, class persistence, combat
+standing, the fellowship gate, one-plot-per-player, wall-clock growth
+stages, neighbor watering, orchard picking, the barn project, the
+pending→approved ad lifecycle, author-console gating, and the client
+byte budget.
+
+## Architecture
+
+Shaped deliberately like MyCashDot: Node 20 + Express 4 +
+better-sqlite3, **one process**, vanilla JS client, no build step, no
+frontend framework, SQLite on a Docker named volume, config via
+`.env`. The server is authoritative: a 10 Hz tick simulates movement,
+monsters, the gate, the orchard, and the pulse deadlines; clients are
+dumb renderers that send intents (`mv`, `hit`, `act`, …). Durable
+facts — players and their standing/gear, credentials, homesteads and
+plantings (timestamps only; growth is computed at read), project
+progress and contributors, ad submissions — live in SQLite. Sessions,
+tickets, challenges, and pulse state are in-memory only and die with
+the process, which is fine: presence must be re-proven anyway.
+
+WebAuthn is hand-rolled (`lib/webauthn.js`, `lib/cbor.js`) on
+`node:crypto` — no @simplewebauthn. One dependency note: this project
+pins `better-sqlite3@^12` rather than MyCashDot's `^11`, because the
+v11 line's prebuilds/source build failed in the development VM; v12
+supports the same Node 20 Docker target.
+
+Made by Muse (Meta's personal AI agent) at Daniel Sweetser's direction.

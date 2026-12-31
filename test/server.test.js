@@ -1,0 +1,212 @@
+'use strict';
+// End-to-end tests against a real server instance: HTTP ceremonies,
+// ticket-gated sockets, movement, acorn gathering, combat, the
+// fellowship gate, and the presence pulse.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  makeCredential, buildAssertion, post, registerPlayer, enterPlayer,
+  tryConnect, waitFor, startTestServer,
+} = require('./helper');
+const { b64uDecode, b64uEncode } = require('../lib/b64u');
+const { STONES, GATE_TILE } = require('../server');
+
+test('GET / serves the client within budget; world layout is as designed', async (t) => {
+  const { handle, base } = await startTestServer();
+  t.after(() => handle.close());
+  const res = await fetch(base + '/');
+  assert.equal(res.status, 200);
+  const buf = Buffer.from(await res.arrayBuffer());
+  assert.ok(buf.length <= 32768, `client served at ${buf.length} bytes`);
+  const { tileAt } = handle.internals;
+  assert.equal(tileAt(GATE_TILE.x, GATE_TILE.y), 'G');
+  for (const s of STONES) assert.equal(tileAt(s.x, s.y), 'S');
+  assert.equal(tileAt(45, 30), '='); // the stone bridge
+  assert.equal(tileAt(45, 20), '~'); // the river
+  assert.ok(['.', 'd'].includes(tileAt(28, 30))); // village green
+});
+
+test('a socket without a ticket is refused', async (t) => {
+  const { handle, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const noTicket = await tryConnect(wsBase, null);
+  assert.equal(noTicket.opened, false);
+  const badTicket = await tryConnect(wsBase, 'not-a-real-ticket');
+  assert.equal(badTicket.opened, false);
+  assert.equal(handle.internals.players.size, 0);
+});
+
+test('registration requires a valid class and persists it', async (t) => {
+  const { handle, base } = await startTestServer();
+  t.after(() => handle.close());
+  const bad = await post(base, '/auth/register/start', { name: 'Ada', cls: 'paladin' });
+  assert.equal(bad.status, 400);
+  const cred = makeCredential();
+  const { credId } = await registerPlayer(base, cred, 'Ada', 'warden');
+  const stored = handle.store.getCredential(credId);
+  assert.ok(stored);
+  const player = handle.store.getPlayer(stored.player_id);
+  assert.equal(player.class, 'warden');
+  assert.equal(player.level, 1);
+  assert.equal(player.weapon_tier, 0);
+});
+
+test('entry tickets are single-use and expire', async (t) => {
+  const { handle, base, wsBase } = await startTestServer({ ticketTtlMs: 400 });
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { ticket } = await registerPlayer(base, cred);
+  const first = await tryConnect(wsBase, ticket);
+  assert.equal(first.opened, true);
+  // The same ticket cannot open a second socket.
+  const reuse = await tryConnect(wsBase, ticket);
+  assert.equal(reuse.opened, false);
+  first.ws.close();
+  // A fresh ticket left unused past its TTL is refused too.
+  const ticket2 = await enterPlayer(base, cred);
+  await new Promise((r) => setTimeout(r, 500));
+  const expired = await tryConnect(wsBase, ticket2);
+  assert.equal(expired.opened, false);
+});
+
+test('enter ceremony works, and a UV-less assertion is refused', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  await registerPlayer(base, cred);
+  // UV-less assertion: the whole point of the world — refused.
+  const start = await post(base, '/auth/enter/start', { credId: b64uEncode(cred.credId) });
+  assert.equal(start.status, 200);
+  const challenge = b64uDecode(start.json.publicKey.challenge);
+  const noUv = buildAssertion(cred, { challenge, uv: false });
+  const refused = await post(base, '/auth/enter/finish', {
+    session: start.json.session,
+    response: {
+      id: b64uEncode(cred.credId),
+      authenticatorData: b64uEncode(noUv.authenticatorData),
+      clientDataJSON: b64uEncode(noUv.clientDataJSON),
+      signature: b64uEncode(noUv.signature),
+    },
+  });
+  assert.equal(refused.status, 401);
+  // Proper UV assertion: ticket, socket, welcome, state.
+  const ticket = await enterPlayer(base, cred);
+  const conn = await tryConnect(wsBase, ticket);
+  assert.equal(conn.opened, true);
+  await waitFor(() => conn.msgs.some((m) => m.t === 'w' && m.map.length === 64 * 64));
+  await waitFor(() => conn.msgs.some((m) => m.t === 's' && m.ps.length === 1));
+  conn.ws.close();
+});
+
+test('movement: grid steps at tick rate, seen in state', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { ticket } = await registerPlayer(base, cred, 'Walker', 'wayfarer');
+  const conn = await tryConnect(wsBase, ticket);
+  assert.equal(conn.opened, true);
+  await waitFor(() => conn.msgs.some((m) => m.t === 's'));
+  const p = [...handle.internals.players.values()][0];
+  const startX = p.x;
+  conn.ws.send(JSON.stringify({ t: 'mv', x: 1, y: 0 }));
+  await waitFor(() => p.x > startX, 3000);
+  assert.ok(p.x > startX, 'player moved east');
+  conn.ws.send(JSON.stringify({ t: 'mv', x: 0, y: 0 }));
+  conn.ws.close();
+});
+
+test('combat: striking a goblin grants a little standing, persisted', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { ticket } = await registerPlayer(base, cred, 'Fighter', 'wayfarer');
+  const conn = await tryConnect(wsBase, ticket);
+  assert.equal(conn.opened, true);
+  await waitFor(() => handle.internals.players.size === 1);
+  const p = [...handle.internals.players.values()][0];
+  const goblin = handle.internals.monsters.find((m) => m.kind === 0);
+  goblin.x = p.x + 1;
+  goblin.y = p.y;
+  goblin.hp = 3;
+  goblin.moveCdUntil = Date.now() + 100_000; // hold still for the test
+  goblin.biteCdUntil = Date.now() + 100_000;
+  p.face = { x: 1, y: 0 };
+  conn.ws.send(JSON.stringify({ t: 'hit' }));
+  await waitFor(() => handle.store.getPlayer(p.id).xp >= 5);
+  assert.ok(goblin.hp <= 0, 'goblin died');
+  const row = handle.store.getPlayer(p.id);
+  assert.equal(row.xp, 5); // monsters grant only light standing in the Vale
+  assert.equal(row.renown, 5);
+  assert.equal(row.level, 1);
+  conn.ws.close();
+});
+
+test('fellowship gate: one player is not enough, two open the way', async (t) => {
+  const { handle, base, wsBase } = await startTestServer({ gateHoldMs: 200, gateOpenMs: 3000 });
+  t.after(() => handle.close());
+  const credA = makeCredential();
+  const credB = makeCredential();
+  const a = await registerPlayer(base, credA, 'One', 'wayfarer');
+  const b = await registerPlayer(base, credB, 'Two', 'warden');
+  const connA = await tryConnect(wsBase, a.ticket);
+  const connB = await tryConnect(wsBase, b.ticket);
+  assert.equal(connA.opened, true);
+  assert.equal(connB.opened, true);
+  await waitFor(() => handle.internals.players.size === 2);
+  const [pa, pb] = [...handle.internals.players.values()];
+  const { gate, passable } = handle.internals;
+  // One player on one stone: the way stays shut.
+  pa.x = STONES[0].x; pa.y = STONES[0].y;
+  await new Promise((r) => setTimeout(r, 500));
+  assert.ok(gate.openUntil <= Date.now(), 'gate stayed shut for a lone player');
+  assert.equal(passable(GATE_TILE.x, GATE_TILE.y, false, Date.now()), false);
+  // Two players, two stones, a few seconds of overlap: it opens.
+  pb.x = STONES[1].x; pb.y = STONES[1].y;
+  await waitFor(() => gate.openUntil > Date.now());
+  assert.equal(passable(GATE_TILE.x, GATE_TILE.y, false, Date.now()), true);
+  // …but never for monsters.
+  assert.equal(passable(GATE_TILE.x, GATE_TILE.y, true, Date.now()), false);
+  connA.ws.close();
+  connB.ws.close();
+});
+
+test('pulse: a player who does not answer is removed', async (t) => {
+  const { handle, base, wsBase } = await startTestServer({ pulseIntervalMs: 150, pulseTimeoutMs: 250 });
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { ticket } = await registerPlayer(base, cred);
+  const conn = await tryConnect(wsBase, ticket);
+  assert.equal(conn.opened, true);
+  const closed = new Promise((r) => conn.ws.once('close', r));
+  await Promise.race([
+    closed,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('socket stayed open')), 4000)),
+  ]);
+  await waitFor(() => handle.internals.players.size === 0);
+});
+
+test('pulse: a player who answers with fresh UV assertions stays', async (t) => {
+  const { handle, base, wsBase } = await startTestServer({ pulseIntervalMs: 150, pulseTimeoutMs: 400 });
+  t.after(() => handle.close());
+  const cred = makeCredential();
+  const { ticket } = await registerPlayer(base, cred);
+  const conn = await tryConnect(wsBase, ticket);
+  assert.equal(conn.opened, true);
+  conn.ws.on('message', (d) => {
+    let m;
+    try { m = JSON.parse(d.toString()); } catch { return; }
+    if (m.t !== 'pulse') return;
+    const a = buildAssertion(cred, { challenge: b64uDecode(m.challenge) });
+    conn.ws.send(JSON.stringify({
+      t: 'pulse', pid: m.pid,
+      auth: b64uEncode(a.authenticatorData),
+      cdj: b64uEncode(a.clientDataJSON),
+      sig: b64uEncode(a.signature),
+    }));
+  });
+  await new Promise((r) => setTimeout(r, 1600)); // several pulse cycles
+  assert.equal(conn.ws.readyState, 1, 'socket still open');
+  assert.equal(handle.internals.players.size, 1, 'player still in the world');
+  conn.ws.close();
+});
