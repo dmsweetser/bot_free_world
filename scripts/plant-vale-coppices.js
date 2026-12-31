@@ -67,9 +67,13 @@ const objects = [
   ...LAIRS,
 ];
 const nearObject = (x, y) => objects.some(([ox, oy]) => Math.max(Math.abs(x - ox), Math.abs(y - oy)) < 2);
-// The Vale dressing pass's own `open()` + the coppice rule (chebV >= 6).
+// The Vale dressing pass's own `open()` + the coppice rule (chebV >= 6),
+// with one deliberate bound: a generated town's canvas keeps its
+// coppices within ~22 tiles of its green, so the Vale's are planted
+// in the matching band (6..24) — the near wilds and forest edges,
+// not the world's rim.
 const open = (x, y) => x >= 2 && y >= 2 && x < W - 2 && y < H - 2
-  && at(x, y) === '.' && !inPlot(x, y) && chebV(x, y) >= 6 && x !== 47 && !nearObject(x, y);
+  && at(x, y) === '.' && !inPlot(x, y) && chebV(x, y) >= 6 && chebV(x, y) <= 24 && x !== 47 && !nearObject(x, y);
 
 const candidates = [];
 for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (open(x, y)) candidates.push([x, y]);
