@@ -175,7 +175,7 @@ try {
     talls.forEach((s, i) => { cx.drawImage(spr.grass[i % 6], i * 192 + 8, 220, 176, 176); cx.drawImage(s, i * 192 + 8, 220 - 40, 176, 216); });
     const objs = [spr.burrow, spr.board, spr.stone, spr.promise, spr.tower, spr.chapel, spr.chest, spr.lair];
     objs.forEach((s, i) => { cx.drawImage(spr.grass[(i + 2) % 6], i * 192 + 8, 470, 176, 176); cx.drawImage(s, i * 192 + 8, 470 - 30, 176, 206); });
-    const more = [spr.coppice, spr.pile, spr.crates, spr.ruin, spr.site, spr.bwall, spr.broof, spr.coppice];
+    const more = [spr.fence, spr.well, spr.lantern, spr.hay, spr.sign, spr.coppice, spr.pile, spr.crates];
     more.forEach((s, i) => { cx.drawImage(spr.grass[(i + 4) % 6], i * 192 + 8, 720, 176, 176); cx.drawImage(s, i * 192 + 8, 720, 176, 176); });
   });
   await sleep(120);

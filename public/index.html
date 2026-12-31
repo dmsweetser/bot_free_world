@@ -1241,10 +1241,58 @@ function lairSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(7500);
   g.beginPath();g.moveTo(74,90);g.lineTo(66,84);g.stroke();
   pCirc(g,19,89,2.4,'#e5dfca');pCirc(g,31,81,2.4,'#e5dfca');pCirc(g,75,91,2.4,'#e5dfca');pCirc(g,65,83,2.4,'#e5dfca');
   return c}
+// The town's furniture (final phase, Inc 7) — paper, like
+// everything else now: flat shapes, one shadow apiece.
+function fenceSprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(311);
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(48,88,40,5,0,0,7);g.fill();
+  g.fillStyle='#7a5c38';g.fillRect(4,44,88,7);g.fillRect(4,64,88,7); // two rails, run the tile's whole width so runs join
+  g.fillStyle='#5d452a';g.fillRect(4,49,88,2);g.fillRect(4,69,88,2);
+  for(const px of[10,44,78]){g.fillStyle='#86643d';g.fillRect(px,30,9,60);g.fillStyle='#5d452a';g.fillRect(px,30,9,4);pCirc(g,px+4,52,1.3,'#3d2c17');pCirc(g,px+4,72,1.3,'#3d2c17')}
+  if(r()<0.7)pCirc(g,20+r()*50,47,1.6,'rgba(255,255,255,0.18)');
+  return c}
+function wellSprite(){const c=mkC(TS,TS),g=c.getContext('2d');
+  g.fillStyle='rgba(10,16,6,0.28)';g.beginPath();g.ellipse(48,90,30,6,0,0,7);g.fill();
+  g.fillStyle='#563d26';g.fillRect(24,26,6,58);g.fillRect(66,26,6,58); // the posts
+  pPoly(g,[[14,30],[48,10],[82,30],[76,34],[48,18],[20,34]],'#4d4438'); // the little roof
+  g.fillStyle='#6d6455';g.fillRect(30,58,36,26); // the stone ring
+  g.fillStyle='#788697';g.fillRect(30,58,36,6);g.fillRect(30,70,36,3);
+  g.fillStyle='#241c12';g.fillRect(34,62,28,10); // the dark mouth
+  g.strokeStyle='#3d2c17';g.lineWidth=2;g.beginPath();g.moveTo(48,32);g.lineTo(48,58);g.stroke(); // the rope
+  g.fillStyle='#86643d';g.fillRect(42,52,12,9);g.fillStyle='#5d452a';g.fillRect(42,52,12,3); // the bucket, waiting
+  return c}
+function lanternSprite(){const c=mkC(TS,TS),g=c.getContext('2d');
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(48,90,16,4,0,0,7);g.fill();
+  g.fillStyle='#4a3823';g.fillRect(44,34,7,56); // the post
+  g.fillStyle='#3d2c17';g.fillRect(44,34,7,4);
+  g.fillStyle='#4a3823';g.fillRect(44,30,26,5); // the arm, reaching over the street
+  g.strokeStyle='#241c12';g.lineWidth=2;g.beginPath();g.moveTo(64,35);g.lineTo(64,42);g.stroke();
+  g.fillStyle='#2c2620';g.fillRect(56,42,16,20); // the lamp box
+  g.fillStyle='#ffb63e';g.fillRect(59,46,10,12); // its window — lit for real by the pool pass when the ground is lit
+  g.fillStyle='#17130e';g.fillRect(56,42,16,3);g.beginPath();g.moveTo(54,42);g.lineTo(74,42);g.lineTo(64,34);g.closePath();g.fill();
+  return c}
+function haySprite(){const c=mkC(TS,TS),g=c.getContext('2d'),r=rng(97);
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(48,86,32,6,0,0,7);g.fill();
+  pEll(g,48,62,31,25,'#d9a441'); // the bale, one golden lump
+  pEll(g,40,52,18,12,'#e5b95c');
+  g.strokeStyle='#b57f26';g.lineWidth=3;
+  for(const bx of[32,48,64]){g.beginPath();g.ellipse(bx,62,7,24,0,0,7);g.stroke()} // the binding bands
+  g.strokeStyle='rgba(146,102,32,0.7)';g.lineWidth=1.4;
+  for(let i=0;i<9;i++){const sx=24+r()*48,sy=44+r()*34;g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+4,sy-5);g.stroke()} // loose straws
+  return c}
+function signSprite(){const c=mkC(TS,TS),g=c.getContext('2d');
+  g.fillStyle='rgba(10,16,6,0.25)';g.beginPath();g.ellipse(48,90,15,4,0,0,7);g.fill();
+  g.fillStyle='#563d26';g.fillRect(44,22,7,66); // the post
+  pPoly(g,[[30,30],[68,30],[74,36],[68,42],[30,42]],'#86643d'); // the board, pointing east
+  pPoly(g,[[26,50],[62,50],[26,62]],'#7a5c38'); // the board, pointing west and down the lane
+  g.fillStyle='#f2ead2';g.fillRect(38,34,16,3);g.fillRect(34,54,12,3); // the painted marks — words are the reader's to imagine
+  pCirc(g,33,36,1.4,'#3d2c17');pCirc(g,65,36,1.4,'#3d2c17');pCirc(g,29,56,1.4,'#3d2c17');
+  pCirc(g,48,20,4,'#5d452a');
+  return c}
 function buildSprites(){
   spr.grass=[0,1,2,3,4,5,6,7,8,9].map(grassSprite);
   spr.coppice=coppiceSprite();
   spr.lair=lairSprite();
+  spr.fence=fenceSprite();spr.well=wellSprite();spr.lantern=lanternSprite();spr.hay=haySprite();spr.sign=signSprite();
   spr.dirt=[0,1,2,3,4].map(dirtSprite);
   spr.forest=[0,1,2,3,4].map(forestSprite);
   spr.hollow=[0,1,2,3].map(hollowSprite);
@@ -1286,7 +1334,7 @@ if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.proto
 // traveler would carry one.
 const mmc=$('mm').getContext('2d');
 let mmBase=mkC(64,64);
-const MMC={'.':'#3a6b32','d':'#866847','f':'#203d22','h':'#596573','p':'#59432f','o':'#265a2d','T':'#23492b','H':'#788697','~':'#2e4f84','=':'#788797','B':'#614931','S':'#a7b0bb','G':'#ffe564','M':'#655543','N':'#957d5c','n':'#824134','P':'#ece6d0','O':'#254f2d','b':'#386228','w':'#568d48','e':'#265225','r':'#788697','c':'#866847','y':'#5c8143'};
+const MMC={'.':'#3a6b32','d':'#866847','f':'#203d22','h':'#596573','p':'#59432f','o':'#265a2d','T':'#23492b','H':'#788697','~':'#2e4f84','=':'#788797','B':'#614931','S':'#a7b0bb','G':'#ffe564','M':'#655543','N':'#957d5c','n':'#824134','P':'#ece6d0','O':'#254f2d','b':'#386228','w':'#568d48','e':'#265225','r':'#788697','c':'#866847','y':'#5c8143','F':'#8a6a44','W':'#7d8a99','L':'#ffb63e','Y':'#d9a441','J':'#a8895c'};
 function buildMinimap(){mmBase=mkC(Math.max(1,MW),Math.max(1,MH));const g=mmBase.getContext('2d');for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){g.fillStyle=MMC[grid[y*MW+x]]||'#3a6b32';g.fillRect(x,y,1,1)}}
 let mmT=0;
 function drawMinimap(){
@@ -1532,6 +1580,40 @@ function drawFloor(x,y,now){
     }else if(h<0.74){ // a fallen leaf, a pebble — the ground is lived on
       ell(px+TILE*0.4,py+TILE*0.55,3.6,2,h*5,'rgba(190,150,70,0.55)');
       dot(px+TILE*0.68,py+TILE*0.34,2,'rgba(120,120,115,0.6)');
+    }else if(h<0.79){ // a twig, dropped from some hedge
+      cx.strokeStyle='rgba(90,66,38,0.65)';cx.lineWidth=1.6;
+      const tx2=px+TILE*(0.3+h*0.3),ty2=py+TILE*(0.35+h*0.3);
+      cx.beginPath();cx.moveTo(tx2-5,ty2+3);cx.lineTo(tx2+4,ty2-3);cx.lineTo(tx2+8,ty2+1);cx.stroke();
+    }else if(h<0.83){ // one small bloom where the grass lets it
+      const fx=px+TILE*(0.3+h*0.35),fy=py+TILE*(0.4+h*0.25);
+      cx.fillStyle=['#ff8fb3','#ffffff','#c39bff'][((h*30)|0)%3];
+      for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1]]){cx.beginPath();cx.arc(fx+dx*2,fy+dy*2,1.7,0,7);cx.fill()}
+      dot(fx,fy,1.1,'#ffb63e');
+    }
+    // ground beside paths and plots is the most walked in the
+    // Vale: it gathers the pebbles the deep grass never sees
+    const nearDP=(x>0&&'dp'.includes(grid[y*MW+x-1]))||(x<MW-1&&'dp'.includes(grid[y*MW+x+1]))||(y>0&&'dp'.includes(grid[(y-1)*MW+x]))||(y<MH-1&&'dp'.includes(grid[(y+1)*MW+x]));
+    if(nearDP&&h>=0.6&&h<0.88){dot(px+TILE*(0.2+h*0.5),py+TILE*0.7,1.7,'rgba(130,128,120,0.65)');dot(px+TILE*(0.55+h*0.2),py+TILE*0.3,1.3,'rgba(105,100,92,0.6)')}
+  }else if(c==='f'){ // the forest floor keeps what the trees let fall
+    if(h<0.30){ // leaf litter, in the trees' own colors gone brown
+      ell(px+TILE*(0.25+h),py+TILE*0.4,3.4,1.9,h*4,'rgba(146,102,32,0.5)');
+      ell(px+TILE*(0.6-h*0.4),py+TILE*0.66,2.8,1.6,h*7,'rgba(110,74,26,0.5)');
+      if(h<0.14)dot(px+TILE*0.45,py+TILE*0.55,1.5,'rgba(190,150,70,0.55)');
+    }else if(h<0.37){ // a fallen twig, snapped where it lay
+      cx.strokeStyle='rgba(70,50,26,0.6)';cx.lineWidth=1.6;
+      const tx2=px+TILE*(0.3+h*0.3),ty2=py+TILE*(0.4+h*0.25);
+      cx.beginPath();cx.moveTo(tx2-6,ty2+2);cx.lineTo(tx2+2,ty2-2);cx.lineTo(tx2+7,ty2+3);cx.stroke();
+    }else if(h<0.42){ // a mushroom ring: pale caps in a fairy circle, flat as paper
+      for(let i=0;i<6;i++){const an=i*1.047+h*9;dot(px+TILE*0.5+Math.cos(an)*TILE*0.26,py+TILE*0.55+Math.sin(an)*TILE*0.2,1.9,'rgba(232,224,200,0.85)')}
+      dot(px+TILE*0.5,py+TILE*0.55,1.2,'rgba(190,80,60,0.7)');
+    }
+  }else if(c==='h'||c==='G'){ // the hollow's stone country, cracked and pebbled
+    if(h<0.32){cx.strokeStyle='rgba(40,36,30,0.4)';cx.lineWidth=1.3;
+      const tx2=px+TILE*(0.25+h*0.4),ty2=py+TILE*(0.3+h*0.35);
+      cx.beginPath();cx.moveTo(tx2,ty2);cx.lineTo(tx2+6,ty2+4);cx.lineTo(tx2+11,ty2+2);cx.stroke();
+      cx.beginPath();cx.moveTo(tx2+6,ty2+4);cx.lineTo(tx2+8,ty2+10);cx.stroke();
+    }else if(h<0.44){
+      dot(px+TILE*0.3,py+TILE*0.4,1.8,'rgba(90,88,84,0.6)');dot(px+TILE*0.58,py+TILE*0.62,1.4,'rgba(110,106,100,0.55)');dot(px+TILE*0.72,py+TILE*0.3,1.2,'rgba(90,88,84,0.5)');
     }
   }else if(c==='w'){
     // a wildflower patch: paper blooms — a petal ring and a gold heart
@@ -1556,7 +1638,7 @@ function drawTall(c,x,y,now){
     cx.drawImage(spr.orchard,px+sw,py-TILE*0.5,TILE,TILE*1.5);
     if(ripeSet.has(x+','+y)){
       cx.fillStyle=`rgba(255,205,46,${0.7+0.3*Math.sin(now*0.005+h*50)})`;
-      for(const[ox,oy]of[[0.32,0.02],[0.6,0.12],[0.45,0.2]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.6,0,7);cx.fill()}
+      for(const[ox,oy]of[[0.32,0.02],[0.6,0.12],[0.45,0.2],[0.24,0.1],[0.68,0.04]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.6,0,7);cx.fill()}
     }
   }
   else if(c==='H'){ // no two hills the same way up, and grass along the crest
@@ -1565,8 +1647,22 @@ function drawTall(c,x,y,now){
     cx.strokeStyle='rgba(46,90,36,0.55)';cx.lineWidth=1.3;cx.beginPath();
     for(const tx of[0.38,0.52,0.63]){const bx=px+TILE*tx,by=py+TILE*0.17;cx.moveTo(bx,by);cx.lineTo(bx+1.5,by-4.5)}cx.stroke();
   }
-  else if(c==='B')cx.drawImage(spr.burrow,px-TILE*0.25,py-TILE*0.3,TILE*1.5,TILE*1.25);
-  else if(c==='P')cx.drawImage(spr.board,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
+  else if(c==='B'){cx.drawImage(spr.burrow,px-TILE*0.25,py-TILE*0.3,TILE*1.5,TILE*1.25);
+    if(shadeAt(x,y)===2)dot(px+TILE*0.68,py+TILE*0.14,TILE*0.045,'rgba(255,182,62,0.9)'); // a burrow's round window, lit on lit ground
+  }
+  else if(c==='P'){cx.drawImage(spr.board,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
+    // the board's papers, pinned as the hash pleases — no two boards alike
+    cx.fillStyle='#f2ead2';cx.fillRect(px+TILE*(0.3+((h*7)%1)*0.14),py+TILE*0.3,TILE*0.1,TILE*0.13);
+    cx.fillStyle='#e6dcc0';cx.fillRect(px+TILE*(0.52+((h*13)%1)*0.1),py+TILE*0.36,TILE*0.09,TILE*0.11);
+    if(h<0.5){cx.fillStyle='#efe3c2';cx.fillRect(px+TILE*0.42,py+TILE*0.54,TILE*0.08,TILE*0.1)}
+  }
+  else if(c==='F')cx.drawImage(spr.fence,px,py,TILE,TILE);
+  else if(c==='W')cx.drawImage(spr.well,px,py-TILE*0.25,TILE,TILE*1.25);
+  else if(c==='L'){cx.drawImage(spr.lantern,px,py-TILE*0.35,TILE,TILE*1.35);
+    if(shadeAt(x,y)===2){cx.fillStyle=`rgba(255,182,62,${0.26+0.07*Math.sin(now*0.005+h*40)})`;cx.beginPath();cx.arc(px+TILE*0.67,py+TILE*0.38,TILE*0.13,0,7);cx.fill()} // the lamp's halo, only where the ground is already lit
+  }
+  else if(c==='Y')cx.drawImage(spr.hay,px,py,TILE,TILE);
+  else if(c==='J')cx.drawImage(spr.sign,px,py-TILE*0.3,TILE,TILE*1.3);
   else if(c==='S'){
     const idx=ST.findIndex(s=>s[0]===x&&s[1]===y);
     if(idx>=0&&S&&S.st[idx]){cx.fillStyle='rgba(255,210,62,0.16)';cx.beginPath();cx.arc(px+TILE/2,py+TILE/2,TILE*0.8,0,7);cx.fill();cx.fillStyle='rgba(255,210,62,0.22)';cx.beginPath();cx.arc(px+TILE/2,py+TILE/2,TILE*0.45,0,7);cx.fill()}
@@ -1583,7 +1679,7 @@ function drawTall(c,x,y,now){
     cx.drawImage(spr.bush,px,py,TILE,TILE);
     if(fgReady.has(x+','+y)){ // berries, bright and waiting
       cx.fillStyle=`rgba(230,60,60,${0.75+0.25*Math.sin(now*0.005+h*40)})`;
-      for(const[ox,oy]of[[0.3,0.52],[0.52,0.44],[0.68,0.56],[0.42,0.64],[0.6,0.7]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.4,0,7);cx.fill()}
+      for(const[ox,oy]of[[0.3,0.52],[0.52,0.44],[0.68,0.56],[0.42,0.64],[0.6,0.7],[0.22,0.62],[0.76,0.48]]){cx.beginPath();cx.arc(px+TILE*ox,py+TILE*oy,2.4,0,7);cx.fill()}
     }
   }
   else if(c==='O'){
@@ -1615,9 +1711,11 @@ function drawTall(c,x,y,now){
 function drawObj(o,now){
   const kind=o[0],x=o[1],y=o[2],px=(x-camX)*TILE,py=(y-camY)*TILE,h=hash(x,y),sw=Math.sin(now*0.0009+h*30)*1.1;
   if(kind===0)cx.drawImage(spr.chest,px,py,TILE,TILE);
-  else if(kind===1)cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
+  else if(kind===1){cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
+    if(shadeAt(x,y)===2)dot(px+TILE*0.5,py-TILE*0.3,TILE*0.04,'rgba(255,182,62,0.85)')} // the tower's high window, lit on lit ground
   else if(kind===2)cx.drawImage(spr.ruin,px,py,TILE,TILE);
-  else if(kind===3)cx.drawImage(spr.chapel,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
+  else if(kind===3){cx.drawImage(spr.chapel,px-TILE*0.125,py-TILE*0.36,TILE*1.25,TILE*1.375);
+    if(shadeAt(x,y)===2){cx.fillStyle='rgba(255,182,62,0.85)';cx.fillRect(px+TILE*0.45,py+TILE*0.3,TILE*0.09,TILE*0.13)}} // the chapel's window, lit on lit ground
   else if(kind===4)cx.drawImage(spr.rock,px-TILE*0.15,py-TILE*0.3,TILE*1.3,TILE*1.3);
   else if(kind===6){cx.drawImage(spr.lair,px,py,TILE,TILE);
     // a lair wears its tenant's habits (Inc 6): the fifth field
@@ -1697,6 +1795,7 @@ function drawPlant(pl,now){
     pEll(cx,px+TILE*0.5,py+TILE*0.5,2.2*u,3.4*u,wet?'#57b34c':'#86a05e');
   }
   else if(stage===1){
+    if(type===1)pEll(cx,px+TILE*0.5,py+TILE*0.86,TILE*0.4,TILE*0.09,'#4a3826'); // a young row sits in its mounded soil
     pLine(cx,px+TILE*0.36,py+TILE*0.87,px+TILE*0.37,py+TILE*0.42,leaf,2.2*u);
     pLine(cx,px+TILE*0.52,py+TILE*0.88,px+TILE*0.52,py+TILE*0.34,leaf,2.2*u);
     pLine(cx,px+TILE*0.66,py+TILE*0.87,px+TILE*0.65,py+TILE*0.5,leaf,2.2*u);
@@ -1706,16 +1805,19 @@ function drawPlant(pl,now){
     pEll(cx,px+TILE*0.71,py+TILE*0.48,4.4*u,2.1*u,leaf2,0.6);
     if(type===2)pCirc(cx,px+TILE*0.52,py+TILE*0.28,2.8*u,wet?'#ff8fb3':'#c9a3b4'); // a bud, promising
     if(type===0)pCirc(cx,px+TILE*0.52,py+TILE*0.3,TILE*0.1,wet?'#326f38':'#4d683d'); // a young crown, gathering
+    if(type===0){pLine(cx,px+TILE*0.64,py+TILE*0.88,px+TILE*0.62,py+TILE*0.3,'#563d26',2*u);dot(px+TILE*0.585,py+TILE*0.45,1.5*u,'#e2d8bc')} // the stake and its tie — someone means this tree to stand
   }
   else if(type===0){
     const cr=great?0.4:0.3,cr2=great?0.23:0.17;
     pRect(cx,px+TILE*0.44,py+TILE*0.5,TILE*0.12,TILE*0.42,'#563d26');
+    pEll(cx,px+TILE*0.4,py+TILE*0.93,TILE*0.09,TILE*0.03,'rgba(43,32,18,0.55)');pEll(cx,px+TILE*0.6,py+TILE*0.93,TILE*0.09,TILE*0.03,'rgba(43,32,18,0.55)'); // the root flare, gripping the ground it grew in
     pCirc(cx,px+TILE*0.5,py+TILE*0.38,TILE*cr,wet?'#265a2d':'#425a36');
     pCirc(cx,px+TILE*0.36,py+TILE*0.28,TILE*cr2,wet?'#326f38':'#4d683d');
     if(great)pCirc(cx,px+TILE*0.64,py+TILE*0.3,TILE*0.15,wet?'#326f38':'#4d683d');
     pCirc(cx,px+TILE*0.42,py+TILE*0.3,TILE*cr*0.45,wet?'#4c8a4f':'#5d7a4b'); // the crown's lit side
   }
   else if(type===1){
+    pEll(cx,px+TILE*0.5,py+TILE*0.82,TILE*0.44,TILE*0.12,'#4a3826'); // the mounded soil the row was planted in
     pEll(cx,px+TILE*0.5,py+TILE*0.34,TILE*0.42,TILE*0.13,wet?'#326f33':'#546e3f');
     pEll(cx,px+TILE*0.5,py+TILE*0.72,TILE*0.42,TILE*0.13,wet?'#326f33':'#546e3f');
     const dots=bright?[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76],[0.5,0.36],[0.34,0.74]]:[[0.3,0.34],[0.62,0.3],[0.45,0.72],[0.72,0.76]];
@@ -1724,9 +1826,10 @@ function drawPlant(pl,now){
   }
   else{
     const cols=wet?['#ff8fb3','#fff091','#e2e5e9','#c39bff']:['#c9a3b4','#c2a968','#e0dcd0','#b3a3cc'];
-    for(let i=0;i<6;i++){const ox=0.2+hash(x*3+i,y)*0.6,oy=0.26+hash(x,y*3+i)*0.5,fx=px+TILE*ox,fy=py+TILE*oy;
+    const fn=5+((hash(x*13,y*7)*3)|0),foff=(hash(x,y)*4)|0; // no two beds alike: the count and the colors turn on the hash
+    for(let i=0;i<fn;i++){const ox=0.2+hash(x*3+i,y)*0.6,oy=0.26+hash(x,y*3+i)*0.5,fx=px+TILE*ox,fy=py+TILE*oy;
       pLine(cx,fx,py+TILE*0.9,fx,fy,wet?'#326f33':'#546e3f',1.6*u);
-      cx.fillStyle=cols[i%4];
+      cx.fillStyle=cols[(i+foff)%4];
       for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1]]){cx.beginPath();cx.arc(fx+dx*2.6*u,fy+dy*2.6*u,2.4*u,0,7);cx.fill()}
       pCirc(cx,fx,fy,1.2*u,'#f5e29a')}
   }
@@ -2452,7 +2555,7 @@ function frame(now){
   const R=[];
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     const c=grid[y*MW+x];
-    if('ToHBPSMNGnbOerc'.includes(c))R.push([y+1,0,c,x,y]);
+    if('ToHBPSMNGnbOercFWLYJ'.includes(c))R.push([y+1,0,c,x,y]);
   }
   for(const o of OBJL){
     if(o[1]>=x0-2&&o[1]<=x1+2&&o[2]>=y0-2&&o[2]<=y1+2)R.push([o[2]+1,0.5,o]);
@@ -2538,7 +2641,9 @@ function frame(now){
     if(shadeAt(o[1],o[2])!==2)continue;
     pool(o[1]+0.5,o[2]+0.5,TILE*2.3,0.21);
   }
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(grid[y*MW+x]==='P'&&shadeAt(x,y)===2)pool(x+0.5,y+0.5,TILE*2.3,0.21);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const gc=grid[y*MW+x];
+    if(gc==='P'&&shadeAt(x,y)===2)pool(x+0.5,y+0.5,TILE*2.3,0.21);
+    else if(gc==='L'&&shadeAt(x,y)===2)pool(x+0.67,y+0.38,TILE*1.7,0.2)} // a lantern post warms the ground it stands on — lit ground only, never new light
   for(const w of S.wp||[]){
     if(!(w[4]&1))continue; // a wild lamp glows only while it is tended
     if(w[0]<x0-2||w[0]>x1+2||w[1]<y0-2||w[1]>y1+2)continue;

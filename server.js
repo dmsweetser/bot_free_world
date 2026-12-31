@@ -796,6 +796,39 @@ function generateTownCanvas(rng, character) {
     const x = 2 + Math.floor(rng() * (W - 4)), y = 2 + Math.floor(rng() * (H - 4));
     if (at(x, y) === 'T' && chebC(x, y) >= 5) { set(x, y, 'O'); oaks++; }
   }
+  // Lived-in dressing (final phase, Inc 7): the town's furniture —
+  // fences by the gardens, a well off the green, lantern posts
+  // along the streets, hay bales by the orchard, a signpost where
+  // the street meets the lane. Props stand on plain grass only,
+  // keep clear of the streets' hearts, the chest's ground, the
+  // green, and each other — and they are solid country, like the
+  // trees and rocks: nothing spawns on them (the spawn tables ask
+  // for FLOOR), nothing walks through them, and no plot, path, or
+  // fellowship ground is ever taken. World-gen only: the same seed
+  // grows the same town, props and all, for every player.
+  const props = [];
+  const nearCh = (x, y, ch, d) => {
+    for (let yy = y - d; yy <= y + d; yy++) for (let xx = x - d; xx <= x + d; xx++) if (at(xx, yy) === ch) return true;
+    return false;
+  };
+  const propFree = (x, y) => {
+    if (at(x, y) !== '.') return false;
+    if (x === chest.x && y === chest.y) return false; // the chest stands here, though its tile is grass
+    for (const q of props) if (Math.max(Math.abs(q[0] - x), Math.abs(q[1] - y)) < 3) return false;
+    return true;
+  };
+  const placeProps = (n, ch, ok) => {
+    let placed = 0, tries = 0;
+    while (placed < n && tries++ < n * 200) {
+      const x = 2 + Math.floor(rng() * (W - 4)), y = 2 + Math.floor(rng() * (H - 4));
+      if (propFree(x, y) && ok(x, y)) { set(x, y, ch); props.push([x, y]); placed++; }
+    }
+  };
+  placeProps(1, 'J', (x, y) => nearCh(x, y, 'd', 1) && chebC(x, y) >= 4 && chebC(x, y) <= 8); // the signpost first: its corner by the street is the town's landmark
+  placeProps(3, 'F', (x, y) => nearCh(x, y, 'p', 2) && !nearCh(x, y, 'd', 1));
+  placeProps(1, 'W', (x, y) => chebC(x, y) >= 5 && chebC(x, y) <= 8 && !nearCh(x, y, 'd', 1) && !nearCh(x, y, 'p', 1));
+  placeProps(3, 'L', (x, y) => nearCh(x, y, 'd', 1) && chebC(x, y) > 3 && chebC(x, y) <= 12);
+  placeProps(2, 'Y', (x, y) => (nearCh(x, y, 'o', 3) || nearCh(x, y, 'p', 2)) && !nearCh(x, y, 'd', 1));
   // A coin-flip mirror: same grammar, different handedness.
   if (rng() < 0.5) {
     for (const row of g) row.reverse();
