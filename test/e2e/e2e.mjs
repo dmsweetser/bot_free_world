@@ -147,8 +147,15 @@ async function walkTo(page, tx, ty, timeout = 30000) {
   // hero has not moved in over a second, back off and strafe for a
   // beat, then resume.
   let anchor = null, anchorAt = 0, wiggle = null, wiggleUntil = 0;
+  let deathCheckAt = 0;
   try {
     for (;;) {
+      // A fall on the road raises the death screen, and the wake
+      // waits for its tap — a player gives it without thinking and
+      // walks on. Model the tap, or every later step of the walk
+      // pushes against a screen that will never lift (the towns
+      // journey's chest walk died exactly this way, Dec 31 loop).
+      if (Date.now() - deathCheckAt > 700) { deathCheckAt = Date.now(); await dismissDeath(page); }
       const p = await heroPos(page);
       if (Math.abs(tx - p.x) < 0.45 && Math.abs(ty - p.y) < 0.45) return p;
       if (Date.now() - t0 > timeout) {
@@ -170,7 +177,29 @@ async function walkTo(page, tx, ty, timeout = 30000) {
       }
       const now = Date.now();
       if (!anchor || Math.hypot(p.x - anchor.x, p.y - anchor.y) > 0.15) { anchor = p; anchorAt = now; }
-      else if (now - anchorAt > 1100 && now > wiggleUntil) {
+      else if (now - anchorAt > 2500) {
+        // Wedged for a long beat: if a beast is body-blocking the
+        // path, a player swats it — face it and swing, twice, then
+        // walk on. (A goblin trailed into the plot band and stood
+        // on the waypoint through a whole 30s timeout, Dec 31 loop.)
+        const foe = await page.evaluate(() => {
+          let best = null;
+          for (const m of S.ms) { const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y); if (!best || d < best.d) best = { d, dx: m[2] - myPos.x, dy: m[3] - myPos.y }; }
+          return best;
+        }).catch(() => null);
+        if (foe && foe.d < 1.8) {
+          const key = Math.abs(foe.dx) >= Math.abs(foe.dy) ? (foe.dx > 0 ? 'KeyD' : 'KeyA') : (foe.dy > 0 ? 'KeyS' : 'KeyW');
+          for (const c of [...held]) await page.keyboard.up(c);
+          held.clear();
+          await page.keyboard.down(key); await sleep(140); await page.keyboard.up(key);
+          await page.keyboard.press('Space'); await sleep(430);
+          await page.keyboard.press('Space'); await sleep(430);
+          anchorAt = Date.now();
+          continue;
+        }
+        anchorAt = now;
+      }
+      if (now - anchorAt > 1100 && now > wiggleUntil && anchor && Math.hypot(p.x - anchor.x, p.y - anchor.y) <= 0.15) {
         const dx0 = wp.x - p.x, dy0 = wp.y - p.y, d0 = Math.hypot(dx0, dy0) || 1;
         wiggle = { x: -dy0 / d0 - dx0 / d0 * 0.6, y: dx0 / d0 - dy0 / d0 * 0.6 }; // strafe + back off
         wiggleUntil = now + 380;
@@ -240,8 +269,10 @@ async function joyWalkTo(page, cdp, tx, ty, timeout = 45000) {
   let path = await planPath(page, tx, ty);
   if (!path) throw new Error(`joyWalkTo ${tx},${ty}: no route`);
   let wi = 0, planAt = Date.now();
+  let deathCheckAt = 0;
   try {
     for (;;) {
+      if (Date.now() - deathCheckAt > 700) { deathCheckAt = Date.now(); await dismissDeath(page); }
       const p = await heroPos(page);
       if (Math.abs(tx - p.x) < 0.5 && Math.abs(ty - p.y) < 0.5) return p;
       if (Date.now() - t0 > timeout) throw new Error(`joyWalkTo ${tx},${ty} timed out at ${p.x.toFixed(1)},${p.y.toFixed(1)}`);
@@ -501,7 +532,7 @@ async function townsJourney(browser) {
       }
     })();
     try {
-      await walkTo(page, 57.5, 60.5, 150000); // beside the Vale's board post
+      await walkTo(page, 63.5, 61.5, 150000); // beside the Vale's board post (rebuilt Vale: (63,60))
     } catch (e) {
       const tail = [];
       for (let i = 0; i < 12; i++) { const p = await heroPos(page).catch(() => null); if (p) tail.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); await sleep(250); }
@@ -785,7 +816,13 @@ async function phaseCJourney(browser) {
         }, [target.idx, target.hp]).catch(() => false);
       }
       const arrowsAfter = await pageR.evaluate(() => S.me.sd[3]);
-      ok(arrowsAfter === arrowsBefore - shotsFired, `phasec: each shot spent one arrow (${arrowsBefore} → ${arrowsAfter} over ${shotsFired})`);
+      // Each shot spends one arrow — but a killing shot is paid
+      // back by the fallen goblin's own drop (arrows [1,2,4] ride
+      // its table), so the honest count is: spent, plus at most
+      // one drop's worth returned. (A first-shot kill once read
+      // 15 → 16 over 1 and failed a true thing, Dec 31 loop.)
+      ok(arrowsAfter >= arrowsBefore - shotsFired && arrowsAfter <= arrowsBefore - shotsFired + 4,
+        `phasec: each shot spent one arrow (${arrowsBefore} → ${arrowsAfter} over ${shotsFired}, a kill's drop may return up to 4)`);
       ok(hitOk, 'phasec: the arrow landed on the goblin at range');
     }
 
@@ -797,45 +834,48 @@ async function phaseCJourney(browser) {
     await pageR.waitForFunction(() => S.me.wd === 0, null, { timeout: 8000 });
     await pageR.click('#drawerX');
     // The knife work is done the way a player does it: close in,
-    // face the beast, swing — and if the fight goes wrong (a fall,
-    // a miss, a goblin that will not hold still), close in again.
-    let landed = false, shotTaken = false;
-    for (let round = 0; round < 3 && !landed; round++) {
-      const gob2 = await pageR.evaluate(() => {
-        let best = null;
+    // face the beast, swing — and keep closing when it will not
+    // hold still. The old script swung four times at the spot a
+    // goblin had already left, against an hp snapshot taken before
+    // the walk; a fleeing goblin outran the arithmetic and the
+    // check failed a working knife (Dec 31 loop). This driver is
+    // the darkness journey's: re-aim every step, swing only inside
+    // the arc, and judge the blow against the hp at engagement.
+    let landed = false, shotTaken = false, engaged = null;
+    for (let step = 0; step < 40 && !landed; step++) {
+      const aim = await pageR.evaluate(() => {
+        let swingable = false, near = null;
         for (const m of S.ms) {
           if (m[1] !== 0) continue;
-          const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y);
-          if (!best || d < best.d) best = { idx: m[0], x: m[2], y: m[3], hp: m[4], d };
-        }
-        return best;
-      });
-      if (!gob2) break;
-      if (round === 0) ok(true, 'phasec: another goblin near for the knife');
-      await walkTo(pageR, gob2.x - 1.1, gob2.y, 45000).catch(() => {});
-      for (let swing = 0; swing < 4 && !landed; swing++) {
-        const dir = await pageR.evaluate((idx) => {
-          const m = S.ms.find((q) => q[0] === idx);
-          if (!m) return 'KeyD';
           const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
-          return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW');
-        }, gob2.idx);
-        await pageR.keyboard.down(dir);
-        await sleep(130);
-        await pageR.keyboard.up(dir);
-        await sleep(110);
-        await pageR.keyboard.press('Space');
-        if (!shotTaken) {
-          shotTaken = true;
-          await sleep(70);
-          await pageR.screenshot({ path: path.join(shots, 'swing.png') });
+          const d = Math.hypot(dx, dy);
+          const dot = d > 0.01 ? (dx * myFace[0] + dy * myFace[1]) / d : 1;
+          if (d <= 1.3 && dot >= 0.55) swingable = true;
+          if (!near || d < near.d) near = { idx: m[0], x: m[2], y: m[3], hp: m[4], d, key: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW') };
         }
-        await sleep(350);
-        landed = await pageR.evaluate(([idx, hp0]) => {
-          const m = S.ms.find((q) => q[0] === idx);
-          return !m || m[4] < hp0;
-        }, [gob2.idx, gob2.hp]).catch(() => false);
+        return { swingable, near };
+      });
+      if (!aim.near) break;
+      if (step === 0) ok(true, 'phasec: another goblin near for the knife');
+      if (!engaged || engaged.idx !== aim.near.idx) engaged = { idx: aim.near.idx, hp: aim.near.hp, swung: false };
+      if (aim.near.hp < engaged.hp) { landed = true; break; }
+      if (!aim.swingable) {
+        await pageR.keyboard.down(aim.near.key);
+        await sleep(130);
+        await pageR.keyboard.up(aim.near.key);
+        await sleep(110);
+        continue;
       }
+      await pageR.keyboard.press('Space');
+      engaged.swung = true;
+      if (!shotTaken) {
+        shotTaken = true;
+        await sleep(70);
+        await pageR.screenshot({ path: path.join(shots, 'swing.png') });
+      }
+      await sleep(420);
+      const after = await pageR.evaluate((idx) => { const m = S.ms.find((q) => q[0] === idx); return m ? m[4] : null; }, engaged.idx).catch(() => null);
+      if (after === null ? engaged.swung : after < engaged.hp) landed = true;
     }
     ok(landed, 'phasec: the swing landed — the goblin felt the knife');
 
@@ -1361,7 +1401,7 @@ async function gardenJourney(browser) {
     });
     await registerAndEnter(page, 'E2E Gardener', 'gardener', BASE6);
     // Claim the plot south of the green, as the desktop journey does.
-    await walkTo(page, 62.5, 74.5);
+    await walkTo(page, 65.5, 74.5);
     await waitPrompt(page, 'Claim this plot');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
@@ -1393,7 +1433,7 @@ async function gardenJourney(browser) {
     await page.waitForFunction(() => S.me.sd[1] >= 1, null, { timeout: 8000 });
     ok(true, 'garden: foraged garden seeds for the plot');
     // Home again: plant a garden row on a chosen square of the plot.
-    await walkTo(page, 62.5, 74.5, 40000);
+    await walkTo(page, 65.5, 74.5, 40000);
     await page.click('#seeds button[data-s="garden"]');
     await page.waitForFunction(() => {
       const tx = document.getElementById('promptTxt').textContent;
@@ -1596,7 +1636,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Walker', 'wayfarer');
         ok(true, 'desktop: registered through the real passkey ceremony and entered');
         await page.screenshot({ path: path.join(shots, 'world-desktop.png') });
-        await walkTo(page, 62.5, 74.5); // a tilled plot south of the green
+        await walkTo(page, 65.5, 74.5); // a tilled plot south-east of the green (rebuilt Vale: x63-67, y73-76)
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'desktop: walked to a plot; prompt promises "Claim this plot"');
         await page.keyboard.press('KeyE');
@@ -1619,7 +1659,7 @@ async function main() {
         await page.keyboard.press('KeyE');
         await page.waitForFunction(() => (S.me.sd || [0])[0] >= 1, null, { timeout: 8000 });
         ok(true, 'desktop: foraged an acorn from beneath the oak — the pouch now holds a seed');
-        await walkTo(page, 62.5, 74.5, 40000);
+        await walkTo(page, 65.5, 74.5, 40000);
         await page.waitForFunction(() => {
           const tx = document.getElementById('promptTxt').textContent;
           return tx.includes('Plant') && !tx.includes('needs');
@@ -1633,7 +1673,7 @@ async function main() {
         try { await page.waitForFunction(planted, null, { timeout: 3000 }); }
         catch { await page.keyboard.press('KeyE'); await page.waitForFunction(planted, null, { timeout: 8000 }); }
         ok(true, 'desktop: E planted the found acorn on the new homestead');
-        await walkTo(page, 59.5, 60.5); // beside the notice board — its east side, where the way south is open
+        await walkTo(page, 63.5, 61.5); // beside the notice board (rebuilt Vale: the board stands at (63,60), north-east of the green)
         await waitPrompt(page, 'Read the notice board');
         await page.keyboard.press('KeyE');
         await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
@@ -1688,14 +1728,14 @@ async function main() {
         // Steer by joystick to a plot, claim it with the Interact button.
         // (Plot 2 — the desktop journey already claimed plot 4; the
         // journeys share one world, like real neighbors would.)
-        await joyWalkTo(page, cdp, 71.5, 74.5);
+        await joyWalkTo(page, cdp, 74.5, 77.5); // the plot east of the pond (rebuilt Vale: x72-76, y76-79)
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'touch 390: joystick-steered to a plot; prompt shows');
         await page.tap('#btnAct');
         await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
         ok(true, 'touch 390: Interact button claimed the homestead');
         // …and to the board, opened and closed by taps.
-        await joyWalkTo(page, cdp, 57.5, 60.5);
+        await joyWalkTo(page, cdp, 63.5, 61.5); // beside the notice board (rebuilt Vale: (63,60))
         await waitPrompt(page, 'Read the notice board');
         await page.tap('#btnAct');
         await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
@@ -1717,7 +1757,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Small', 'warden');
         const joyBox360 = await page.locator('#joy').boundingBox();
         ok(joyBox360 && joyBox360.x >= 0 && joyBox360.x + joyBox360.width <= 361, 'touch 360: the always-visible joystick fits the narrow viewport');
-        await joyWalkTo(page, cdp, 56.5, 74.5); // plot 3 — plots 4 and 2 are taken by the earlier journeys
+        await joyWalkTo(page, cdp, 59.5, 74.5); // plot 3 — the earlier journeys took their own (rebuilt Vale: x57-61, y73-76)
         await waitPrompt(page, 'Claim this plot');
         const pBox = await page.locator('#prompt').boundingBox();
         ok(pBox && pBox.x >= 0 && pBox.x + pBox.width <= 361, 'touch 360: prompt bar fits the narrow viewport');
