@@ -174,7 +174,7 @@ test('the community chest: give, take, ledger, the daily cap, and no overdraw', 
   await waitFor(() => a.conn.msgs.some((m) => m.t === 'chest'));
   const opened = [...a.conn.msgs].reverse().find((m) => m.t === 'chest');
   assert.equal(opened.town, 'The Vale');
-  assert.deepEqual(opened.items, { sapling: 0, garden: 0, flowers: 0, acorn: 0, berries: 0, blooms: 0 });
+  assert.deepEqual(opened.items, { sapling: 0, garden: 0, flowers: 0, acorn: 0, berries: 0, blooms: 0, herbs: 0, honeycomb: 0 });
 
   send(a.conn, { t: 'chestgive', item: 'garden' });
   send(a.conn, { t: 'chestgive', item: 'garden' });
@@ -212,7 +212,7 @@ test('the community chest: give, take, ledger, the daily cap, and no overdraw', 
   assert.equal(handle.store.getPlayer(a.p.id).renown, renownAtCap, 'past the cap, gifts earn no more standing today');
 
   // Per-town isolation: the other town's chest never moved.
-  assert.deepEqual(handle.store.chestContents(2), { sapling: 0, garden: 0, flowers: 0, acorn: 0, berries: 0, blooms: 0 });
+  assert.deepEqual(handle.store.chestContents(2), { sapling: 0, garden: 0, flowers: 0, acorn: 0, berries: 0, blooms: 0, herbs: 0, honeycomb: 0 });
   a.conn.ws.close();
 });
 

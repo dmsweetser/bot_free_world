@@ -379,6 +379,49 @@ test('fruitfulness: thriving plants yield produce; a brightened row yields doubl
   a.conn.ws.close();
 });
 
+test('the full larder: rows sometimes yield herb bundles, flower beds sometimes honeycomb; both gift at the chest', async (t) => {
+  const { handle, base, wsBase } = await startTestServer({ growMs: 1000, produceMs: 250, darkTickMs: 50 });
+  t.after(() => handle.close());
+  const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Ada');
+  Object.assign(a.p, { x: PLOT_ANCHORS[2][0] + 2.5, y: PLOT_ANCHORS[2][1] + 1.5 });
+  act(a.conn);
+  await waitFor(() => handle.store.homesteadByOwner(a.p.id));
+  const st = handle.store;
+  const now = Date.now();
+  const rowTile = plotTile(2, 1, 1);
+  const row = st.addPlanting(2, rowTile.x, rowTile.y, 'garden', now - 10_000);
+  st.setPlantingGarden(row.id, {
+    planterId: a.p.id, homeTownId: 1, growthMs: 2000,
+    anchorAt: now, waterUntil: now + 3600_000, lastYieldAt: 0,
+  });
+  const flTile = plotTile(2, 2, 1);
+  const fl = st.addPlanting(2, flTile.x, flTile.y, 'flowers', now - 10_000);
+  st.setPlantingGarden(fl.id, {
+    planterId: a.p.id, homeTownId: 1, growthMs: 2000,
+    anchorAt: now, waterUntil: now + 3600_000, lastYieldAt: 0,
+  });
+  // ~1 in 3 row yields is herbs; ~1 in 5 flower yields is honeycomb.
+  // With a 250 ms produce timer both arrive quickly in practice.
+  await waitFor(() => st.stackCount(a.p.id, 'herbs') >= 1);
+  await waitFor(() => st.stackCount(a.p.id, 'honeycomb') >= 1);
+
+  // Both ride the chest like every other produce.
+  const town = handle.internals.world.towns[0];
+  Object.assign(a.p, { x: town.chest_x + 0.5, y: town.chest_y + 0.5 });
+  await sleep(300);
+  send(a.conn, { t: 'chestgive', item: 'herbs' });
+  await waitFor(() => st.chestCount(1, 'herbs') === 1);
+  send(a.conn, { t: 'chesttake', item: 'herbs' });
+  await waitFor(() => st.chestCount(1, 'herbs') === 0);
+  assert.ok(st.stackCount(a.p.id, 'herbs') >= 1, 'the herb bundle came home again');
+  send(a.conn, { t: 'chestgive', item: 'honeycomb' });
+  await waitFor(() => st.chestCount(1, 'honeycomb') === 1);
+  send(a.conn, { t: 'chesttake', item: 'honeycomb' });
+  await waitFor(() => st.chestCount(1, 'honeycomb') === 0);
+  assert.ok(st.stackCount(a.p.id, 'honeycomb') >= 1, 'the honeycomb came home again');
+  a.conn.ws.close();
+});
+
 // ---------------------------------------------------------------------------
 // Wild planting
 // ---------------------------------------------------------------------------

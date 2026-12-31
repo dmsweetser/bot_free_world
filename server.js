@@ -2105,6 +2105,7 @@ function createServer(overrides = {}) {
       stack: {
         sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers, arrow: p.arrows, acorn: p.pouch,
         berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
+        herbs: store.stackCount(p.id, 'herbs'), honeycomb: store.stackCount(p.id, 'honeycomb'),
       },
     }));
   }
@@ -3274,7 +3275,9 @@ function createServer(overrides = {}) {
   // watered, in its season — yields produce on its timer, into its
   // keeper's pouch, whether or not the keeper is in the world to
   // see it fall. Garden rows give baskets of berries (double from a
-  // brightened row), flowers give cut blooms, and a tree lets fall
+  // brightened row) — though about one yield in three comes up a
+  // bundle of herbs instead — flowers give cut blooms, with a piece
+  // of honeycomb about one yield in five, and a tree lets fall
   // a golden acorn now and then — oftener when it stands great,
   // with elbow room. Produce rides the pouch and the chest like
   // seeds do: it exists to be given.
@@ -3293,8 +3296,14 @@ function createServer(overrides = {}) {
       if (ownerId == null) continue;
       const ord = order.get(pl.id) || {};
       let item = null, n = 0;
-      if (pl.type === 'garden') { item = 'berries'; n = ord.bright ? 2 : 1; }
-      else if (pl.type === 'flowers') { item = 'blooms'; n = 1; }
+      if (pl.type === 'garden') {
+        if (Math.random() < 1 / 3) { item = 'herbs'; n = 1; }
+        else { item = 'berries'; n = ord.bright ? 2 : 1; }
+      }
+      else if (pl.type === 'flowers') {
+        if (Math.random() < 0.2) { item = 'honeycomb'; n = 1; }
+        else { item = 'blooms'; n = 1; }
+      }
       else if (pl.type === 'sapling' && Math.random() < (ord.great ? 0.8 : 0.3)) { item = 'acorn'; n = 1; }
       if (!item) continue;
       const p = players.get(ownerId);
@@ -3311,7 +3320,11 @@ function createServer(overrides = {}) {
           ? 'A golden acorn has fallen from your tree — ripe for the giving.'
           : item === 'berries'
             ? `Your garden row has yielded ${n > 1 ? 'two baskets' : 'a basket'} of berries — fruit for giving.`
-            : 'Your flowers have yielded cut blooms — beauty for giving.');
+            : item === 'herbs'
+              ? 'Your garden row has yielded a bundle of herbs — a cook’s and a healer’s gift.'
+              : item === 'honeycomb'
+                ? 'Your flowers have yielded a piece of honeycomb — the bees pay their rent.'
+                : 'Your flowers have yielded cut blooms — beauty for giving.');
       }
     }
   }
@@ -3502,6 +3515,8 @@ function createServer(overrides = {}) {
         for (const t of ['sapling', 'garden', 'flowers']) if (c[t] > 0) store.addSeed(p.id, t, c[t]);
         if (c.berries > 0) store.addStack(p.id, 'berries', c.berries);
         if (c.blooms > 0) store.addStack(p.id, 'blooms', c.blooms);
+        if (c.herbs > 0) store.addStack(p.id, 'herbs', c.herbs);
+        if (c.honeycomb > 0) store.addStack(p.id, 'honeycomb', c.honeycomb);
         if (c.acorns > 0) p.pouch = store.addPouchAcorns(p.id, c.acorns);
         p.seeds = store.seedsOf(p.id);
         store.removeBundle(b.id);
@@ -3561,14 +3576,18 @@ function createServer(overrides = {}) {
   // need goes in the chest on its green, for whoever needs it. Giving
   // earns a whisper of standing (daily-capped); taking earns nothing
   // and can never exceed what the chest actually holds.
-  const CHEST_ITEMS = ['sapling', 'garden', 'flowers', 'acorn', 'berries', 'blooms'];
+  const CHEST_ITEMS = ['sapling', 'garden', 'flowers', 'acorn', 'berries', 'blooms', 'herbs', 'honeycomb'];
   const itemNoun = (item, n) => (item === 'acorn'
     ? (n === 1 ? 'golden acorn' : 'golden acorns')
     : item === 'berries'
       ? (n === 1 ? 'basket of berries' : 'baskets of berries')
       : item === 'blooms'
         ? 'cut blooms'
-        : SEED_NOUN[item][n === 1 ? 0 : 1]);
+        : item === 'herbs'
+          ? (n === 1 ? 'herb bundle' : 'herb bundles')
+          : item === 'honeycomb'
+            ? 'honeycomb'
+            : SEED_NOUN[item][n === 1 ? 0 : 1]);
 
   const gearWire = (g) => {
     const isW = !!WEAPON_BY_ID[g.def];
@@ -3591,6 +3610,7 @@ function createServer(overrides = {}) {
       pouch: {
         ...store.seedsOf(p.id), acorn: p.pouch,
         berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
+        herbs: store.stackCount(p.id, 'herbs'), honeycomb: store.stackCount(p.id, 'honeycomb'),
       }, ledger,
       gear: store.chestGear(town.id).map(gearWire),
       myGear: store.gearOf(p.id).map(gearWire),
@@ -3618,7 +3638,7 @@ function createServer(overrides = {}) {
       if (!store.takePouchAcorn(p.id)) return sendNote(p, 'No golden acorns in your pouch to give.');
       p.pouch = store.pouchAcorns(p.id);
     } else {
-      if (!store.takeSeed(p.id, item)) return sendNote(p, `No ${SEED_NOUN[item][1]} in your pouch to give.`);
+      if (!store.takeSeed(p.id, item)) return sendNote(p, `No ${itemNoun(item, 2)} in your pouch to give.`);
       p.seeds = store.seedsOf(p.id);
     }
     store.chestGive(town.id, item, 1);
@@ -3721,6 +3741,16 @@ function createServer(overrides = {}) {
       const na = 3 + Math.floor(Math.random() * 4);
       p.arrows = store.addStack(p.id, 'arrow', na);
       found = ` And ${na} sound arrows.`;
+    }
+    // And now and then the keeper of the place tucked a taste of the
+    // garden beside the stone: a bundle of herbs, or honeycomb.
+    if (Math.random() < 0.3) {
+      const it = Math.random() < 0.5 ? 'herbs' : 'honeycomb';
+      store.addStack(p.id, it, 1);
+      sendInv(p);
+      found += it === 'herbs'
+        ? ' And a bundle of herbs, tucked beside.'
+        : ' And a piece of honeycomb, still sweet.';
     }
     awardStanding(p, 5, now);
     return sendNote(p, `${nb.name}. ${def.plaque} Beneath a loose stone: 2 ${SEED_NOUN[type][1]} and a golden acorn, left for whoever found this place.${found}`);
@@ -3842,13 +3872,14 @@ function createServer(overrides = {}) {
     const contents = {
       sapling: seeds.sapling || 0, garden: seeds.garden || 0, flowers: seeds.flowers || 0,
       berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
+      herbs: store.stackCount(p.id, 'herbs'), honeycomb: store.stackCount(p.id, 'honeycomb'),
       acorns: store.pouchAcorns(p.id),
     };
     const carried = contents.sapling + contents.garden + contents.flowers
-      + contents.berries + contents.blooms + contents.acorns;
+      + contents.berries + contents.blooms + contents.herbs + contents.honeycomb + contents.acorns;
     let bundle = null;
     if (carried > 0) {
-      for (const t of ['sapling', 'garden', 'flowers', 'berries', 'blooms']) {
+      for (const t of ['sapling', 'garden', 'flowers', 'berries', 'blooms', 'herbs', 'honeycomb']) {
         if (contents[t] > 0) store.takeStack(p.id, t, contents[t]);
       }
       if (contents.acorns > 0) store.clearPouchAcorns(p.id);
