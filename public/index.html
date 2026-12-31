@@ -15,14 +15,16 @@ input,select{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-ra
 /* ---- the gate (entry screen): a storybook's first page ---- */
 #gate{max-width:660px;margin:0 auto;padding:16px 12px 34px}
 #gateArt{width:100%;height:auto;display:block;border-radius:12px 12px 0 0;box-shadow:0 6px 24px rgba(0,0,0,.4)}
-.sheet{background:linear-gradient(180deg,#f7f0da,#eee0ba);color:#33270f;border:1px solid #a8873c;border-top:none;border-radius:0 0 12px 12px;padding:16px 18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.sheet{background-color:#f3e9c8;background-image:radial-gradient(rgba(122,90,40,.06) 1px,transparent 1.4px),radial-gradient(rgba(255,255,255,.055) 1px,transparent 1.4px),linear-gradient(180deg,#f7f0da,#eee0ba);background-size:7px 7px,9px 9px,100% 100%;background-position:0 0,3px 4px,0 0;color:#33270f;border:1px solid #a8873c;border-top:none;border-radius:0 0 12px 12px;padding:16px 18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.sheet .welcome::first-letter{font-family:Georgia,serif;font-size:20px;font-weight:700;color:#8a6d1f;line-height:1}
 #gate h1{font-family:Georgia,'Times New Roman',serif;font-size:28px;letter-spacing:.01em;margin:0;text-align:center;color:#33270f}
 #gate .sub{font-family:Georgia,'Times New Roman',serif;font-style:italic;text-align:center;color:#6d5c33;margin:1px 0 8px}
 .sheet .small{color:#6d5c33}
 .sheet input{background:#fffdf4;color:#33270f;border:1px solid #a8873c}
 .sheet button{background:#37503a;color:#f3ecd9;border-color:#2c442e}
 .sheet button:hover{background:#446549}
-#disc{border:1px solid #8a6d1f;background:#2b2413;border-radius:8px;padding:12px 14px;margin:12px 0;color:#f5efdd;font-size:15px;line-height:1.6}
+#disc{position:relative;border:1px solid #8a6d1f;border-top:3px solid #c9a227;background:#2b2413;border-radius:8px;padding:12px 14px;margin:12px 0;color:#f5efdd;font-size:15px;line-height:1.6}
+#disc::after{content:'';position:absolute;top:-12px;right:14px;width:23px;height:23px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#e0654a,#a33327 58%,#7e271c);box-shadow:0 1px 3px rgba(0,0,0,.5),inset 0 0 0 2.5px rgba(255,215,160,.35)}
 #disc b{font-size:16.5px;color:#ffd23e}
 #err{color:#b03a26;min-height:18px}
 .fld{display:block;margin:11px 0;font-family:Georgia,serif;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:#6d5c33}
@@ -94,7 +96,7 @@ body.touch #btns{display:flex}
 <div class="sheet">
 <h1>Bot-Free World</h1>
 <div class="sub">— the Vale —</div>
-<div class="small" style="text-align:center">A small vale that remembers you. Entry — and staying — requires a passkey with user verification: a present human, or no one.</div>
+<div class="small welcome" style="text-align:center">A small vale that remembers you. Entry — and staying — requires a passkey with user verification: a present human, or no one.</div>
 <div id="disc"><b>Built by AI. Unplayable by AI.</b><br>
 An AI wrote every line of this world — and no AI can set foot in it. Here is how. Getting in takes a passkey, proven by your fingerprint, your face, or your PIN, on your own device: the proof is a person showing up, and a program has no person to show. There is no password, no API key, and no other door — the passkey ceremony is the only way in. Every five minutes the Vale asks again, so nothing unattended stays inside. And some things here take two bodies: the way past the standing stones opens only for two distinct verified humans, standing together.</div>
 <div class="small" style="text-align:center;margin:2px 0 4px"><a href="/privacy" style="color:#8a6d1f;font-weight:600">Privacy — exactly what we keep</a> · <a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener" style="color:#8a6d1f;font-weight:600">Source code</a> · <a href="/sponsor" style="color:#8a6d1f;font-weight:600">Sponsor a notice</a></div>
@@ -381,13 +383,16 @@ function drawCardHero(cvEl,cls,hue){
   g.fillStyle='rgba(89,133,58,0.25)';g.beginPath();g.ellipse(26,47,20,4.4,0,0,7);g.fill();
   g.fillStyle=cloakCol(hue);
   g.beginPath();g.moveTo(19,18);g.quadraticCurveTo(14,32,13,45);g.lineTo(39,45);g.quadraticCurveTo(38,32,33,18);g.closePath();g.fill();
+  g.fillStyle='rgba(255,244,205,0.22)';g.beginPath();g.moveTo(21.5,18);g.quadraticCurveTo(16.8,32,16.2,45);g.lineTo(23.5,45);g.quadraticCurveTo(23.8,31,25,19);g.closePath();g.fill(); // the lit side
   g.fillStyle='rgba(0,0,0,0.16)';g.beginPath();g.moveTo(27,18);g.quadraticCurveTo(37,32,38,45);g.lineTo(30,45);g.closePath();g.fill();
+  g.fillStyle='rgba(0,0,0,0.15)';g.fillRect(15.5,43.2,21,1.8); // the hem's shadow
   g.fillStyle='#5d4326';g.fillRect(17,33,18,2.4);g.fillStyle='#ffd23e';g.fillRect(24.8,33,2.4,2.4);
   g.strokeStyle=cloakCol(hue);g.lineWidth=3.4;g.lineCap='round';
   g.beginPath();g.moveTo(19,20);g.lineTo(16.4,32);g.moveTo(33,20);g.lineTo(35.6,32);g.stroke();
   g.fillStyle='#eec39a';g.beginPath();g.arc(16.4,32.6,1.7,0,7);g.arc(35.6,32.6,1.7,0,7);g.fill();
   g.fillStyle='#eec39a';g.beginPath();g.arc(26,14,6.4,0,7);g.fill();
   g.fillStyle='#6b4a2a';g.beginPath();g.arc(26,14,6.45,Math.PI*1.02,Math.PI*1.98);g.quadraticCurveTo(26,10.6,19.55,13.8);g.closePath();g.fill();
+  g.fillStyle='rgba(255,240,210,0.20)';g.beginPath();g.ellipse(23.8,11.4,2.6,1.25,-0.5,0,7);g.fill(); // light caught in the hair
   g.fillStyle='#2a1c10';g.beginPath();g.ellipse(23.9,14.5,0.82,1.05,0,0,7);g.ellipse(28.1,14.5,0.82,1.05,0,0,7);g.fill();
   g.fillStyle='rgba(255,255,255,0.9)';g.beginPath();g.arc(23.65,14.15,0.28,0,7);g.arc(27.85,14.15,0.28,0,7);g.fill();
   if(cls==='wayfarer'){g.fillStyle=cloakCol(hue);g.beginPath();g.arc(26,15.4,8.2,Math.PI*0.92,Math.PI*2.08);g.fill();g.beginPath();g.moveTo(17.8,15);g.lineTo(26,7.5);g.lineTo(34.2,15);g.closePath();g.fill()}
@@ -409,25 +414,85 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
     document.querySelectorAll('#clsgrid .clscard').forEach(x=>x.classList.toggle('on',x===c));
   });
   paintCards();
-  // The painted vale over the door: sky, hills, the river, burrow
-  // mounds and orchard rows — the same world, drawn small.
+  // The painted vale over the door — the same world, drawn small,
+  // in layers: a dawn sky with slow clouds, three hills in
+  // atmospheric fade, the river banked and bridged, burrows with
+  // lit windows and chimney smoke, an orchard row in perspective,
+  // and one small figure walking the path — someone lives here.
+  // It repaints while the gate stands open and rests once hidden.
   const g=$('gateArt').getContext('2d'),W=660,H=190;
-  const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#f7c873');sky.addColorStop(0.55,'#e9d9a0');sky.addColorStop(1,'#b8cf8e');
-  g.fillStyle=sky;g.fillRect(0,0,W,H);
-  g.fillStyle='#fff3c4';g.beginPath();g.arc(556,40,21,0,7);g.fill();
-  g.fillStyle='rgba(255,243,196,0.5)';g.beginPath();g.arc(556,40,34,0,7);g.fill();
-  g.fillStyle='#7ba05b';g.beginPath();g.moveTo(0,118);g.quadraticCurveTo(150,64,330,104);g.quadraticCurveTo(500,132,660,96);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill();
-  g.fillStyle='#59853a';g.beginPath();g.moveTo(0,146);g.quadraticCurveTo(200,104,420,138);g.quadraticCurveTo(560,156,660,140);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill();
-  g.strokeStyle='#48779f';g.lineWidth=15;g.beginPath();g.moveTo(492,96);g.quadraticCurveTo(470,140,486,190);g.stroke();
-  g.strokeStyle='#a8834f';g.lineWidth=7;g.beginPath();g.moveTo(60,190);g.quadraticCurveTo(240,140,392,132);g.stroke();
-  const tree=(x,y,s)=>{g.fillStyle='#6b4a2a';g.fillRect(x-2*s,y-8*s,4*s,10*s);g.fillStyle='#2c5a27';g.beginPath();g.arc(x,y-16*s,13*s,0,7);g.fill();g.fillStyle='#386e30';g.beginPath();g.arc(x-6*s,y-20*s,8*s,0,7);g.fill();g.fillStyle='#4c8a3d';g.beginPath();g.arc(x-8*s,y-23*s,4.4*s,0,7);g.fill()};
-  tree(70,120,1.1);tree(112,132,0.8);tree(610,128,1.2);tree(576,142,0.85);tree(430,116,0.7);
-  const burrow=(x,y,s)=>{g.fillStyle='#679a44';g.beginPath();g.ellipse(x,y,26*s,20*s,0,Math.PI,0);g.fill();g.fillStyle='#8a5a2e';g.beginPath();g.arc(x,y-1,8*s,0,7);g.fill();g.fillStyle='#a06a35';g.beginPath();g.arc(x,y,6.2*s,0,7);g.fill();g.fillStyle='#ffd23e';g.beginPath();g.arc(x+3.4*s,y,1.1*s,0,7);g.fill()};
-  burrow(196,152,1);burrow(252,158,0.8);
-  g.fillStyle='#c8402e';for(const[ox,oy]of[[520,138],[536,146],[506,148],[528,132]]){g.beginPath();g.arc(ox,oy,2.2,0,7);g.fill()}
-  g.fillStyle='#3a7531';g.beginPath();g.arc(520,142,13,0,7);g.arc(538,148,10,0,7);g.fill();
-  g.fillStyle='rgba(51,39,15,0.65)';g.font='italic 13px Georgia,serif';g.textAlign='center';
-  g.fillText('a place, not a race — five minutes a visit is the whole rhythm',W/2,H-8);
+  const gRng=s=>{let a=(s>>>0)||1;return()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296}};
+  const blob=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+  const gTree=(x,y,s,seed)=>{const r=gRng(seed);
+    g.fillStyle='#6b4a2a';g.fillRect(x-2*s,y-9*s,4*s,11*s);
+    blob(x,y-17*s,13*s,'#2c5a27');blob(x-6*s,y-12*s,9.5*s,'#2c5a27');blob(x+6*s,y-12*s,9*s,'#2c5a27');
+    blob(x-3*s,y-20*s,9*s,'#386e30');blob(x+4*s,y-16*s,7.5*s,'#386e30');
+    blob(x-5*s,y-24*s,4.6*s,'#4c8a3d');blob(x+1*s,y-22*s,3.6*s,'#4c8a3d');
+    for(let i=0;i<4;i++){g.fillStyle='rgba(255,246,190,0.15)';g.beginPath();g.arc(x+(r()*2-1)*8*s,y-20*s+r()*7*s,1.1*s,0,7);g.fill()}};
+  const gClouds=[{x:60,y:22,s:1.1,v:.5},{x:210,y:12,s:.7,v:.8},{x:330,y:30,s:1.3,v:.35},{x:470,y:16,s:.8,v:.65},{x:590,y:34,s:.6,v:.9}];
+  const gBurrow=(x,y,s,t,ph)=>{
+    g.fillStyle='#679a44';g.beginPath();g.ellipse(x,y,26*s,20*s,0,Math.PI,0);g.fill();
+    g.fillStyle='#77ac55';g.beginPath();g.ellipse(x-6*s,y-4*s,15*s,11*s,0,Math.PI,0);g.fill();
+    g.fillStyle='#5d4a33';g.fillRect(x+13*s,y-21*s,5*s,9*s); // the chimney
+    for(let i=0;i<3;i++){const u=((t*0.011+ph+i*0.33)%1);g.fillStyle=`rgba(238,236,228,${0.5*(1-u)})`;g.beginPath();g.arc(x+15.5*s+Math.sin(u*5+ph)*2.4*s,y-24*s-u*17*s,(1.6+u*2.6)*s,0,7);g.fill()}
+    g.fillStyle='#8a5a2e';g.beginPath();g.arc(x,y-1,8*s,0,7);g.fill();
+    g.fillStyle='#a06a35';g.beginPath();g.arc(x,y,6.2*s,0,7);g.fill();
+    g.fillStyle='#ffd23e';g.beginPath();g.arc(x+3.4*s,y,1.1*s,0,7);g.fill();
+    const wg=g.createRadialGradient(x-13*s,y-6*s,0.4,x-13*s,y-6*s,5*s);wg.addColorStop(0,'rgba(255,220,120,0.95)');wg.addColorStop(1,'rgba(255,220,120,0)');
+    g.fillStyle=wg;g.beginPath();g.arc(x-13*s,y-6*s,5*s,0,7);g.fill();
+    g.fillStyle='#ffe9a8';g.beginPath();g.arc(x-13*s,y-6*s,1.7*s,0,7);g.fill()}; // a round lit window
+  const paintGate=t=>{
+    const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#eaa75c');sky.addColorStop(0.35,'#f7c873');sky.addColorStop(0.62,'#eee0a8');sky.addColorStop(1,'#c3d69a');
+    g.fillStyle=sky;g.fillRect(0,0,W,H);
+    const sg=g.createRadialGradient(556,40,4,556,40,64);sg.addColorStop(0,'rgba(255,246,205,0.95)');sg.addColorStop(0.35,'rgba(255,238,180,0.5)');sg.addColorStop(1,'rgba(255,238,180,0)');
+    g.fillStyle=sg;g.fillRect(486,0,150,110);
+    g.fillStyle='#fff6d8';g.beginPath();g.arc(556,40,17,0,7);g.fill();
+    for(const c of gClouds){const cx0=((c.x+t*0.006*c.v)%(W+110))-55,cy=c.y;
+      g.fillStyle='rgba(233,201,150,0.35)';g.beginPath();g.ellipse(cx0,cy+4*c.s,17*c.s,5*c.s,0,0,7);g.fill();
+      g.fillStyle='rgba(255,250,235,0.8)';g.beginPath();g.ellipse(cx0,cy,16*c.s,5.4*c.s,0,0,7);g.ellipse(cx0-9*c.s,cy+1.4*c.s,10*c.s,4*c.s,0,0,7);g.ellipse(cx0+10*c.s,cy+1.2*c.s,11*c.s,4.4*c.s,0,0,7);g.fill()}
+    g.fillStyle='rgba(147,177,132,0.8)';g.beginPath();g.moveTo(0,106);g.quadraticCurveTo(170,58,340,92);g.quadraticCurveTo(520,118,660,84);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // far hills, paled by the air
+    g.fillStyle='rgba(116,149,92,0.92)';g.beginPath();g.moveTo(0,130);g.quadraticCurveTo(190,84,430,118);g.quadraticCurveTo(570,136,660,112);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // mid hills
+    g.fillStyle='#59853a';g.beginPath();g.moveTo(0,152);g.quadraticCurveTo(210,116,430,146);g.quadraticCurveTo(570,162,660,144);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // the near green
+    gTree(96,102,0.5,11);gTree(624,98,0.45,12); // far trees, small in the haze
+    // the river: sand banks first, then the water, then its sparkle
+    g.strokeStyle='rgba(201,177,131,0.85)';g.lineWidth=21;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
+    const wgr=g.createLinearGradient(0,94,0,190);wgr.addColorStop(0,'#5d8cb5');wgr.addColorStop(1,'#31587c');
+    g.strokeStyle=wgr;g.lineWidth=15;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
+    for(let i=0;i<7;i++){const u=i*0.13+((t*0.0004+i*0.13)%0.2),rx=492-20*Math.sin(u*Math.PI)+((i*53)%13)-6,ry=100+u*84;g.fillStyle=`rgba(255,255,246,${0.25+0.45*Math.abs(Math.sin(t*0.0016+i*1.7))})`;g.beginPath();g.arc(rx,ry,1.3,0,7);g.fill()}
+    // the path, in two reaches, and the little bridge between
+    g.strokeStyle='#a8834f';g.lineWidth=7;g.beginPath();g.moveTo(56,190);g.quadraticCurveTo(240,142,462,138);g.stroke();
+    g.beginPath();g.moveTo(498,140);g.quadraticCurveTo(540,142,586,152);g.stroke();
+    g.strokeStyle='rgba(240,225,190,0.4)';g.lineWidth=2.6;g.setLineDash([1.5,7]);g.beginPath();g.moveTo(56,190);g.quadraticCurveTo(240,142,462,138);g.stroke();g.setLineDash([]);
+    g.save();g.translate(480,139);g.rotate(-0.04);g.fillStyle='#77572f';g.fillRect(-23,-4,46,11);
+    g.fillStyle='#8a6a42';for(let i=0;i<5;i++)g.fillRect(-22+i*9.4,-3.4,8,9.6);
+    g.fillStyle='#6b4a2a';g.fillRect(-24,-6.4,48,2.6);g.fillRect(-24,5.4,48,2.2);g.restore();
+    gTree(70,122,1.05,13);gTree(112,134,0.8,14);gTree(610,130,1.15,15);gTree(576,144,0.85,16);gTree(430,118,0.68,17);
+    // mid-ground furniture: two standing stones above the path, and
+    // a fence run along the lower field — the vale is kept, not wild
+    g.fillStyle='#8f8f88';g.beginPath();g.moveTo(322,132);g.lineTo(326,106);g.quadraticCurveTo(330,100,334,106);g.lineTo(338,132);g.closePath();g.fill();
+    g.fillStyle='rgba(255,255,255,0.20)';g.fillRect(327,108,2.4,22);
+    g.fillStyle='#83837b';g.beginPath();g.moveTo(346,132);g.lineTo(349,114);g.quadraticCurveTo(352,110,355,114);g.lineTo(358,132);g.closePath();g.fill();
+    g.strokeStyle='#6b4a2a';g.lineWidth=2.2;g.beginPath();g.moveTo(14,166);g.lineTo(148,158);g.moveTo(14,173);g.lineTo(148,165);g.stroke();
+    g.fillStyle='#77572f';for(let i=0;i<5;i++)g.fillRect(18+i*32,156+(i*1.7),4,17);
+    // the orchard row, walking off in perspective
+    gTree(508,134,0.5,18);gTree(532,142,0.66,19);gTree(560,152,0.86,20);
+    g.fillStyle='#c8402e';for(const[ox,oy]of[[503,124],[514,128],[527,131],[540,136],[553,140],[568,144],[520,120]]){g.beginPath();g.arc(ox,oy,2,0,7);g.fill()}
+    gBurrow(196,152,1,t,0);gBurrow(252,158,0.8,t,0.45);
+    // one small figure on the path, going somewhere unhurried
+    const uu=(t*0.000011)%2,u=uu<1?uu:2-uu,fx=(1-u)*(1-u)*70+2*(1-u)*u*250+u*u*452,fy=(1-u)*(1-u)*186+2*(1-u)*u*146+u*u*139;
+    const bob=Math.abs(Math.sin(t*0.014))*1.1,dir=uu<1?1:-1;
+    g.fillStyle='rgba(30,40,18,0.3)';g.beginPath();g.ellipse(fx,fy+1.8,6,2,0,0,7);g.fill();
+    g.fillStyle='#43683c';g.beginPath();g.moveTo(fx-4.4,fy-1);g.lineTo(fx,fy-12.4-bob);g.lineTo(fx+4.4,fy-1);g.closePath();g.fill();
+    g.fillStyle='rgba(255,244,205,0.25)';g.beginPath();g.moveTo(fx-4.4,fy-1);g.lineTo(fx,fy-12.4-bob);g.lineTo(fx-1.2,fy-1);g.closePath();g.fill();
+    g.fillStyle='#eec39a';g.beginPath();g.arc(fx+dir*0.7,fy-13.8-bob,2.8,0,7);g.fill();
+    g.fillStyle='#6b4a2a';g.beginPath();g.arc(fx+dir*0.7,fy-14.2-bob,2.85,Math.PI,0);g.fill();
+    const fg=g.createLinearGradient(0,H-34,0,H);fg.addColorStop(0,'rgba(23,37,26,0)');fg.addColorStop(1,'rgba(23,37,26,0.28)');
+    g.fillStyle=fg;g.fillRect(0,H-34,W,34);
+    g.fillStyle='rgba(51,39,15,0.7)';g.font='italic 13px Georgia,serif';g.textAlign='center';
+    g.fillText('a place, not a race — five minutes a visit is the whole rhythm',W/2,H-8);
+  };
+  const gateLoop=t=>{if(!$('gate').hidden)paintGate(t||0);requestAnimationFrame(gateLoop)};
+  requestAnimationFrame(gateLoop);
 }
 
 // ---------------- input: keys, click-to-move, joystick, buttons ----------------
