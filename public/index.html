@@ -537,8 +537,14 @@ addEventListener('focus',()=>{suspended=false;const v=keyVec();setInput(v.x,v.y)
 document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const k in keys)delete keys[k];moveTarget=null;suspended=false;setInput(0,0)}});
 
 const cv=$('cv'),cx=cv.getContext('2d');
-let VW=0,VH=0,DPR=1,TILE=48;
-function resize(){DPR=Math.min(devicePixelRatio||1,2);VW=innerWidth;VH=innerHeight;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);TILE=VW<520?40:48}
+let VW=0,VH=0,DPR=1,TILE=96;
+// The zoom (Daniel, Dec 31, 2026, from live play: "too far out"):
+// the world is drawn twice as large as the game's first days —
+// TILE is the render scale every world-space drawing derives
+// from, so doubling it halves the country in view in each
+// dimension while the hero stays pinned to the center. The
+// minimap keeps its own scale, and panels are DOM, untouched.
+function resize(){DPR=Math.min(devicePixelRatio||1,2);VW=innerWidth;VH=innerHeight;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);TILE=VW<520?80:96}
 addEventListener('resize',resize);
 function screenToWorld(sx,sy){return{x:camX+sx/TILE,y:camY+sy/TILE}}
 let camX=24,camY=26;
