@@ -15,6 +15,7 @@
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -620,14 +621,18 @@ async function phaseCJourney(browser) {
     await pageR.screenshot({ path: path.join(shots, 'panel-pack.png') });
     await pageR.click('#drawerX');
 
-    // ---- the law: Pell the Gardener may not bear the Broadsword ----
+    // ---- free hands: Pell the Gardener takes up the Broadsword ----
+    // (The weapon marks were law when Phase C shipped; Daniel lifted
+    // them in the features round — any hand may bear any weapon now,
+    // and only armor still carries a law. This step asserts the
+    // current truth where it once asserted the refusal.)
     await pageP.click('#panelBtn');
     await pageP.waitForSelector('#drawer.open', { timeout: 5000 });
     await pageP.locator('#invBox .crow', { hasText: 'Broadsword' }).locator('button').click();
-    await noteHas(pageP, 'may not bear');
-    const refusal = await pageP.evaluate(() => window.__noteHist.find((t) => t.includes('may not bear')));
-    ok(refusal.includes('Warden'), 'phasec: the refusal states the law — ' + refusal);
-    ok(await pageP.evaluate(() => S.me.wd === 0), 'phasec: Pell still holds the Hedge Knife');
+    await pageP.waitForFunction(() => S.me.wd === 7, null, { timeout: 8000 });
+    ok(true, 'phasec: Pell the Gardener took up the Warden’s Broadsword — weapons are free to every hand');
+    await noteHas(pageP, 'You take up the');
+    ok((await pageP.textContent('#hudStats')).includes('Broadsword'), 'phasec: the HUD names the broadsword in hand');
     await pageP.click('#drawerX');
 
     // ---- arrows from the coppice, and a level that waits ----
@@ -1118,6 +1123,89 @@ async function darknessJourney(browser) {
   }
 }
 
+// The installable shell, on its own server: a hero enters and plays
+// with the service worker active, leaves, and enters again — the
+// cached shell is never a way in, so the second entry is a fresh
+// passkey ceremony against the live server. Then, against a stub
+// server whose shell can change, the worker's two promises are
+// proven directly: network-first (a redeployed shell is picked up,
+// never served stale) and the offline fallback (the cached shell
+// still opens when the network is gone).
+async function pwaJourney(browser) {
+  const PORT6 = 3222;
+  const BASE6 = `http://localhost:${PORT6}`;
+  const DB6 = '/tmp/bfw-e2e-pwa.db';
+  for (const f of [DB6, DB6 + '-wal', DB6 + '-shm']) { try { fs.unlinkSync(f); } catch { /* fresh */ } }
+  const server = spawn('node', ['server.js'], {
+    cwd: repo,
+    env: {
+      ...process.env, PORT: String(PORT6), RP_ID: 'localhost',
+      ORIGIN: BASE6, DB_PATH: DB6, PULSE_INTERVAL_MS: '600000',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  server.stderr.on('data', (d) => process.stderr.write('[pwa-server] ' + d));
+  try {
+    for (let i = 0; i < 60; i++) {
+      try { const r = await fetch(BASE6 + '/healthz'); if (r.ok) break; } catch { /* not yet */ }
+      await sleep(250);
+    }
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    watchConsole(page, errors);
+    await addAuthenticator(page);
+    await registerAndEnter(page, 'E2E Install', 'wayfarer', BASE6);
+    ok(true, 'pwa: a hero entered and plays with the service worker present');
+    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration('/')), null, { timeout: 15000 });
+    ok(true, 'pwa: the service worker registered');
+    await page.goto(BASE6 + '/');
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+    ok(true, 'pwa: after a reload, the worker controls the page');
+    // The gate again — and through it, a fresh ceremony. If the
+    // cached shell were a way in, this click would not be needed.
+    await page.click('#ent');
+    await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
+    if (await page.isVisible('#start')) await page.click('#startGo');
+    await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null, null, { timeout: 10000 });
+    ok(true, 'pwa: the hero re-entered through the live passkey ceremony — the cached shell was not a way in');
+    await page.screenshot({ path: path.join(shots, 'pwa-entered.png') });
+    ok(errors.length === 0, 'pwa: no page errors' + (errors.length ? ' — ' + errors.join(' | ') : ''));
+    await ctx.close();
+  } finally {
+    server.kill('SIGTERM');
+  }
+
+  // ---- the stub: a shell that changes under the worker's feet ----
+  let shellMark = 'ONE';
+  const swSource = fs.readFileSync(path.join(repo, 'public', 'sw.js'), 'utf8');
+  const stub = http.createServer((req, res) => {
+    if (req.url === '/sw.js') { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(swSource); }
+    else if (req.url === '/' || req.url === '/index.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(`<title>shell</title><body>SHELL ${shellMark}<script>try{navigator.serviceWorker.register('/sw.js')}catch{}</script></body>`); }
+    else { res.writeHead(404); res.end(); }
+  });
+  await new Promise((r) => stub.listen(0, '127.0.0.1', r));
+  const stubBase = `http://127.0.0.1:${stub.address().port}`;
+  const ctx2 = await browser.newContext();
+  const page2 = await ctx2.newPage();
+  try {
+    await page2.goto(stubBase + '/');
+    ok((await page2.textContent('body')).includes('SHELL ONE'), 'pwa stub: the first shell loads');
+    await page2.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+    shellMark = 'TWO'; // the author ships a new shell
+    await page2.goto(stubBase + '/');
+    ok((await page2.textContent('body')).includes('SHELL TWO'), 'pwa stub: a redeployed shell is picked up at once — network-first, never stale');
+    await ctx2.setOffline(true);
+    await page2.goto(stubBase + '/').catch(() => {});
+    const offlineText = await page2.textContent('body').catch(() => '');
+    ok(offlineText.includes('SHELL TWO'), 'pwa stub: offline, the cached shell still opens');
+    await ctx2.setOffline(false);
+  } finally {
+    await ctx2.close();
+    stub.close();
+  }
+}
+
 async function main() {
   // E2E_ONLY=darkness runs just that journey against its own server
   // — for iterating on one journey without the whole suite's walk.
@@ -1126,6 +1214,13 @@ async function main() {
     try { await darknessJourney(browser); }
     finally { await browser.close(); }
     console.log(failures ? `\nE2E (darkness only): ${failures} failure(s)` : '\nE2E (darkness only): all checks passed');
+    process.exit(failures ? 1 : 0);
+  }
+  if (process.env.E2E_ONLY === 'pwa') {
+    const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
+    try { await pwaJourney(browser); }
+    finally { await browser.close(); }
+    console.log(failures ? `\nE2E (pwa only): ${failures} failure(s)` : '\nE2E (pwa only): all checks passed');
     process.exit(failures ? 1 : 0);
   }
   const server = spawn('node', ['server.js'], {
@@ -1314,6 +1409,8 @@ async function main() {
       await phaseCJourney(browser);
       // ---------- the Darkness: light, memory, the Stone, designs ----------
       await darknessJourney(browser);
+      // ---------- the installable shell: entry under a service worker ----------
+      await pwaJourney(browser);
     } finally {
       await browser.close();
     }

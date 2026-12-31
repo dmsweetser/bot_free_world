@@ -34,7 +34,7 @@ a{color:#8a6d1f;font-weight:600}
 <li>a <b>sign counter</b> — a number your authenticator increases with each use, which helps spot a cloned key;</li>
 <li>the date you registered it.</li>
 </ul>
-<p>Your browser keeps two small notes in its own local storage, <b>on your device, not our server</b>: your credential ID (a note called <code>bfw</code>, so the Enter button knows which passkey to ask for) and a note (<code>bfwSeen</code>) remembering you've seen the getting-started card. Clearing your browser storage clears them. The game sets <b>no cookies</b> at all.</p>
+<p>Your browser keeps two small notes in its own local storage, <b>on your device, not our server</b>: your credential ID (a note called <code>bfw</code>, so the Enter button knows which passkey to ask for) and a note (<code>bfwSeen</code>) remembering you've seen the getting-started card. Clearing your browser storage clears them. The game sets <b>no cookies</b> at all. If you install the Vale as an app, your browser also keeps a copy of the game's own page on your device so it can open offline — the page itself, nothing about you; it is refreshed from the server on every opening and clears with the site's data.</p>
 
 <h2>The world database</h2>
 <p>Everything in this section lives in <b>one SQLite database file</b> on the game's server. It is the game's memory — the Vale remembers you so your home and garden are still there when you return.</p>
@@ -80,7 +80,7 @@ a{color:#8a6d1f;font-weight:600}
 
 <h2>Kept only in memory — never written down</h2>
 <ul>
-<li><b>The presence check.</b> Every five minutes, the Vale asks your passkey to prove you're still here. The challenge for that check exists only in the server's memory and is erased the moment you answer, the moment it times out, or the moment you leave. Nothing about the checks is stored.</li>
+<li><b>The presence check.</b> Every five minutes, the Vale asks your passkey to prove you're still here — though never mid-fight: if you are in danger when an asking falls due, it waits until you are safe, a few minutes at most. The challenge for that check exists only in the server's memory and is erased the moment you answer, the moment it times out, or the moment you leave. Nothing about the checks is stored — not even the waiting, which is forgotten the moment it ends.</li>
 <li><b>Sign-in challenges and entry tickets</b> — likewise memory only, each used once and discarded.</li>
 <li><b>Where you are standing moment to moment, and what you are doing</b> — held in memory while you play. When you disconnect, only the last place you stood is written down (see “Your hero”, above) so you can return to it; your footsteps between standings are never recorded anywhere.</li>
 </ul>

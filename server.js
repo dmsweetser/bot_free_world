@@ -29,6 +29,18 @@ const TICKET_TTL_MS = 60_000; // entry tickets: single-use, 60 seconds
 const CHALLENGE_TTL_MS = 5 * 60_000; // register/enter/author ceremonies
 const PULSE_INTERVAL_MS = 5 * 60_000; // presence pulse cadence (default 5 min)
 const PULSE_TIMEOUT_MS = 30_000; // answer the pulse within 30 s or leave
+// The pulse never interrupts a fight (Daniel, Dec 31, 2026: "don't
+// force a verification when a user is in danger"). While the server's
+// own combat simulation sees a hero in danger — a blow dealt or taken
+// within PULSE_DANGER_MS, or a hostile monster engaged with them —
+// the asking waits, reconsidered every PULSE_RECHECK_MS, and lands
+// the moment they are safe. The wait is capped: past
+// PULSE_DEFER_CAP_MS the pulse issues regardless, so danger can
+// delay the proof of presence but never become a way to dodge it.
+// All of this is scheduling state in memory only; nothing is stored.
+const PULSE_DANGER_MS = 20_000; // combat this recent means "in danger"
+const PULSE_RECHECK_MS = 15_000; // how often a held-back pulse is reconsidered
+const PULSE_DEFER_CAP_MS = 3 * 60_000; // the longest a pulse may be held back
 const GATE_HOLD_MS = 3_000; // both stones held this long…
 const GATE_OPEN_MS = 15_000; // …opens the way this long
 const AD_RUN_MS = 7 * 24 * 3600_000; // approved notices run 7 days
@@ -695,6 +707,9 @@ function createServer(overrides = {}) {
     origins: overrides.origins ?? ['http://localhost'],
     pulseIntervalMs: overrides.pulseIntervalMs ?? PULSE_INTERVAL_MS,
     pulseTimeoutMs: overrides.pulseTimeoutMs ?? PULSE_TIMEOUT_MS,
+    pulseDangerMs: overrides.pulseDangerMs ?? PULSE_DANGER_MS,
+    pulseRecheckMs: overrides.pulseRecheckMs ?? PULSE_RECHECK_MS,
+    pulseDeferCapMs: overrides.pulseDeferCapMs ?? PULSE_DEFER_CAP_MS,
     gateHoldMs: overrides.gateHoldMs ?? GATE_HOLD_MS,
     gateOpenMs: overrides.gateOpenMs ?? GATE_OPEN_MS,
     ticketTtlMs: overrides.ticketTtlMs ?? TICKET_TTL_MS,
@@ -1940,6 +1955,7 @@ function createServer(overrides = {}) {
       x: lastSpot ? lastSpot.x : pos.x + 0.5, y: lastSpot ? lastSpot.y : pos.y + 0.5, face: { x: 0, y: 1 }, hp: 0,
       input: { x: 0, y: 0 }, lastMvAt: Date.now(),
       atkCdUntil: 0, actCdUntil: 0, pickCdUntil: 0, swingAt: 0,
+      lastCombatAt: 0, nextPulseAt: Date.now() + cfg.pulseIntervalMs, pulseDeferredSince: 0,
       seed: 'sapling', seeds: store.seedsOf(playerId), arrows: store.stackCount(playerId, 'arrow'),
       plotId: hs ? hs.plot_id : -1, ws,
     };
@@ -2058,6 +2074,7 @@ function createServer(overrides = {}) {
   }
 
   function hurtMonster(p, m, dmg, now) {
+    if (p) p.lastCombatAt = now; // a blow dealt is combat, for the pulse's sake
     m.hp -= dmg;
     if (m.hp > 0) return;
     killMonster(p, m, now);
@@ -2496,6 +2513,8 @@ function createServer(overrides = {}) {
     }
     store.setSignCount(credId, out.signCount);
     pulses.delete(p.id);
+    p.nextPulseAt = Date.now() + cfg.pulseIntervalMs;
+    p.pulseDeferredSince = 0;
     savePos(p); // a proven presence is a natural moment to remember the spot
   }
 
@@ -2503,6 +2522,21 @@ function createServer(overrides = {}) {
     const challenge = crypto.randomBytes(32);
     pulses.set(p.id, { challenge, deadline: now + cfg.pulseTimeoutMs });
     p.ws.send(JSON.stringify({ t: 'pulse', pid: p.id, challenge: b64uEncode(challenge) }));
+  }
+
+  // Danger, judged only from the server's own simulation — never
+  // from anything the client says: a blow dealt or taken within the
+  // danger window, or a living monster close enough to be hunting
+  // this hero (the same reach that makes it chase in tickMonsters).
+  function inDanger(p, now) {
+    if (now - p.lastCombatAt < cfg.pulseDangerMs) return true;
+    for (const m of monsters) {
+      if (m.deadUntil > now) continue;
+      const ag = MONSTER_KINDS[m.kind].aggro;
+      const dx = p.x - m.x, dy = p.y - m.y;
+      if (dx * dx + dy * dy <= ag * ag) return true;
+    }
+    return false;
   }
 
   // -- simulation tick ------------------------------------------------------------------
@@ -2526,6 +2560,7 @@ function createServer(overrides = {}) {
           const dx = p.x - m.x, dy = p.y - m.y;
           if (dx * dx + dy * dy > 1.3 * 1.3) continue;
           p.hp -= Math.max(1, spec.atk + (m.alpha ? 3 : 0) - effDef(p));
+          p.lastCombatAt = now; // a blow taken is combat, for the pulse's sake
           m.biteCdUntil = now + 1000;
           if (p.hp <= 0) {
             const s = spawnPoint();
@@ -2746,10 +2781,24 @@ function createServer(overrides = {}) {
     if (now - lastPosSave > 30_000) { for (const p of players.values()) savePos(p); lastPosSave = now; }
   }, cfg.darkTickMs);
 
+  // The pulse scheduler: a pulse falls due one interval after the
+  // last answered one (or after entry). A hero in danger is not
+  // asked — the scheduler reconsiders on the recheck cadence and
+  // asks the moment they are safe — unless the wait has already run
+  // past the deferral cap, when the asking happens anyway.
   const pulseTimer = setInterval(() => {
     const now = Date.now();
-    for (const p of players.values()) if (p.ws.readyState === 1 && !pulses.has(p.id)) firePulse(p, now);
-  }, cfg.pulseIntervalMs);
+    for (const p of players.values()) {
+      if (p.ws.readyState !== 1 || pulses.has(p.id)) continue;
+      if (now < p.nextPulseAt) continue;
+      if (inDanger(p, now)) {
+        if (!p.pulseDeferredSince) p.pulseDeferredSince = p.nextPulseAt;
+        if (now - p.pulseDeferredSince < cfg.pulseDeferCapMs) continue;
+      }
+      p.pulseDeferredSince = 0;
+      firePulse(p, now);
+    }
+  }, Math.min(cfg.pulseIntervalMs, cfg.pulseRecheckMs));
 
   function close() {
     clearInterval(tickTimer);
@@ -2767,6 +2816,7 @@ function createServer(overrides = {}) {
     listen: (...args) => server.listen(...args),
     internals: {
       players, monsters, projectiles, gate, pulses, tickets, pending, terrain, tileAt, passable,
+      inDanger,
       maxHp, effAtk, effDef, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
@@ -2814,4 +2864,5 @@ module.exports = {
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
   TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
+  PULSE_DANGER_MS, PULSE_RECHECK_MS, PULSE_DEFER_CAP_MS,
 };

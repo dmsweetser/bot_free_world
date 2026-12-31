@@ -1,6 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17251a">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>Bot-Free World — the Vale</title>
 <style>
 html,body{margin:0;padding:0;background:#17251a;color:#e8e4d8;font:14px/1.45 system-ui,sans-serif;overscroll-behavior:none}
@@ -14,7 +16,7 @@ input,select{background:#243528;color:#e8e4d8;border:1px solid #4a5d43;border-ra
 #gate{max-width:660px;margin:0 auto;padding:16px 12px 34px}
 #gateArt{width:100%;height:auto;display:block;border-radius:12px 12px 0 0;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 .sheet{background:linear-gradient(180deg,#f7f0da,#eee0ba);color:#33270f;border:1px solid #a8873c;border-top:none;border-radius:0 0 12px 12px;padding:16px 18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-#gate h1{font-family:Georgia,'Times New Roman',serif;font-size:28px;letter-spacing:.01em;margin:0 0 0;text-align:center;color:#33270f}
+#gate h1{font-family:Georgia,'Times New Roman',serif;font-size:28px;letter-spacing:.01em;margin:0;text-align:center;color:#33270f}
 #gate .sub{font-family:Georgia,'Times New Roman',serif;font-style:italic;text-align:center;color:#6d5c33;margin:1px 0 8px}
 .sheet .small{color:#6d5c33}
 .sheet input{background:#fffdf4;color:#33270f;border:1px solid #a8873c}
@@ -202,6 +204,14 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 
 <script>
 'use strict';
+// The installable shell: a service worker keeps a copy of this
+// page so an installed Vale can open even with no network. It is
+// network-first (see sw.js), so the living world is never served
+// stale, and it changes nothing about getting in — the passkey
+// ceremony still runs against the live server, every time.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* the page works without it */ });
+}
 const $=i=>document.getElementById(i);
 const e64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const d64=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};

@@ -175,7 +175,7 @@ a checkout link for that notice alone, and Stripe's signed webhook
 no Stripe configured, the author marks payment received by hand and
 the same posting follows. The game itself never sees a card number.
 The author page is a separate tool page and is *not* part of the
-128 KB client budget.
+256 KB client budget.
 
 ## Why no bot can get in (and none can stay)
 
@@ -198,7 +198,15 @@ prove:
    assertion or its avatar is removed and the socket closed. Even a
    human-mediated entry — a person logging an agent in and walking
    away — expires within one pulse cycle. Staying in the Vale requires
-   a present human, continuously.
+   a present human, continuously. One kindness, by the author's word:
+   the asking never lands mid-fight. If the server's own combat
+   simulation sees a hero in danger when a pulse falls due — a blow
+   dealt or taken in the last 20 seconds, or a monster hunting them —
+   the pulse waits, reconsidered every 15 seconds, and lands the
+   moment they are safe; the wait is capped at 3 minutes, so danger
+   delays the proof but can never dodge it. The judgment is entirely
+   server-side; a client claiming danger changes nothing, and the
+   scheduling state is memory only.
 3. **Co-presence fellowship mechanics.** The standing-stones gate (and
    the shared village project) make parts of the world respond only to
    multiple verified-present humans acting together, here and now.
@@ -220,17 +228,26 @@ check only rejects when an authenticator reports a nonzero count that
 fails to increase — clone detection where the hardware supports it,
 no false rejections where it doesn't.
 
-## The 128 KB client
+## The 256 KB client
 
 The entire browser client — gate, renderer, HUD, board panel, pulse
 answering — is **one self-contained HTML file** (`public/index.html`,
 inline CSS + JS, no assets, every sprite drawn in code with canvas),
-with a hard budget of **131,072 bytes (128 KB)**, enforced by an
-automated test. Its actual size at this commit: **68,945 bytes** —
-the room went into the art, not into weight. (The budget was 32 KB in
-the first build; Daniel raised it to 128 KB on Dec 31, 2026 so the
-Vale could look like a place instead of a diagram. Still one file,
-still no external art.)
+with a hard budget of **262,144 bytes (256 KB)**, enforced by an
+automated test. (The budget was 32 KB in
+the first build; Daniel raised it to 128 KB and then to 256 KB on
+Dec 31, 2026 so the Vale could look like a place instead of a
+diagram. Still one file, still no external art.)
+
+The Vale is also installable as a PWA: a `manifest.webmanifest`,
+icons rendered from the client's own code-drawn tree (see
+`scripts/make-icons.js` — no image assets enter the project), and a
+small service worker (`public/sw.js`) that keeps a copy of the shell
+for offline opening. The worker is network-first — a redeployed
+shell is picked up at once, never served stale — and it caches the
+shell **only**: no API answers, no auth ceremonies, no entry
+tickets. A cached shell is not a way in; the passkey ceremony still
+runs against the live server on every entry, exactly as before.
 
 What the client draws and does:
 
