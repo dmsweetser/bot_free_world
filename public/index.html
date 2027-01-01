@@ -1387,6 +1387,8 @@ function drawMinimap(){
   for(const h of S.hs){const a=PL[h[0]];if(a)mmc.fillRect((a[0]-sx)*2,(a[1]-sy)*2,10,8)}
   mmc.fillStyle='#ffd23e';
   for(const o of OBJL){if(o[0]===0)continue;if(shadeAt(o[1],o[2])===0)continue;mmc.fillRect((o[1]-sx)*2-1,(o[2]-sy)*2-1,3,3)}
+  mmc.fillStyle='#ffb63e'; // a fallen bundle glows a touch larger on the little map
+  for(const o of OBJL){if(o[0]!==8)continue;if(shadeAt(o[1],o[2])===0)continue;mmc.fillRect((o[1]-sx)*2-2,(o[2]-sy)*2-2,5,5)}
   for(const p of S.ps){if(p[0]===myId)continue;mmc.fillStyle='rgba(255,255,255,0.55)';mmc.fillRect((p[3]-sx)*2-1,(p[4]-sy)*2-1,2,2)}
   if(me){mmc.fillStyle='#fff';mmc.beginPath();mmc.arc((me[3]-sx)*2,(me[4]-sy)*2,2.6,0,7);mmc.fill();mmc.strokeStyle='#101408';mmc.lineWidth=1;mmc.stroke()}
 }
@@ -1778,8 +1780,20 @@ function drawObj(o,now){
     }
   }
   else if(kind===7)cx.drawImage(spr.promise,px,py-TILE*0.5,TILE,TILE*1.5);
-  else if(kind===8){cx.drawImage(spr.bundle,px,py,TILE,TILE);
-    if(o[3]){cx.font='600 11px system-ui';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(10,14,6,0.65)';const bt=o[3]+'’s bundle';cx.strokeText(bt,px+TILE/2,py+1);cx.fillStyle='#ffe9a8';cx.fillText(bt,px+TILE/2,py+1)}}
+  else if(kind===8){ // a fallen bundle — it must catch the eye
+    // (Daniel, Dec 31, 2026): too easy to miss, he said. So: a
+    // soft breathing halo in its own light, a gentle bob, and a
+    // name on a dark slip that reads at game zoom. Rendering
+    // only — the light a bundle holds stays the server's ~3.
+    const bob=Math.sin(now*0.0016+h*20)*2.2;
+    const halo=cx.createRadialGradient(px+TILE/2,py+TILE/2,TILE*0.2,px+TILE/2,py+TILE/2,TILE*1.45);
+    halo.addColorStop(0,`rgba(255,196,84,${0.17+0.07*Math.sin(now*0.0021+h*20)})`);halo.addColorStop(1,'rgba(255,196,84,0)');
+    cx.fillStyle=halo;cx.beginPath();cx.arc(px+TILE/2,py+TILE/2,TILE*1.45,0,7);cx.fill();
+    cx.drawImage(spr.bundle,px,py+bob,TILE,TILE);
+    if(o[3]){const bt=o[3]+'’s bundle';cx.font='700 13.5px system-ui';cx.textAlign='center';
+      const twd=cx.measureText(bt).width;
+      cx.fillStyle='rgba(12,14,8,0.62)';cx.beginPath();cx.roundRect(px+TILE/2-twd/2-5,py+bob-14,twd+10,15,6);cx.fill();
+      cx.fillStyle='#ffe9a8';cx.fillText(bt,px+TILE/2,py+bob-2)}}
   else cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
 }
 // Sparkle (Daniel, Dec 31, 2026): a tended plant catches the
