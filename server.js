@@ -520,7 +520,12 @@ const cutItem = (kind, v) => `cut:${kind}:${v}`;
 const cutName = (kind, v) => `${varietyDisplay(kind, v)} cutting`;
 const cutNameOf = (item) => { const c = parseCut(item); return c ? cutName(c.kind, c.v) : item; };
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
-const MAX_PLANTS_PER_PLOT = 12;
+// Item 53 (Daniel, Jan 1, 2027): a garden's measure is its
+// squares — PLOT_W x PLOT_H of them, twenty, all visible in the
+// garden sheet. The old cap of twelve said "full" while eight
+// empty squares stared at the player; full now means full of
+// living plantings he can count with his own eyes.
+const MAX_PLANTS_PER_PLOT = 20;
 const PROJECT = { key: 'barn', goal: 30 }; // "Raise the harvest barn"
 
 // Homesteads: ~24 claimable plots (5×4 tiles) ringed around the village.
@@ -4246,7 +4251,7 @@ function createServer(overrides = {}) {
     const hs = store.allHomesteads().find((h) => h.plot_id === g.plotId);
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Planting is the keeper’s own work — this plot is not yours to plant.');
     if (store.plantingAt(g.x, g.y)) return sendNote(p, 'Something already grows in that square.');
-    if (store.countPlantings(g.plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This garden is full — a garden holds twelve plantings, no more.');
+    if (store.countPlantings(g.plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This garden is full — every one of its twenty squares is growing.');
     const cut = parseCut(msg.seed);
     if (!PLANT_FROM[msg.seed] && !cut) return;
     if (cut) {

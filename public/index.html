@@ -98,8 +98,10 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 /* Item 34: a garden square whose deed is in flight wears the
    same ring, centered on the square — the square shows its work
    just as its button does. */
+.sdchip{display:inline-block;cursor:pointer;border:1.5px solid #6b5a34;border-radius:999px;padding:1px 8px;margin:2px 2px 0 0;background:#241a0e;color:#e8e2c8;font-size:12px}
+.sdchip.on{border-color:#ffd23e;background:#3d2f10;font-weight:bold}
 .gsq{position:relative}
-/* Item 50 (Daniel, Jan 1, 2027): a square's text is never clipped — the named sorts run long (Wild Lowbush blueberries), and with stage, drink, and a giver's name the lines outgrew the old fixed 1:1 box, which hid everything past its edge. The box now grows: rows of the garden take the height their fullest square needs, and every word wraps inside its square. */
+/* Item 50: a square's text is never clipped — the box grows to fit it whole. */
 .gsq.spinning::after{content:'';position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #ffe9a8;border-top-color:rgba(255,233,168,.25);animation:spinRing .7s linear infinite;z-index:2}
 #btns button:active{background:rgba(96,128,62,.9)}
 #drawer{position:absolute;top:0;right:0;height:100%;height:100dvh;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow:hidden;padding:14px;box-sizing:border-box;display:flex;flex-direction:column}
@@ -1282,7 +1284,7 @@ function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
   const ic=(k)=>`<img class="ics" src="${iconURL(k)}" alt="">`;
-  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0}<br>Seeds — ${ic('sapling')} acorn ${st.sapling||0} · ${ic('garden')} garden ${st.garden||0} · ${ic('flowers')} flowers ${st.flowers||0}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
+  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0}<br>Seeds — tap one to hold it for wild planting:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip${seed===k?' on':''}" data-sd="${k}">${ic(k)} ${nm} ${st[k]||0}${seed===k?' · in hand':''}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const c of (INV.cuts||[])){
     h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it from your garden sheet, or give it at the town chest</span></span></div>`;
@@ -1311,6 +1313,7 @@ function renderInv(){
        `<div class="small" id="det${r.id}" style="display:none;margin:-2px 0 6px 6px">${gearLine(r.kind,r.idx)}</div>`;
   }
   box.innerHTML=h;
+  box.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{setSeed(b.dataset.sd);renderInv()});
   box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
   if(S&&S.me&&S.me.hp<S.me.max){const eb=box.querySelector('.eatBtn');if(eb)Hints.fire('eat',eb)} // first hurt with food aboard: the Eat option carries the eye (item 32)
@@ -1467,10 +1470,8 @@ try{renderDel(0)}catch(e){}
 // vanish for good once the game runs installed. The browser's
 // own install prompt is used where it offers one; elsewhere the
 // words are plain. Nothing is stored anywhere for this.
-// Item 49 (Daniel, Jan 1, 2027): Share the Vale. The device's
-// own share sheet where the platform offers one, a copied link
-// everywhere else. The link is the plain front door — no name
-// rides in it, nothing is counted, and sharing earns nothing:
+// Item 49: Share the Vale — the device sheet where offered,
+// a copied link elsewhere. Nothing counted, nothing stored.
 // it is an invitation, not a funnel.
 const SHARE_TEXT='Come and see the Vale — a small world where you plant a garden, leave gifts for strangers, hold back the dark with lantern-light, and conk the occasional troll with a cooking pot. Free, quiet, five minutes a visit — and it remembers you.';
 async function shareVale(btn){
