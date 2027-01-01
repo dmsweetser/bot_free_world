@@ -3382,6 +3382,13 @@ function createServer(overrides = {}) {
     } else if (msg.t === 'pulse') {
       answerPulse(p, msg);
     }
+    // Item 42 (the 500-hero perf test): the homestead array rides
+    // the state feed on CHANGE, not on every tick — a deed that can
+    // touch a plot, a planting, or a home's name advances the
+    // version, and every hero's next state carries the fresh whole.
+    // (A slow staggered refresh in buildState covers the hour-scale
+    // changes no deed makes: growth, ripening, a drink running out.)
+    if (msg.t === 'act' || msg.t === 'gplant' || msg.t === 'gwater' || msg.t === 'gwaterall' || msg.t === 'gharvest' || msg.t === 'gclear' || msg.t === 'release' || msg.t === 'hname' || msg.t === 'delhero' || msg.t === 'restart') hsVer++;
   }
 
   // -- combat -----------------------------------------------------------------
@@ -4719,6 +4726,10 @@ function createServer(overrides = {}) {
   }
 
   let lbCache = { at: 0, rows: [] };
+  // The homestead feed's version (item 42): bumped by deeds in
+  // onMessage, read per player in buildState.
+  let hsVer = 1;
+
   function buildState(now) {
     if (now - lbCache.at > 2000) lbCache = { at: now, rows: store.top(8).map((r) => [r.name, r.renown]) };
     const plantings = store.allPlantings();
@@ -4844,6 +4855,15 @@ function createServer(overrides = {}) {
           prompt: act ? [act.kind, act.label] : null,
         },
       };
+      // Homesteads are the state feed's fat tail (item 42): the
+      // whole world's plots and plantings — ~11 KB of the ~15 KB
+      // message at 500 heroes, resent to everyone ten times a
+      // second while standing still. Now the whole rides only when
+      // a deed changed it, plus a slow staggered refresh (a hero's
+      // every fiftieth state) so growth and ripening still arrive.
+      // The client keeps the last whole it was sent.
+      if (!p.hsSent || p.hsSeen !== hsVer || (p.ltTick % 25 === 1)) { p.hsSent = true; p.hsSeen = hsVer; }
+      else delete out.hs;
       if (ltMsg) out.lt = ltMsg;
       p.ws.send(JSON.stringify(out));
     }

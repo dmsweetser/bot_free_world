@@ -749,3 +749,28 @@ test('the author sees every planting — planter, place, state — and can retur
   });
   assert.equal(missing.status, 404);
 });
+
+// Item 42 (the 500-hero perf test): the homestead array was 73% of
+// every state message, resent whole to everyone ten times a second.
+// It now rides on change (a deed bumps the version) plus a slow
+// staggered refresh. First state carries it; quiet ticks omit it;
+// a deed brings it back at once; the refresh brings it back within
+// a few seconds even when nobody does anything.
+test('homesteads ride the state feed on change, not on every tick', { timeout: 30000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bfw-hsver-'));
+  const { handle, base, wsBase } = await startTestServer({ dbPath: path.join(dir, 't.db') });
+  try {
+    const cred = makeCredential();
+    const { conn } = await joinPlayer(handle, base, wsBase, cred, 'Hedda', 'gardener');
+    const states = () => conn.msgs.filter((m) => m.t === 's');
+    await waitFor(() => states().length >= 4);
+    assert.ok(Array.isArray(states()[0].hs), 'the first state carries the homesteads whole');
+    assert.ok(states().slice(1).some((s) => s.hs === undefined), 'quiet ticks omit the homestead array');
+    const n0 = states().length;
+    send(conn, { t: 'hname', text: 'Hedda’s Rest' }); // a deed bumps the version even before it is judged
+    await waitFor(() => states().slice(n0).some((s) => Array.isArray(s.hs)), 4000);
+    const n1 = states().length;
+    await waitFor(() => states().slice(n1).some((s) => Array.isArray(s.hs)), 9000); // the slow refresh, unprovoked
+    conn.ws.close();
+  } finally { handle.close(); }
+});
