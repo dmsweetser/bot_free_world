@@ -4495,7 +4495,13 @@ function createServer(overrides = {}) {
       if (planting) {
         const stage = stageOf(planting, now);
         const nm = plantingDisplay(planting);
-        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm + ' — this square; the plant stays' };
+        // Item 74 (Daniel, Jan 1, 2027): no harvest when there's
+        // nothing to harvest. The offer appears only when
+        // produce is genuinely due and the plant is drinking —
+        // the same test gardenHarvest enforces — and otherwise
+        // the square's state speaks instead (dry → water first;
+        // still bearing → the garden sheet, which says so).
+        if (stage >= 2 && isWatered(planting, now) && now - (planting.last_yield_at || 0) >= cfg.produceMs) return { kind: 'harvest', label: 'Harvest your ' + nm + ' — this square; the plant stays' };
         if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your ' + nm + ' — it is dry' };
         if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your ' + nm };
         // Nothing urgent asks for the hands: Use opens the garden
