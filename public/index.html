@@ -295,6 +295,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <p>The farther from home, the harder the country bites: beasts in the deep country stand sturdier and strike harder than their cousins near the green, and they are worth more standing when they fall.</p>
   <p>And the country provides for the company it keeps: where heroes hunt together, more beasts stir and the fallen return sooner. A kill's standing is shared in full with everyone who struck the beast or stood within the fight's reach — though what it carried falls to the one who felled it. A berry bush gives its gather to each hero in turn, resting only for the one who picked it.</p>
   <p><b>The ladder ends — and that is not the end.</b> At level 10 you are an elder: levels and health stop climbing, but standing never stops being earnable. What you earn past the top is kept as <b>overflow</b>, shown in your pack. Pour it into a town's <b>Tending</b> at its community chest, and the town answers where you can see it — the chest shows the Tending, what it has grown, and what comes next. Each pour is written in the chest's ledger and raises your renown — standing, never power. Overflow cannot pass from hero to hero: what overflows, tends the place — it isn't currency.</p>
+  <h4>The boons, in plain figures</h4>
+  <div id="boonGuide"><p class="small">The boon tables are being fetched…</p></div>
   <p>Health comes back by eating, and by rest. From your pack: a basket of berries — gathered straight off the berry bushes, or yielded by your own bushes — mends 4 health, honeycomb mends 8, an herb bundle mends 12 — eat anywhere, even out in the dark. Choosing a level's boon also mends you whole, and if you fall you wake whole at the green — but your carried goods stay where you fell. Nothing else out there will patch you up, so carry food.</p>
   <h4>The garden</h4>
   <p><b>Gathering, in one breath:</b> every gather in the Vale takes from the ONE thing you stand at — this bush, this oak, this square — and its button says so on its face; nothing gathers everything at once. A wild source is ready when it SHOWS its fruit: berries bright on the bush, acorns fallen under the oak, an orchard tree or a grown planted tree wearing gold in its crown. Gather, and the fruit is gone — for you, until it grows again (a quarter-hour, give or take; another hero's gather is their own). In your garden the rhythm is kinder: a thriving plant leaves its produce in your pouch by itself as it ripens, and the garden sheet's <b>Harvest this square — for good</b> is the last harvest, which takes the plant up and leaves you its cutting.</p>
@@ -1040,7 +1042,18 @@ document.addEventListener('pointerdown',(e)=>{
   e.preventDefault();e.stopPropagation();
   closeDrawer();
 },true);
-$('menuBtn').onclick=()=>{closeDrawer();$('menu').style.display='flex'};
+let boonGuideLoaded=false;
+function loadBoonGuide(){
+  if(boonGuideLoaded)return;boonGuideLoaded=true;
+  fetch('/boons').then(r=>r.json()).then(d=>{
+    const CN2={wayfarer:'Wayfarer',warden:'Warden',gardener:'Gardener',lorekeeper:'Lorekeeper'};
+    $('boonGuide').innerHTML=Object.entries(d).map(([cls,rows])=>
+      `<p style="margin:8px 0 2px"><b>${CN2[cls]||cls}</b></p>`+rows.map(r=>
+        `<p class="small" style="margin:2px 0">Level ${r.lv}: `+r.opts.map(o=>`<b>${o.name}</b> — ${o.desc} <i>${o.spec}</i>`).join(' &nbsp;·&nbsp; ')+`</p>`).join('')
+    ).join('');
+  }).catch(()=>{boonGuideLoaded=false;$('boonGuide').innerHTML='<p class="small">The boon tables could not be fetched just now.</p>'});
+}
+$('menuBtn').onclick=()=>{closeDrawer();$('menu').style.display='flex';loadBoonGuide()};
 $('menuX').onclick=()=>{$('menu').style.display='none'};
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').style.display='none'});
 $('startGo').onclick=()=>hideStart();
@@ -1560,7 +1573,7 @@ function renderBoon(pb){
   if(!pb){box.innerHTML='';return}
   const head=`Level ${pb.lv} waits — choose its boon`;
   box.innerHTML=`<div class="crow" style="display:block"><b>${head}</b><div class="small">The choice is permanent, and the level lands when you make it.</div>`+
-    pb.opts.map((o,i)=>`<div style="margin-top:6px"><button data-boon="${i}" style="width:100%;text-align:left"><b>${o[0]}</b><br><span class="small">${o[1]}</span></button></div>`).join('')+`</div>`;
+    pb.opts.map((o,i)=>`<div style="margin-top:6px"><button data-boon="${i}" style="width:100%;text-align:left"><b>${o[0]}</b><br><span class="small">${o[1]}</span>${o[3]?`<br><span class="small" style="color:#ffd98a">${o[3]}</span>`:''}</button></div>`).join('')+`</div>`;
   box.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>{
     send({t:'boon',i:+b.dataset.boon});
     lastPbKey='__clicked__'; // force the next state to re-render (and clear the panel flag)
@@ -2087,7 +2100,8 @@ function onState(){
     `Renown ${me.rn}${me.ov?` · Overflow ${me.ov}`:''} · Golden acorns ${me.ac}<br>${wName} · ${aName}<br>`+
     `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]} · arrows ${sd[3]||0}<br>`+
     (me.zn?`— ${me.zn} —<br>`:me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
-    (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet');
+    (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet')+
+    (me.bs&&me.bs.length?'<br><br><b>Your boons, in plain figures:</b><br>'+me.bs.map(b=>b[0]+' — '+b[1]).join('<br>'):'');
   $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
   if(me.cls&&me.cls!==myCls){myCls=me.cls;renderInv()}
   renderBoon(me.pb||null);

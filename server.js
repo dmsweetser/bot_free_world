@@ -246,6 +246,15 @@ const mayBear = (def, cls) => !def.only || def.only === cls;
 //   (fruit yield) · lore (standing from plaques) · ward (defense) ·
 //   ring (a wider carried light — Star-Sight's tool, as the
 //   Star-reader's ring was before it)
+// Item 60 (Daniel, Jan 1, 2027) — the honesty ledger, kept true:
+// nine of these keys are WIRED (road, speed, haste, bow, luck,
+// water, cache, ward, ring — each has a consumer in the tick or
+// the deeds). Six are NOT: deter, forage, orchard, lore, chest,
+// and placexp (read only inside awardStanding when place=true,
+// which no call site passes) have no consumer anywhere — a boon
+// carrying one sings more than it does. specOfBoon below says
+// exactly that, in the player's hearing, until Daniel rules on
+// wiring them. Do not quietly re-tune; the gap is his to judge.
 const B = (id, name, desc, fx) => ({ id, name, desc, fx });
 const ALL_BOONS = [
   // -- the Pathfinder line (Wayfarer) --
@@ -339,6 +348,45 @@ const ALL_BOONS = [
 ];
 const BOON_BY_ID = {};
 for (const b of ALL_BOONS) BOON_BY_ID[b.id] = b;
+// Item 60: every boon carries its mechanical truth in plain
+// figures, generated from the code's own numbers — never
+// paraphrased from the flavor. Working keys state their exact
+// effect; unwired keys are named as not-yet-true, in the open.
+const FX_SILENT = {
+  deter: 'beasts noticing you later',
+  forage: 'finding more when you forage',
+  orchard: 'orchard trees yielding more',
+  lore: 'standing from plaques and finds',
+  chest: 'standing from gifts given at the chest',
+  placexp: 'standing from planting and tending',
+};
+function specOfBoon(b) {
+  const parts = [], silent = [];
+  const pct = (v) => Math.round(v * 100);
+  const num = (v) => String(Math.round(v * 100) / 100);
+  for (const [k, v] of Object.entries(b.fx || {})) {
+    switch (k) {
+      case 'road': parts.push(`+${pct(v)}% speed while you walk a dirt path`); break;
+      case 'speed': parts.push(`+${num(v)} tiles/sec movement speed everywhere`); break;
+      case 'haste': parts.push(`weapon cooldown −${pct(v)}% — you swing again sooner`); break;
+      case 'bow': parts.push(`+${v} tiles of range with ranged weapons`); break;
+      case 'luck': parts.push(`luck +${pct(v)}% — beasts drop their goods and seeds more often for you`); break;
+      case 'water': parts.push(`a deep watering lasts ${num(24 * (1 + v))} hours instead of 24 (the whole-garden watering is unchanged)`); break;
+      case 'cache': parts.push(`a cache's gear chance rises from 35% to ${Math.round(35 * (1 + v))}% for you`); break;
+      case 'ward': parts.push(`+${v} defense`); break;
+      case 'ring': parts.push(`your carried light reaches 6.5 tiles instead of 5.5 (a second ring boon adds no more)`); break;
+      default: if (FX_SILENT[k]) silent.push(FX_SILENT[k]);
+    }
+  }
+  if (!parts.length && !silent.length) return 'In plain figures: no mechanical effect.';
+  if (silent.length) {
+    const named = silent.join('; ');
+    return parts.length
+      ? `In plain figures: ${parts.join('; ')}. One part of its song is not true yet — ${named}. The author has been told.`
+      : `In plain figures: its song is not true yet — ${named}. The author has been told.`;
+  }
+  return `In plain figures: ${parts.join('; ')}.`;
+}
 // What each class is OFFERED at levels 2, 3, and 4 — one of two,
 // chosen, permanent. Each pair marries the class's two old lines.
 const boonPair = (a, b) => [BOON_BY_ID[a], BOON_BY_ID[b]];
@@ -2603,7 +2651,7 @@ function createServer(overrides = {}) {
     if (p.pending <= 0) return null;
     const pairs = (BOONS[p.cls] || [])[p.level - 1];
     if (!pairs) return null;
-    return { lv: p.level + 1, opts: pairs.map((b) => [b.name, b.desc, b.id]) };
+    return { lv: p.level + 1, opts: pairs.map((b) => [b.name, b.desc, b.id, specOfBoon(b)]) };
   }
   function chooseBoon(p, idx) {
     if (p.pending <= 0) return;
@@ -2616,7 +2664,7 @@ function createServer(overrides = {}) {
     p.pending -= 1;
     p.hp = maxHp(p); // the choosing completes the level — and heals, as level-ups do
     persist(p);
-    sendNote(p, `Level ${p.level}. You take the boon: ${boon.name} — ${boon.desc}`);
+    sendNote(p, `Level ${p.level}. You take the boon: ${boon.name} — ${boon.desc} ${specOfBoon(boon)}`);
   }
 
   // The pack, as the panel shows it: every gear thing the hero owns
@@ -3044,6 +3092,20 @@ function createServer(overrides = {}) {
   app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/author', (req, res) => res.sendFile(path.join(publicDir, 'author.html')));
   app.get('/privacy', (req, res) => res.sendFile(path.join(publicDir, 'privacy.html')));
+  // Item 60: the guide's boon appendix reads its technicals from
+  // the same generator the level-up choice uses — one truth, two
+  // surfaces. Public and read-only: boon tables are the game's
+  // own published rules.
+  app.get('/boons', (req, res) => {
+    const out = {};
+    for (const [cls, pairs] of Object.entries(BOONS)) {
+      out[cls] = pairs.map((pair, i) => ({
+        lv: i + 2,
+        opts: pair.map((b) => ({ name: b.name, desc: b.desc, spec: specOfBoon(b) })),
+      }));
+    }
+    res.json(out);
+  });
   app.get('/sponsor', (req, res) => res.sendFile(path.join(publicDir, 'sponsor.html')));
 
   // The public sponsor door: anyone may offer a notice — a name, an
@@ -5384,6 +5446,7 @@ function createServer(overrides = {}) {
           rn: p.renown, ov: p.overflow || 0, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
           plot: p.plotId, tn: townNameAt(p.x, p.y), zn: zoneNameAt(Math.floor(p.x), Math.floor(p.y)),
           ring: ringOf(p), pb: pendingOffer(p),
+          bs: (p.boons || []).map((id) => { const b = BOON_BY_ID[id]; return b ? [b.name, specOfBoon(b)] : null; }).filter(Boolean),
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
           prompt: act ? [act.kind, act.label] : null,
         },
@@ -5500,7 +5563,7 @@ if (require.main === module) {
 
 module.exports = {
   createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, MONSTER_KINDS,
-  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
+  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS, specOfBoon, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
   heftFraction, NATIVE_HEFT, HEFT_FRACTIONS, isExclusive, EXCLUSIVE_IDS,
   xpNeed, MAX_LEVEL,
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
