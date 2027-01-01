@@ -1421,8 +1421,11 @@ async function darknessJourney(browser) {
         try { await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 120000); atLair = true; }
         catch { /* felled or wedged on the long road — walk again */ }
       }
-      if (!atLair) throw new Error('darkness: the road to the Warrens could not be walked');
-      for (let stop = 0; stop < 3 && variants.size < 2; stop++) {
+      // A road that cannot be walked fails this check, not the
+      // journey — the error-count checks after it still owe
+      // their evidence (anchor 3 died on this throw).
+      if (!atLair) ok(false, 'darkness: the road to the Warrens could not be walked for the varieties');
+      for (let stop = 0; stop < 3 && variants.size < 2 && atLair; stop++) {
         const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]);
         vs.forEach((v) => variants.add(v));
         if (variants.size < 2) {
