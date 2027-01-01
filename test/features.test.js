@@ -489,3 +489,34 @@ test('the sponsor page is served, and the landing page links it', async (t) => {
   assert.ok(landing.includes('no password, no API key'), 'the disclaimer explains the how: no other door');
   assert.ok(landing.includes('two distinct verified humans'), 'the disclaimer explains the how: two bodies');
 });
+
+test('readership: distinct heroes per day, aggregate only, behind a private token', async (t) => {
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  // A live notice with its token issued, as the paid paths issue it.
+  const ad = handle.store.addAd(0, 'Counter', 'count@example.com', 'Counted words', Date.now());
+  handle.store.adPaid(ad.id, Date.now());
+  handle.store.setStatsToken(ad.id, 'test-token-abc123');
+  const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Reader One');
+  const b = await joinPlayer(handle, base, wsBase, makeCredential(), 'Reader Two');
+  // The board answers only at its post — stand both heroes there.
+  const town = handle.internals.world.towns[0];
+  for (const who of [a, b]) { who.p.x = town.board_x + 0.5; who.p.y = town.board_y + 1.5; }
+  const open = async (who) => { who.conn.ws.send(JSON.stringify({ t: 'board' })); await sleep(250); };
+  await open(a); await open(a); // the same hero twice in a day counts once
+  assert.equal(handle.store.impressionsTotal(ad.id), 1, 'one hero, one count, however many opens');
+  await open(b);
+  assert.equal(handle.store.impressionsTotal(ad.id), 2, 'a second hero is a second reader');
+  const rows = handle.store.impressionsFor(ad.id);
+  assert.equal(rows.length, 1, 'one aggregate row for the day');
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['day', 'humans'], 'the kept record is a day and a number — nothing about who');
+  // The stats page: the sponsor's own counts, and nothing else.
+  const page = await fetch(base + '/ads/stats/test-token-abc123');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.ok(html.includes('Counted words'), 'the page names the notice');
+  assert.ok(html.includes('2'), 'the page shows the count');
+  assert.ok(!html.includes('Reader One') && !html.includes('Reader Two'), 'no reader is ever named');
+  assert.equal((await fetch(base + '/ads/stats/nope-not-a-token')).status, 404, 'a wrong token opens nothing');
+  a.conn.ws.close(); b.conn.ws.close();
+});

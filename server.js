@@ -1149,6 +1149,12 @@ function createServer(overrides = {}) {
   const stripeReady = () => stripeConfigured() && stripePriced();
 
   const store = new Store(cfg.dbPath);
+  // Every live notice carries its private stats token; one that
+  // went live before tokens existed (or by a direct seeding)
+  // receives its token here, once.
+  for (const a of store.liveAds()) {
+    if (!a.stats_token) store.setStatsToken(a.id, crypto.randomBytes(18).toString('hex'));
+  }
   // The barn project's record persists (its plaque still names the
   // builders), though the raising itself is retired — see the chest.
   let project = store.project(PROJECT.key, cfg.projectGoal);
@@ -2358,6 +2364,7 @@ function createServer(overrides = {}) {
       const ad = store.getAd(Number(obj.metadata?.ad_id));
       if (ad && ad.status === 'payment_requested' && (!ad.stripe_session || ad.stripe_session === obj.id)) {
         store.adPaid(ad.id, Date.now());
+        ensureStatsToken(store.getAd(ad.id));
         console.log(`[stripe] notice ${ad.id} is paid (session ${obj.id}) — it is on the board for good.`);
       }
     } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
@@ -2481,6 +2488,33 @@ function createServer(overrides = {}) {
     }
     const ad = store.addAd(0, name, contact, text, Date.now());
     res.status(201).json({ ok: true, id: ad.id });
+  });
+
+  // A sponsor's own readership, behind the unguessable token the
+  // notice received when it went live. The page shows ONLY that
+  // notice's aggregate counts — daily distinct-human numbers and
+  // their total. No other notice, no hero, no identity: there is
+  // nothing else to show, because nothing else is kept.
+  app.get('/ads/stats/:token', (req, res) => {
+    const ad = store.adByToken(String(req.params.token || ''));
+    if (!ad || ad.status !== 'live') return res.status(404).send('No notice answers to that link.');
+    const rows = store.impressionsFor(ad.id);
+    const total = rows.reduce((s, r) => s + r.humans, 0);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const liveDay = new Date(ad.paid_at || ad.submitted_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const body = rows.length
+      ? rows.map((r) => `<tr><td>${esc(r.day)}</td><td style="text-align:right">${r.humans}</td></tr>`).join('')
+      : '<tr><td colspan="2">No readers counted yet.</td></tr>';
+    res.set('Cache-Control', 'no-store');
+    res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your notice’s readers — Bot-Free World</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#101408;color:#e8e4cf;margin:0;padding:24px}main{max-width:520px;margin:0 auto;background:#f3e9c8;color:#33270f;border-radius:10px;padding:20px 22px}h1{font:600 20px Georgia,serif;margin:2px 0 8px}table{border-collapse:collapse;width:100%;margin-top:10px}td{border-top:1px solid #cbbd8d;padding:5px 4px}.small{color:#6d5c33;font-size:13.5px}</style></head>
+<body><main><h1>Your notice’s readers</h1>
+<div>“${esc(ad.text)}”</div>
+<div class="small">— ${esc(ad.author || ad.player_name)} · on the board since ${liveDay} · it runs for good</div>
+<p>Readers are counted as <b>distinct verified humans per day</b>: every hero in the Vale is a passkey-proven person, and each person counts once a day, however often they open the board. No record of who saw it is ever kept — only these daily counts exist.</p>
+<table>${body}</table>
+<p><b>${total}</b> reader-day${total === 1 ? '' : 's'} in all.</p>
+</main></body></html>`);
   });
 
   // Register: create a character bound to a fresh passkey.
@@ -2651,6 +2685,8 @@ function createServer(overrides = {}) {
     id: a.id, by: a.player_name, author: a.author || a.player_name, contact: a.contact || null, hero: a.player_id > 0,
     text: a.text, status: a.status, submitted_at: a.submitted_at, decided_at: a.decided_at,
     paid_at: a.paid_at, run_until: a.run_until, stripe_url: a.stripe_url || null,
+    stats_token: a.stats_token || null,
+    readers: a.status === 'live' ? store.impressionsTotal(a.id) : 0,
   });
 
   app.get('/author/api/list', requireAuthor, (req, res) => {
@@ -2731,7 +2767,7 @@ function createServer(overrides = {}) {
     }
     if (action === 'paid') {
       if (ad.status !== 'payment_requested') return res.status(409).json({ error: 'That notice is not awaiting payment.' });
-      return res.json({ ad: adView(store.adPaid(ad.id, now)) });
+      return res.json({ ad: adView(ensureStatsToken(store.adPaid(ad.id, now))) });
     }
     if (action === 'reject') {
       if (ad.status !== 'pending_review' && ad.status !== 'payment_requested') {
@@ -3824,8 +3860,35 @@ function createServer(overrides = {}) {
     worldNotices = worldNotices.slice(0, 12);
     store.setWorldMeta('notices', JSON.stringify(worldNotices));
   }
+  // Readership, counted the privacy-shaped way (Daniel, Dec 31,
+  // 2026): a sponsored notice earns one impression when a verified
+  // hero is actually shown it on the board — deduplicated per hero
+  // per notice per day by marks that live ONLY in this memory
+  // (gone tomorrow), while the store keeps nothing but the daily
+  // aggregate: per notice, per day, a distinct-human count. No
+  // record of which heroes saw what exists anywhere.
+  const impressionMarks = new Map(); // `${day}:${adId}` -> Set of hero ids, memory only
+  let impressionDay = '';
+  function countImpressions(p, live) {
+    const day = new Date().toISOString().slice(0, 10); // the server's calendar day
+    if (day !== impressionDay) { impressionMarks.clear(); impressionDay = day; }
+    for (const a of live) {
+      const key = day + ':' + a.id;
+      let seen = impressionMarks.get(key);
+      if (!seen) { seen = new Set(); impressionMarks.set(key, seen); }
+      if (!seen.has(p.id)) { seen.add(p.id); store.bumpImpression(a.id, day); }
+    }
+  }
+  const newStatsToken = () => crypto.randomBytes(18).toString('hex');
+  function ensureStatsToken(ad) {
+    if (ad && ad.status === 'live' && !ad.stats_token) return store.setStatsToken(ad.id, newStatsToken());
+    return ad;
+  }
+
   function sendBoard(p) {
-    const ads = store.liveAds().map((a) => ({ text: a.text, by: a.author || a.player_name, date: a.paid_at || a.submitted_at }));
+    const live = store.liveAds();
+    countImpressions(p, live);
+    const ads = live.map((a) => ({ text: a.text, by: a.author || a.player_name, date: a.paid_at || a.submitted_at }));
     const news = worldNotices.map((n) => n.text);
     if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'board', ads, news }));
   }
