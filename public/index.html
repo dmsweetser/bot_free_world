@@ -431,6 +431,7 @@ function connect(ticket){
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
     if(m.t==='w'){myId=m.id;grid=m.map;MW=m.mw||64;MH=m.mh||64;PL=m.pl||[];OBJL=m.obj||[];buildObjSolids();TW=m.tw||[];RG=m.rg||[];SEEN=new Map();for(const[tid,b64]of Object.entries(m.sn||{}))SEEN.set(+tid,b64ToBytes(b64));buildPermLit();if(m.rt)try{sessionStorage.setItem('bfwResume',m.rt)}catch(e){} $('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
     else if(m.t==='map'){grid=m.map;if(m.mw){MW=m.mw;MH=m.mh}if(m.pl)PL=m.pl;if(m.obj){OBJL=m.obj;buildObjSolids()}if(m.tw)TW=m.tw;if(m.rg)RG=m.rg;buildPermLit();buildSprites();buildMinimap()}
+    else if(m.t==='obj'){OBJL=m.obj||[];buildObjSolids();buildMinimap()}
     else if(m.t==='s'){Sprev=S;SprevT=SpT;S=m;SpT=performance.now();if(m.lt)stampWin={x:m.lt[0],y:m.lt[1],w:m.lt[2],h:m.lt[3],b:b64ToBytes(m.lt[4])};onState()}
     else if(m.t==='note'){note(m.text)}
     else if(m.t==='board'){openBoard(m.ads,m.news)}

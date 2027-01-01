@@ -1434,6 +1434,18 @@ function createServer(overrides = {}) {
   const objSolids = new Set();
   const objList = []; // [kindCode, x, y, name] — kindCode per OBJ_KIND
   const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5, lair: 6, stone: 7, bundle: 8 };
+  // Standing objects change rarely — a bundle falls, a bundle is
+  // gathered — but every connected hero must see it when it does:
+  // the object list otherwise travels only in the welcome packet
+  // and at a founding, so a fallen bundle stayed invisible to
+  // everyone already in the world, its owner included (Dec 31
+  // playthrough-loop find). The bundle's light showed; its sack
+  // and name did not.
+  function broadcastObjects() {
+    const msg = JSON.stringify({ t: 'obj', obj: objList });
+    for (const q of players.values()) if (q.ws.readyState === 1) q.ws.send(msg);
+  }
+
   function rebuildObjects() {
     objSolids.clear();
     objList.length = 0;
@@ -3521,6 +3533,7 @@ function createServer(overrides = {}) {
         p.seeds = store.seedsOf(p.id);
         store.removeBundle(b.id);
         rebuildObjects();
+        broadcastObjects();
         sendInv(p);
         return sendNote(p, b.owner_id === p.id
           ? 'You gather up your bundle — everything you carried is back in your pouch.'
@@ -3887,6 +3900,7 @@ function createServer(overrides = {}) {
       p.pouch = 0;
       bundle = store.addBundle(p.id, p.name, tx, ty, contents, now);
       rebuildObjects();
+      broadcastObjects();
       sendInv(p);
     }
     const notice = `${p.name} fell ${place}.`;
