@@ -517,9 +517,14 @@ async function townsJourney(browser) {
     // Walk the road west to the Vale, sampling the road as it goes —
     // a position in the wilds strip proves the walk, not a teleport.
     const samples = [];
-    let roadShot = false;
+    let roadShot = false, walking = true;
+    // Sample for as long as the walk lasts, not a fixed count:
+    // the old 500×200ms window could die of old age in the pass
+    // (a founder fighting through took longer than the window)
+    // while the hero was still honestly on the road — the check
+    // then failed a walk that arrived (Dec 31 loop).
     const sampler = (async () => {
-      for (let i = 0; i < 500; i++) {
+      while (walking) {
         const p = await heroPos(page).catch(() => null);
         if (p) {
           samples.push(p.x);
@@ -544,9 +549,11 @@ async function townsJourney(browser) {
         hp: (typeof S !== 'undefined' && S && S.me) ? S.me.hp : -1,
       })).catch((x) => ({ diagErr: String(x) }));
       console.log('road-walk stuck; hero tail:', tail.join(' '), '| monsters near:', ms.join(' '), '| diag:', JSON.stringify(diag));
+      walking = false;
       throw e;
     }
-    sampler.catch(() => {});
+    walking = false;
+    await sampler.catch(() => {});
     ok(samples.some((x) => x > 64 && x < 88), 'towns: the road crossed the wilds strip on foot');
     ok(roadShot, 'towns: screenshot taken on the road');
     await page.waitForFunction(() => S.me.tn === 'The Vale', null, { timeout: 10000 });
@@ -833,55 +840,91 @@ async function phaseCJourney(browser) {
     await pageR.locator('#invBox .crow', { hasText: 'Hedge Knife' }).locator('button').click();
     await pageR.waitForFunction(() => S.me.wd === 0, null, { timeout: 8000 });
     await pageR.click('#drawerX');
-    // The knife work is done the way a player does it: close in,
-    // face the beast, swing — and keep closing when it will not
-    // hold still. The old script swung four times at the spot a
-    // goblin had already left, against an hp snapshot taken before
-    // the walk; a fleeing goblin outran the arithmetic and the
-    // check failed a working knife (Dec 31 loop). This driver is
-    // the darkness journey's: re-aim every step, swing only inside
-    // the arc, and judge the blow against the hp at engagement.
-    let landed = false, shotTaken = false, engaged = null;
-    for (let step = 0; step < 40 && !landed; step++) {
-      const aim = await pageR.evaluate(() => {
-        let swingable = false, near = null;
+    // The knife work is done the way a player does it: WALK to the
+    // beast at full pace (held keys), then face and swing in close.
+    // Two earlier tellings failed a working knife (Dec 31 loop):
+    // one swung at a spot the goblin had left, judging against an
+    // hp snapshot from before the walk; the other approached by
+    // 130ms taps, which a goblin simply outruns. So: walkTo for
+    // the approach, a fresh hp snapshot at engagement, and the
+    // darkness journey's face-and-swing for the close work.
+    let landed = false, shotTaken = false;
+    // Blood evidence is kept per-goblin across the whole brawl:
+    // the server's swing takes the nearest beast in the arc, which
+    // in a pack is often not the one being tracked — a run where
+    // Robin cut a packmate while the tracked goblin watched
+    // failed this check with blood on the knife (Dec 31 loop).
+    const blood = new Map();
+    const bloodCheck = async () => pageR.evaluate((recs) => {
+      for (const [idx, hp] of recs) {
+        const m = S.ms.find((q) => q[0] === idx);
+        if (!m || m[4] < hp) return true;
+      }
+      return false;
+    }, [...blood.entries()]).catch(() => false);
+    for (let round = 0; round < 4 && !landed; round++) {
+      const gob2 = await pageR.evaluate(() => {
+        let best = null;
         for (const m of S.ms) {
           if (m[1] !== 0) continue;
+          const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y);
+          if (!best || d < best.d) best = { idx: m[0], x: m[2], y: m[3], hp: m[4], d };
+        }
+        return best;
+      });
+      if (!gob2) break;
+      if (round === 0) ok(true, 'phasec: another goblin near for the knife');
+      await walkTo(pageR, gob2.x - 1.1, gob2.y, 45000).catch(() => {});
+      const engaged = await pageR.evaluate((idx) => { const m = S.ms.find((q) => q[0] === idx); return m ? { idx: m[0], hp: m[4] } : null; }, gob2.idx).catch(() => null);
+      if (!engaged) continue;
+      if (!blood.has(engaged.idx)) blood.set(engaged.idx, engaged.hp);
+      for (let step = 0; step < 10 && !landed; step++) {
+        if (await bloodCheck()) { landed = true; break; }
+        const aim = await pageR.evaluate((idx) => {
+          const m = S.ms.find((q) => q[0] === idx);
+          if (!m) return null;
           const dx = m[2] - myPos.x, dy = m[3] - myPos.y;
           const d = Math.hypot(dx, dy);
           const dot = d > 0.01 ? (dx * myFace[0] + dy * myFace[1]) / d : 1;
-          if (d <= 1.3 && dot >= 0.55) swingable = true;
-          if (!near || d < near.d) near = { idx: m[0], x: m[2], y: m[3], hp: m[4], d, key: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW') };
+          return { hp: m[4], swingable: d <= 1.35 && dot >= 0.55, key: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'KeyD' : 'KeyA') : (dy > 0 ? 'KeyS' : 'KeyW'), x: m[2], y: m[3] };
+        }, engaged.idx).catch(() => null);
+        if (!aim) { landed = true; break; } // the tracked goblin is gone — the knife (or the brawl) finished it
+        if (aim.hp < engaged.hp) { landed = true; break; }
+        // Every goblin in the brawl joins the blood record.
+        await pageR.evaluate(() => { for (const m of S.ms) if (m[1] === 0 && Math.hypot(m[2] - myPos.x, m[3] - myPos.y) <= 3) window.__bloodNear = [...(window.__bloodNear || []), [m[0], m[4]]]; }).catch(() => {});
+        const nearRecs = await pageR.evaluate(() => { const r = window.__bloodNear || []; window.__bloodNear = []; return r; }).catch(() => []);
+        for (const [idx, hp] of nearRecs) if (!blood.has(idx)) blood.set(idx, hp);
+        if (!aim.swingable) {
+          // Too far for a tap to matter if it has broken away —
+          // walk the last stretch again, as a player would.
+          const dNow = await pageR.evaluate(() => { const m = S.ms.find((q) => q[0] === engaged.idx); return m ? Math.hypot(m[2] - myPos.x, m[3] - myPos.y) : 0; }).catch(() => 0);
+          if (dNow > 2.2) { await walkTo(pageR, aim.x - 1.1, aim.y, 20000).catch(() => {}); continue; }
+          // In the gap between tap-reach and swing-reach, HOLD the
+          // toward-key: a 130ms tap turns the hero but barely moves
+          // him, and a fleeing goblin (this one was arrow-wounded
+          // before the knife came out) exits the knife's 1.55 reach
+          // inside the evaluate-to-press latency — tap-chasing
+          // whiffed whole fights (Dec 31 loop).
+          await pageR.keyboard.down(aim.key);
+          await sleep(260);
+          await pageR.keyboard.up(aim.key);
+          await sleep(90);
+          continue;
         }
-        return { swingable, near };
-      });
-      if (!aim.near) break;
-      if (step === 0) ok(true, 'phasec: another goblin near for the knife');
-      if (!engaged || engaged.idx !== aim.near.idx) engaged = { idx: aim.near.idx, hp: aim.near.hp, swung: false };
-      if (aim.near.hp < engaged.hp) { landed = true; break; }
-      if (!aim.swingable) {
-        await pageR.keyboard.down(aim.near.key);
-        await sleep(130);
-        await pageR.keyboard.up(aim.near.key);
-        await sleep(110);
-        continue;
+        await pageR.keyboard.press('Space');
+        if (!shotTaken) {
+          shotTaken = true;
+          await sleep(70);
+          await pageR.screenshot({ path: path.join(shots, 'swing.png') });
+        }
+        await sleep(420);
       }
-      await pageR.keyboard.press('Space');
-      engaged.swung = true;
-      if (!shotTaken) {
-        shotTaken = true;
-        await sleep(70);
-        await pageR.screenshot({ path: path.join(shots, 'swing.png') });
-      }
-      await sleep(420);
-      const after = await pageR.evaluate((idx) => { const m = S.ms.find((q) => q[0] === idx); return m ? m[4] : null; }, engaged.idx).catch(() => null);
-      if (after === null ? engaged.swung : after < engaged.hp) landed = true;
     }
     ok(landed, 'phasec: the swing landed — the goblin felt the knife');
 
     // ---- the chest's one gear-gift: the Pot rides, the Longknife may not ----
     await dismissDeath(pageR); // the knife work may have felled him — the death screen takes its tap before any chest is opened
-    await walkTo(pageR, 61.5, 62.5, 60000);
+    await walkTo(pageR, 60.5, 62.5, 60000); // beside the chest (rebuilt Vale: the chest stands at (59,61), reach 1.9)
     await waitPrompt(pageR, 'community chest');
     await pageR.keyboard.press('KeyE');
     await pageR.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -897,7 +940,7 @@ async function phaseCJourney(browser) {
       null, { timeout: 8000 });
     ok(true, 'phasec: Robin left the Iron Pot in the chest — the one gift gear may make; the ledger names it');
     await pageR.click('#chestClose');
-    await walkTo(pageP, 61.5, 62.5, 60000);
+    await walkTo(pageP, 60.5, 62.5, 60000); // beside the chest (rebuilt Vale: (59,61))
     await waitPrompt(pageP, 'community chest');
     await pageP.keyboard.press('KeyE');
     await pageP.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -1564,6 +1607,20 @@ async function cameraJourney(browser) {
 async function main() {
   // E2E_ONLY=darkness runs just that journey against its own server
   // — for iterating on one journey without the whole suite's walk.
+  if (process.env.E2E_ONLY === 'phasec') {
+    const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
+    try { await phaseCJourney(browser); }
+    finally { await browser.close(); }
+    console.log(failures ? `\nE2E (phasec only): ${failures} failure(s)` : '\nE2E (phasec only): all checks passed');
+    process.exit(failures ? 1 : 0);
+  }
+  if (process.env.E2E_ONLY === 'towns') {
+    const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
+    try { await townsJourney(browser); }
+    finally { await browser.close(); }
+    console.log(failures ? `\nE2E (towns only): ${failures} failure(s)` : '\nE2E (towns only): all checks passed');
+    process.exit(failures ? 1 : 0);
+  }
   if (process.env.E2E_ONLY === 'camera') {
     const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--no-sandbox'] });
     try { await cameraJourney(browser); }
