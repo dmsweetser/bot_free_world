@@ -1,9 +1,0 @@
-PASS  camera: at the green, the hero is the screen's exact center (off by 0.0, 0.0 px)
-PASS  camera: the hero reached the rim country (x=3.5)
-PASS  camera: the camera ran past the rim rather than clamping (camX=-3.2)
-PASS  camera: at the rim, the hero is STILL the exact center (off by 0.0, 0.0 px)
-PASS  camera: beyond the rim's corner is unseen dark (rgb 4,5,10)
-PASS  camera: beyond the rim's edge is unseen dark (rgb 4,5,10)
-PASS  camera: no page errors
-
-E2E (camera only): all checks passed

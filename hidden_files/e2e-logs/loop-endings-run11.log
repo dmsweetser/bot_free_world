@@ -1,5 +1,0 @@
-LOOP ENDINGS crashed: page.waitForFunction: Timeout 9000ms exceeded.
-    at main (/home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:147:18) {
-  log: [],
-  name: 'TimeoutError'
-}

@@ -1,8 +1,0 @@
-PASS  bundle: the hero carries a seed worth spilling
-LOOP ENDINGS crashed: page.evaluate: ReferenceError: ZONES is not defined
-    at eval (eval at evaluate (:370:30), <anonymous>:1:19)
-    at UtilityScript.evaluate (<anonymous>:372:16)
-    at UtilityScript.<anonymous> (<anonymous>:1:44)
-    at main (/home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:151:32) {
-  log: []
-}

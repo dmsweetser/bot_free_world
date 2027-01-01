@@ -1,9 +1,0 @@
-Production hero baseline BEFORE the garden deploy (Dec 31, 2026, read-only query in the app container):
-HERO {"id":1,"name":"Daniel","class":"gardener","level":3,"xp":73,"renown":213,"boons":"[]","pending_levels":0}
-HOMESTEADS [{"plot_id":15,"owner_id":1,"home_name":""}]
-PLANTINGS [{"id":1,"plot_id":15,"x":28,"y":36,"type":"sapling","planted_at":1798709723711,"water_bonus_ms":21600000},{"id":2,"plot_id":15,"x":28,"y":37,"type":"sapling","planted_at":1798718937865,"water_bonus_ms":21600000},{"id":3,"plot_id":15,"x":27,"y":38,"type":"sapling","planted_at":1798719109608,"water_bonus_ms":21600000},{"id":4,"plot_id":15,"x":29,"y":38,"type":"sapling","planted_at":1798719112664,"water_bonus_ms":21600000},{"id":5,"plot_id":15,"x":28,"y":38,"type":"sapling","planted_at":1798719115490,"water_bonus_ms":21600000}]
-GEAR [{"id":1,"def":"bright-sword"},{"id":2,"def":"ring-mail"},{"id":3,"def":"woodmans-hatchet"},{"id":4,"def":"woodmans-hatchet"}]
-TIERS {"weapon_tier":2,"armor_tier":2,"acorns":28}
-INVENTORY [{"item":"arrow","qty":9},{"item":"flowers","qty":4},{"item":"garden","qty":12},{"item":"sapling","qty":6}]
-TOWNS [{"id":1,"name":"The Vale"}]
-Note: the brief's figures (renown 147, xp 7) were stale — Daniel has played since; THIS is the baseline the deploy must preserve.

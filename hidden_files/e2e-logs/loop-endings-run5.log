@@ -1,3 +1,0 @@
-LOOP ENDINGS crashed: Error: walkTo 55.5,54.5: timed out
-    at walkTo (file:///home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:98:11)
-    at async main (file:///home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:138:7)
