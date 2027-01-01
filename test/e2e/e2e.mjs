@@ -101,6 +101,37 @@ async function waitPrompt(page, text, timeout = 9000) {
     text, { timeout });
 }
 
+// World-derived stands (the doubling moved everything; the suite
+// reads the world it is given instead of memorized coordinates):
+// the board is the 'P' tile, the chest is object kind 0, lairs and
+// the Stone are named objects, a plot is a block of 'p' tiles.
+const boardStand = (page) => page.evaluate(() => {
+  const i = grid.indexOf('P');
+  return i < 0 ? null : { x: (i % MW) + 0.5, y: Math.floor(i / MW) + 1.5 };
+});
+const chestStand = (page) => page.evaluate(() => {
+  const c = OBJL.find((o) => o[0] === 0);
+  return c ? { x: c[1] + 0.5, y: c[2] + 1.5 } : null;
+});
+const objStand = (page, name, dy = 1.5) => page.evaluate(([n, d]) => {
+  const o = OBJL.find((q) => q[3] === n);
+  return o ? { x: o[1] + 0.5, y: o[2] + d } : null;
+}, [name, dy]);
+const plotStand = (page) => page.evaluate(() => {
+  for (let y = 0; y < MH - 3; y++) for (let x = 0; x < MW - 4; x++) {
+    if (grid[y * MW + x] !== 'p') continue;
+    let block = true;
+    for (let dy = 0; dy < 4 && block; dy++) for (let dx = 0; dx < 5; dx++) if (grid[(y + dy) * MW + (x + dx)] !== 'p') { block = false; break; }
+    if (block) return { x: x + 2.5, y: y + 2.5 };
+  }
+  return null;
+});
+const walkToObj = async (page, name, timeout = 60000, dy = 1.5) => {
+  const s = await objStand(page, name, dy);
+  if (!s) throw new Error('no object named ' + name + ' in this world');
+  return walkTo(page, s.x, s.y, timeout);
+};
+
 // A route through the Vale, read off the page's own map — the way a
 // player reads the world before walking it. Breadth-first over floor
 // tiles; the walkers below then steer along its waypoints with real
@@ -108,7 +139,7 @@ async function waitPrompt(page, text, timeout = 9000) {
 async function planPath(page, tx, ty) {
   return page.evaluate(([gx, gy]) => {
     const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
-    const SOLID_OBJ = new Set(OBJL.map((o) => o[1] + ',' + o[2])); // chests & notables stand solid
+    const SOLID_OBJ = new Set(OBJL.filter((o) => o[0] !== 8 && o[0] !== 9).map((o) => o[1] + ',' + o[2])); // bundles (8) and lanterns (9) are stood among, never solid // chests & notables stand solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
     const prev = new Map([[key(sx, sy), null]]);
@@ -116,7 +147,7 @@ async function planPath(page, tx, ty) {
     while (q.length) {
       const [x, y] = q.shift();
       if (x === gx && y === gy) break;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const nx = x + dx, ny = y + dy, k = key(nx, ny);
         if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
       }
@@ -250,7 +281,7 @@ const forageStand = (page, ch, range, skip) => page.evaluate(([want, rng, skipKe
       if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
       if (grid[ty * MW + tx] === want && (tx + ',' + ty) !== skipKey && Math.hypot(tx - x, ty - y) <= rng - 0.55) return { x: x + 0.5, y: y + 0.5, bx: tx, by: ty };
     }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
       if (!seen.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && FLOOR.has(grid[ny * MW + nx])) { seen.add(k); q.push([nx, ny]); }
     }
@@ -528,7 +559,7 @@ async function townsJourney(browser) {
         const p = await heroPos(page).catch(() => null);
         if (p) {
           samples.push(p.x);
-          if (!roadShot && p.x > 66 && p.x < 86) {
+          if (!roadShot && p.x > 104 && p.x < 140) {
             roadShot = true;
             await page.screenshot({ path: path.join(shots, 'road.png') });
           }
@@ -537,7 +568,7 @@ async function townsJourney(browser) {
       }
     })();
     try {
-      await walkTo(page, 63.5, 61.5, 150000); // beside the Vale's board post (rebuilt Vale: (63,60))
+      const bsT = await boardStand(page); await walkTo(page, bsT.x, bsT.y, 150000); // beside the Vale's board post, read from the world
     } catch (e) {
       const tail = [];
       for (let i = 0; i < 12; i++) { const p = await heroPos(page).catch(() => null); if (p) tail.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); await sleep(250); }
@@ -730,7 +761,7 @@ async function phaseCJourney(browser) {
           if (ch !== 'y' || !clean([nx, ny])) continue;
           if (Math.abs(nx - x) + Math.abs(ny - y) === 1) return { x: x + 0.5, y: y + 0.5 };
         }
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
           const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
           if (!seen.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && FLOOR.has(grid[ny * MW + nx])) { seen.add(k); q.push([nx, ny]); }
         }
@@ -754,7 +785,7 @@ async function phaseCJourney(browser) {
     await pageR.click('#drawerX');
 
     // ---- named country: the Goblin Warrens, and a shot at range ----
-    await walkTo(pageR, 94.5, 7.5, 90000) // inside the Warrens, two tiles west of the lair mound itself;
+    await walkTo(pageR, 127.5, 9.5, 90000) // inside the Warrens, two tiles west of the lair mound itself (doubled Vale: lair (129,9));
     await pageR.waitForFunction(() => S.me.zn === 'Goblin Warrens', null, { timeout: 10000 });
     ok(true, 'phasec: Robin stands in the Goblin Warrens — the HUD names the country');
     await noteHas(pageR, 'Goblin Warrens');
@@ -924,7 +955,7 @@ async function phaseCJourney(browser) {
 
     // ---- the chest's one gear-gift: the Pot rides, the Longknife may not ----
     await dismissDeath(pageR); // the knife work may have felled him — the death screen takes its tap before any chest is opened
-    await walkTo(pageR, 60.5, 62.5, 60000); // beside the chest (rebuilt Vale: the chest stands at (59,61), reach 1.9)
+    const csR = await chestStand(pageR); await walkTo(pageR, csR.x, csR.y, 60000); // beside the chest, read from the world (reach 1.9)
     await waitPrompt(pageR, 'community chest');
     await pageR.keyboard.press('KeyE');
     await pageR.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -940,7 +971,7 @@ async function phaseCJourney(browser) {
       null, { timeout: 8000 });
     ok(true, 'phasec: Robin left the Iron Pot in the chest — the one gift gear may make; the ledger names it');
     await pageR.click('#chestClose');
-    await walkTo(pageP, 60.5, 62.5, 60000); // beside the chest (rebuilt Vale: (59,61))
+    const csP = await chestStand(pageP); await walkTo(pageP, csP.x, csP.y, 60000); // beside the chest, read from the world
     await waitPrompt(pageP, 'community chest');
     await pageP.keyboard.press('KeyE');
     await pageP.waitForSelector('#chest', { state: 'visible', timeout: 8000 });
@@ -1059,10 +1090,10 @@ async function darknessJourney(browser) {
     const w = await mkHero();
     await registerClass(w.page, 'E2E Thornward', 'warden');
     ok(await w.page.evaluate(() => S.me.cls === 'warden'), 'darkness: the gate took the class alone — no kit step remains');
-    ok(await w.page.evaluate(() => shadeAt(60, 63) === 2), 'darkness: the green is lit');
-    ok(await w.page.evaluate(() => shadeAt(7, 101) === 0), 'darkness: Wolfwood is black — never seen');
+    ok(await w.page.evaluate(() => shadeAt(78, 81) === 2), 'darkness: the green is lit');
+    ok(await w.page.evaluate(() => shadeAt(9, 137) === 0), 'darkness: Wolfwood is black — never seen');
     await w.page.screenshot({ path: path.join(shots, 'dark-town.png') });
-    const stand = await darkStand(w.page, 30, 60);
+    const stand = await darkStand(w.page, 48, 78);
     ok(!!stand, 'darkness: found dark country west of the green');
     await walkTo(w.page, stand.x + 0.5, stand.y + 0.5, 60000);
     await w.page.screenshot({ path: path.join(shots, 'dark-edge.png') });
@@ -1074,7 +1105,7 @@ async function darknessJourney(browser) {
     await w.page.screenshot({ path: path.join(shots, 'dark-remembered.png') });
 
     // ---- the Stone of the Promise ----
-    await walkTo(w.page, 83.5, 63.5, 90000);
+    await walkToObj(w.page, 'The Stone of the Promise', 90000);
     await waitPrompt(w.page, 'Read the Stone of the Promise');
     ok(true, 'darkness: the prompt at the Stone offers only reading');
     await w.page.screenshot({ path: path.join(shots, 'dark-stone.png') });
@@ -1086,13 +1117,13 @@ async function darknessJourney(browser) {
     // Hunt from the lair, deep in the zone — fights at the zone's
     // south edge can end on a homestead's apron, and aprons are lit
     // by rule and take no stamp.
-    let lairApproach = await darkStand(w.page, 96, 7);
+    let lairApproach = await darkStand(w.page, 129, 9);
     try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000); }
     catch {
       // Wedged on the Warrens' rough north edge — come at the zone
       // from its west side instead, as a player who met a thicket
       // would.
-      lairApproach = await darkStand(w.page, 90, 7);
+      lairApproach = await darkStand(w.page, 123, 9);
       await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000);
     }
     const rn0 = await w.page.evaluate(() => S.me.rn);
@@ -1185,7 +1216,7 @@ async function darknessJourney(browser) {
       // lit by rule and take no stamp — so the verdict looks for the
       // nearest stamped tile to the anchor.
       const anchor = killTile.hero || killTile.tile;
-      await walkTo(w.page, 96.5, 18.5, 45000);
+      await walkTo(w.page, 129.5, 20.5, 45000);
       await sleep(5200); // the 4-second presence light dies; the kill stamp (3h) must not
       // Judge the stamp from within sight of the kill ground: the
       // stamped-light window the client holds is drawn around the
@@ -1234,13 +1265,13 @@ async function darknessJourney(browser) {
     // (The cast once wore the eight kits; looks follow the class
     // now, so the sheet parades two heroes per calling instead.)
     const cast = [
-      ['E2E Pathfinder', 'wayfarer', 57.5, 61.5],
-      ['E2E Wildbow', 'wayfarer', 63.5, 61.5],
-      ['E2E Roadward', 'warden', 57.5, 65.5],
-      ['E2E Chronicler', 'lorekeeper', 63.5, 65.5],
-      ['E2E Starreader', 'lorekeeper', 60.5, 60.5],
-      ['E2E Orchard', 'gardener', 56.5, 63.5],
-      ['E2E Herbalist', 'gardener', 64.5, 63.5],
+      ['E2E Pathfinder', 'wayfarer', 75.5, 79.5],
+      ['E2E Wildbow', 'wayfarer', 81.5, 79.5],
+      ['E2E Roadward', 'warden', 75.5, 83.5],
+      ['E2E Chronicler', 'lorekeeper', 81.5, 83.5],
+      ['E2E Starreader', 'lorekeeper', 78.5, 78.5],
+      ['E2E Orchard', 'gardener', 74.5, 81.5],
+      ['E2E Herbalist', 'gardener', 82.5, 81.5],
     ];
     const byName = { 'E2E Thornward': w };
     for (const [name, cls] of cast) {
@@ -1286,8 +1317,8 @@ async function darknessJourney(browser) {
     // the middle of the country first, then east along the north
     // edge into the Warrens. And if he is still felled on the
     // road, walk again, tapping the death screen away each time.
-    await walkTo(w.page, 60.5, 7.5, 90000).catch(() => {});
-    const lairStand = await darkStand(w.page, 96, 7);
+    await walkTo(w.page, 78.5, 9.5, 90000).catch(() => {});
+    const lairStand = await darkStand(w.page, 129, 9);
     let atLair = false;
     for (let attempt = 0; attempt < 3 && !atLair; attempt++) {
       await dismissDeath(w.page);
@@ -1300,7 +1331,7 @@ async function darknessJourney(browser) {
       const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]);
       vs.forEach((v) => variants.add(v));
       if (variants.size < 2) {
-        const other = await darkStand(w.page, 92, 10);
+        const other = await darkStand(w.page, 125, 12);
         await walkTo(w.page, other.x + 0.5, other.y + 0.5, 45000).catch(() => {});
       }
     }
@@ -1444,7 +1475,7 @@ async function gardenJourney(browser) {
     });
     await registerAndEnter(page, 'E2E Gardener', 'gardener', BASE6);
     // Claim the plot south of the green, as the desktop journey does.
-    await walkTo(page, 65.5, 74.5);
+    await walkTo(page, 83.5, 92.5);
     await waitPrompt(page, 'Claim this plot');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
@@ -1476,7 +1507,7 @@ async function gardenJourney(browser) {
     await page.waitForFunction(() => S.me.sd[1] >= 1, null, { timeout: 8000 });
     ok(true, 'garden: foraged garden seeds for the plot');
     // Home again: plant a garden row on a chosen square of the plot.
-    await walkTo(page, 65.5, 74.5, 40000);
+    await walkTo(page, 83.5, 92.5, 40000); // home again: the plot claimed above, at the doubled Vale's measure
     await page.click('#seeds button[data-s="garden"]');
     await page.waitForFunction(() => {
       const tx = document.getElementById('promptTxt').textContent;
@@ -1573,7 +1604,7 @@ async function cameraJourney(browser) {
     const c0 = await center();
     ok(c0.dx < 2 && c0.dy < 2, `camera: at the green, the hero is the screen's exact center (off by ${c0.dx.toFixed(1)}, ${c0.dy.toFixed(1)} px)`);
     // West, the whole length of the street, to the world's rim.
-    await walkTo(page, 3.2, 63.5, 60000);
+    await walkTo(page, 3.2, 81.5, 60000);
     await sleep(400);
     const c1 = await center();
     ok(c1.mx < 4, `camera: the hero reached the rim country (x=${c1.mx.toFixed(1)})`);
@@ -1693,7 +1724,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Walker', 'wayfarer');
         ok(true, 'desktop: registered through the real passkey ceremony and entered');
         await page.screenshot({ path: path.join(shots, 'world-desktop.png') });
-        await walkTo(page, 65.5, 74.5); // a tilled plot south-east of the green (rebuilt Vale: x63-67, y73-76)
+        await walkTo(page, 83.5, 92.5); // a tilled plot south-east of the green (doubled Vale: x81-85, y91-94)
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'desktop: walked to a plot; prompt promises "Claim this plot"');
         await page.keyboard.press('KeyE');
@@ -1716,7 +1747,7 @@ async function main() {
         await page.keyboard.press('KeyE');
         await page.waitForFunction(() => (S.me.sd || [0])[0] >= 1, null, { timeout: 8000 });
         ok(true, 'desktop: foraged an acorn from beneath the oak — the pouch now holds a seed');
-        await walkTo(page, 65.5, 74.5, 40000);
+        await walkTo(page, 83.5, 92.5, 40000); // home again: the plot claimed above, at the doubled Vale's measure
         await page.waitForFunction(() => {
           const tx = document.getElementById('promptTxt').textContent;
           return tx.includes('Plant') && !tx.includes('needs');
@@ -1730,7 +1761,7 @@ async function main() {
         try { await page.waitForFunction(planted, null, { timeout: 3000 }); }
         catch { await page.keyboard.press('KeyE'); await page.waitForFunction(planted, null, { timeout: 8000 }); }
         ok(true, 'desktop: E planted the found acorn on the new homestead');
-        await walkTo(page, 63.5, 61.5); // beside the notice board (rebuilt Vale: the board stands at (63,60), north-east of the green)
+        const bsD = await boardStand(page); await walkTo(page, bsD.x, bsD.y); // beside the notice board, read from the world
         await waitPrompt(page, 'Read the notice board');
         await page.keyboard.press('KeyE');
         await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
@@ -1785,14 +1816,14 @@ async function main() {
         // Steer by joystick to a plot, claim it with the Interact button.
         // (Plot 2 — the desktop journey already claimed plot 4; the
         // journeys share one world, like real neighbors would.)
-        await joyWalkTo(page, cdp, 74.5, 77.5); // the plot east of the pond (rebuilt Vale: x72-76, y76-79)
+        await joyWalkTo(page, cdp, 92.5, 95.5); // the plot east of the pond (doubled Vale: x90-94, y94-97)
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'touch 390: joystick-steered to a plot; prompt shows');
         await page.tap('#btnAct');
         await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
         ok(true, 'touch 390: Interact button claimed the homestead');
         // …and to the board, opened and closed by taps.
-        await joyWalkTo(page, cdp, 63.5, 61.5); // beside the notice board (rebuilt Vale: (63,60))
+        const bsJ = await boardStand(page); await joyWalkTo(page, cdp, bsJ.x, bsJ.y); // beside the notice board, read from the world
         await waitPrompt(page, 'Read the notice board');
         await page.tap('#btnAct');
         await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
@@ -1814,7 +1845,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Small', 'warden');
         const joyBox360 = await page.locator('#joy').boundingBox();
         ok(joyBox360 && joyBox360.x >= 0 && joyBox360.x + joyBox360.width <= 361, 'touch 360: the always-visible joystick fits the narrow viewport');
-        await joyWalkTo(page, cdp, 59.5, 74.5); // plot 3 — the earlier journeys took their own (rebuilt Vale: x57-61, y73-76)
+        await joyWalkTo(page, cdp, 77.5, 92.5); // plot 3 — the earlier journeys took their own (doubled Vale: x75-79, y91-94)
         await waitPrompt(page, 'Claim this plot');
         const pBox = await page.locator('#prompt').boundingBox();
         ok(pBox && pBox.x >= 0 && pBox.x + pBox.width <= 361, 'touch 360: prompt bar fits the narrow viewport');

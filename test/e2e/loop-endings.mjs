@@ -53,9 +53,14 @@ async function registerAndEnter(page, name, cls) {
   await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null && typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
 }
 async function planPath(page, tx, ty) {
+  // Eight directions, not four: the hero moves continuously and
+  // slips through diagonal corners between trees (the server checks
+  // his center tile), so a 4-dir map seals pockets he can plainly
+  // stand in — a run's hero gathered in such a pocket east of town
+  // and every plan home read "no route" (Dec 31 loop, run 7).
   return page.evaluate(([gx, gy]) => {
     const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
-    const SOLID_OBJ = new Set(OBJL.map((o) => o[1] + ',' + o[2]));
+    const SOLID_OBJ = new Set(OBJL.filter((o) => o[0] !== 8 && o[0] !== 9).map((o) => o[1] + ',' + o[2])); // bundles (8) and lanterns (9) are stood among, never solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
     const prev = new Map([[key(sx, sy), null]]);
@@ -63,7 +68,7 @@ async function planPath(page, tx, ty) {
     while (q.length) {
       const [x, y] = q.shift();
       if (x === gx && y === gy) break;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const nx = x + dx, ny = y + dy, k = key(nx, ny);
         if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
       }
@@ -76,6 +81,10 @@ async function planPath(page, tx, ty) {
   }, [Math.floor(tx), Math.floor(ty)]);
 }
 async function walkTo(page, tx, ty, timeout = 60000) {
+  // The loop-play walker, borrowed whole (stall anchor, wiggle,
+  // swat a body-blocking beast) — except its death dismissal:
+  // endings reads its death screens itself, so nothing here
+  // taps them away.
   const held = new Set();
   const setKey = async (code, down) => {
     if (down && !held.has(code)) { held.add(code); await page.keyboard.down(code); }
@@ -85,15 +94,37 @@ async function walkTo(page, tx, ty, timeout = 60000) {
   let path = await planPath(page, tx, ty);
   if (!path) throw new Error(`walkTo ${tx},${ty}: no route`);
   let wi = 0, planAt = Date.now();
+  let anchor = null, anchorAt = 0, wiggle = null, wiggleUntil = 0;
   try {
     while (Date.now() - t0 < timeout) {
       const pos = await page.evaluate(() => ({ x: myPos.x, y: myPos.y }));
-      if (Math.hypot(pos.x - tx, pos.y - ty) < 0.45) return;
+      const d = Math.hypot(pos.x - tx, pos.y - ty);
+      if (d < 0.45) return;
       if (Date.now() - planAt > 4000 || wi >= path.length) { path = await planPath(page, tx, ty); if (!path) throw new Error('walkTo: route lost'); wi = 0; planAt = Date.now(); }
       while (wi < path.length && Math.hypot(pos.x - path[wi].x, pos.y - path[wi].y) < 0.6) wi++;
       const wp = path[Math.min(wi, path.length - 1)];
-      await setKey('KeyA', wp.x - pos.x < -0.25); await setKey('KeyD', wp.x - pos.x > 0.25);
-      await setKey('KeyW', wp.y - pos.y < -0.25); await setKey('KeyS', wp.y - pos.y > 0.25);
+      if (!anchor || Math.hypot(pos.x - anchor.x, pos.y - anchor.y) > 0.3) { anchor = pos; anchorAt = Date.now(); }
+      else if (Date.now() - anchorAt > 2500) {
+        // Body-blocked by a beast: swat it, as a player would.
+        const foe = await page.evaluate(() => {
+          let best = null;
+          for (const m of S.ms) { const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y); if (!best || d < best.d) best = { d, dx: m[2] - myPos.x, dy: m[3] - myPos.y }; }
+          return best;
+        }).catch(() => null);
+        if (foe && foe.d < 1.8) {
+          const key = Math.abs(foe.dx) >= Math.abs(foe.dy) ? (foe.dx > 0 ? 'KeyD' : 'KeyA') : (foe.dy > 0 ? 'KeyS' : 'KeyW');
+          for (const c of [...held]) { await page.keyboard.up(c).catch(() => {}); held.delete(c); }
+          await page.keyboard.down(key); await sleep(140); await page.keyboard.up(key);
+          await page.keyboard.press('Space'); await sleep(430);
+          await page.keyboard.press('Space'); await sleep(430);
+        }
+        anchor = pos; anchorAt = Date.now();
+      }
+      let dx = wp.x - pos.x, dy = wp.y - pos.y;
+      if (Date.now() < wiggleUntil && wiggle) { dx = wiggle[0]; dy = wiggle[1]; }
+      else if (Date.now() - anchorAt > 1100) { wiggle = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)]; wiggleUntil = Date.now() + 260; anchorAt = Date.now(); }
+      await setKey('KeyA', dx < -0.25); await setKey('KeyD', dx > 0.25);
+      await setKey('KeyW', dy < -0.25); await setKey('KeyS', dy > 0.25);
       await sleep(90);
     }
     throw new Error(`walkTo ${tx},${ty}: timed out`);
@@ -102,6 +133,17 @@ async function walkTo(page, tx, ty, timeout = 60000) {
   }
 }
 const shot = (page, name) => page.screenshot({ path: path.join(shots, name) });
+// A plot stand, read from the world itself (a 5x4 block of 'p'
+// tiles) — the doubling moved every memorized coordinate.
+const plotStand = (page) => page.evaluate(() => {
+  for (let y = 0; y < MH - 3; y++) for (let x = 0; x < MW - 4; x++) {
+    if (grid[y * MW + x] !== 'p') continue;
+    let block = true;
+    for (let dy = 0; dy < 4 && block; dy++) for (let dx = 0; dx < 5; dx++) if (grid[(y + dy) * MW + (x + dx)] !== 'p') { block = false; break; }
+    if (block) return { x: x + 2.5, y: y + 2.5 };
+  }
+  return null;
+});
 
 async function main() {
   for (let i = 0; i < 60; i++) { try { const r = await fetch(BASE + '/healthz'); if (r.ok) break; } catch { /* not yet */ } await sleep(250); }
@@ -121,8 +163,13 @@ async function main() {
       // nearest stands and take the first it can reach (a run
       // stalled 45 s against a stand the walker could not round
       // to — Dec 31 loop).
+      // The doubled country is wide: a ripe bush may stand far
+      // off, and ripeness staggers in — so wait for a stand within
+      // a fair walk (50 tiles) and give the walk real time. (Two
+      // runs died here on patience, not on the world: one found no
+      // stand inside 30 s of walking, one found only far ones.)
       let stands = [];
-      for (let t = 0; t < 36 && !stands.length; t++) {
+      for (let t = 0; t < 48 && !stands.length; t++) {
         stands = await page.evaluate(() => {
           const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
           const out = [];
@@ -134,33 +181,45 @@ async function main() {
               out.push({ x: sx + 0.5, y: sy + 0.5, d: Math.hypot(sx + 0.5 - myPos.x, sy + 0.5 - myPos.y) });
             }
           }
-          return out.sort((a, b) => a.d - b.d).slice(0, 3);
+          return out.filter((s) => s.d <= 50).sort((a, b) => a.d - b.d).slice(0, 5);
         });
         if (!stands.length) await sleep(5000);
       }
-      if (!stands.length) throw new Error('no ripe berry bush appeared in 3 minutes');
+      if (!stands.length) throw new Error('no ripe berry bush within a fair walk appeared in 4 minutes');
       let bush = null;
       for (const s of stands) {
-        try { await walkTo(page, s.x, s.y, 30000); bush = s; break; } catch { /* try the next stand */ }
+        try { await walkTo(page, s.x, s.y, 90000); bush = s; break; } catch { /* try the next stand */ }
       }
       if (!bush) throw new Error('no ripe bush stand was reachable');
       await page.waitForFunction(() => document.getElementById('promptTxt').textContent.includes('Gather garden seeds'), null, { timeout: 9000 });
       await page.keyboard.press('KeyE');
       await page.waitForFunction(() => (S.me.sd || [0, 0, 0, 0])[1] >= 1, null, { timeout: 8000 });
       ok(true, 'bundle: the hero carries a seed worth spilling');
-      // Walk to the Wolfwood sign, then hunt the pack on foot: the
-      // sign stands at the zone's edge and the dens sit deeper in —
-      // a first run stood at the sign for 90 s, unmolested, outside
-      // every wolf's aggro reach (Dec 31 loop). Seek the nearest
-      // beast in the feed; failing that, walk toward the zone's
-      // heart and look again.
+      // Hunt the NEAREST death, not the farthest: the doubled
+      // country made the old staging (walk the whole way to the
+      // Wolfwood lair) a lottery — the walker soaks bites without
+      // fighting back, dies mid-road, wakes at the green INSIDE
+      // the same walkTo, and dies again with an empty pouch, so
+      // the leg ended up reading the second death's bundle and
+      // text (Dec 31 loop, runs 5–6). So: walk west in short
+      // chunks toward the Wolfwood; the moment a beast is in the
+      // feed, go to IT and stand; the moment the death screen
+      // shows, stop — that first fall is the leg's fall.
       const wolf = await page.evaluate(() => OBJL.find((o) => o[3] === 'Wolfwood'));
-      await walkTo(page, wolf[1] + 0.5, wolf[2] + 1.5, 90000).catch(() => {});
-      const heart = { x: 28, y: 100 }; // the Wolfwood's heart in the rebuilt Vale (the client keeps no zone table)
-      for (let seek = 0; seek < 6; seek++) {
+      // The walk's heart is the stand SOUTH of the lair mound —
+      // the lair's own tile is solid ground (an object stands
+      // there), so aiming at the mound itself reads "no route"
+      // forever and the hero never takes a step (run 9's lesson).
+      const heart = { x: wolf[1] + 0.5, y: wolf[2] + 1.5 };
+      const deathShown = () => page.evaluate(() => document.getElementById('death').style.display === 'flex').catch(() => false);
+      for (let seek = 0; seek < 14; seek++) {
+        if (await deathShown()) break;
         const near = await page.evaluate(() => { let b = null; for (const m of S.ms) { const d = Math.hypot(m[2] - myPos.x, m[3] - myPos.y); if (!b || d < b.d) b = { x: m[2], y: m[3], d }; } return b; });
-        if (near) { await walkTo(page, near.x, near.y, 25000).catch(() => {}); break; }
-        if (heart) await walkTo(page, heart.x, heart.y, 30000).catch(() => {});
+        const hpNow = await page.evaluate(() => ({ x: myPos.x.toFixed(1), y: myPos.y.toFixed(1), hp: S.me.hp }));
+        note(`bundle seek ${seek}: hero at ${hpNow.x},${hpNow.y} hp ${hpNow.hp}; nearest beast ${near ? near.d.toFixed(1) + ' tiles' : 'none in feed'}`);
+        if (near && near.d > 1.2) { await walkTo(page, near.x, near.y, 12000).catch((e) => note('bundle seek walk (to beast) failed: ' + e.message)); }
+        else if (near) { await sleep(4000); } // beside a beast: stand and be bitten
+        else { await walkTo(page, heart.x, heart.y, 12000).catch((e) => note('bundle seek walk (west) failed: ' + e.message)); } // a chunk west, then look again
       }
       // The server wakes the fallen at the green the instant they
       // fall — only the death SCREEN waits for its click — so the
@@ -171,7 +230,16 @@ async function main() {
       // beside the green — Dec 31 loop.)
       await page.waitForSelector('#death[style*="display: flex"]', { timeout: 90000 });
       ok(true, 'bundle: the hero fell in the wild country');
-      const fellAt = await page.evaluate((nm) => { const b = OBJL.find((o) => o[0] === 8 && o[3] === nm); return b ? { x: b[1], y: b[2] } : null; }, 'Loop Fallen');
+      // If the road killed him twice, two bundles bear his name:
+      // the seeded one lies at the FIRST fall — the deepest point
+      // he reached — so take the bundle farthest from where he
+      // woke (the green), not whichever the list offers first.
+      const fellAt = await page.evaluate((nm) => {
+        const bs = OBJL.filter((o) => o[0] === 8 && o[3] === nm);
+        if (!bs.length) return null;
+        bs.sort((a, b) => (Math.hypot(b[1] - myPos.x, b[2] - myPos.y) - Math.hypot(a[1] - myPos.x, a[2] - myPos.y)));
+        return { x: bs[0][1], y: bs[0][2] };
+      }, 'Loop Fallen');
       if (!fellAt) {
         const diag = await page.evaluate(() => ({ kind8: OBJL.filter((o) => o[0] === 8), objTotal: OBJL.length, sd: S.me.sd }));
         let dbB = 'unread';
@@ -191,7 +259,20 @@ async function main() {
       // radius can leave the hero one tile off — so settle onto the
       // tile itself before judging (Dec 31 loop).
       note(`bundle: the fall was at tile ${fellAt.x},${fellAt.y}`);
-      await walkTo(page, fellAt.x + 0.5, fellAt.y + 0.5, 90000);
+      // The road home crosses the same country that killed him,
+      // and this walker does not fight: a fall on the way is
+      // weather, not failure — dismiss it and walk again. (Run 6
+      // timed out here, reset to the green by repeated falls.)
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const d = await page.evaluate((t) => Math.hypot(myPos.x - t.x, myPos.y - t.y), { x: fellAt.x + 0.5, y: fellAt.y + 0.5 });
+        if (d < 0.6) break;
+        await walkTo(page, fellAt.x + 0.5, fellAt.y + 0.5, 60000).catch(() => {});
+        if (await page.evaluate(() => document.getElementById('death').style.display === 'flex').catch(() => false)) {
+          await page.click('#deathOk').catch(() => {});
+          await page.waitForFunction(() => document.getElementById('death').style.display === 'none', null, { timeout: 8000 }).catch(() => {});
+          note(`bundle: fell again on the road home (attempt ${attempt + 1}) — walking again`);
+        }
+      }
       for (let nudge = 0; nudge < 10; nudge++) {
         const t = await page.evaluate(() => ({ x: Math.floor(myPos.x), y: Math.floor(myPos.y) }));
         if (t.x === fellAt.x && t.y === fellAt.y) break;
@@ -213,7 +294,8 @@ async function main() {
       const page = await ctx.newPage();
       await addAuthenticator(page);
       await registerAndEnter(page, 'Loop Temp', 'gardener');
-      await walkTo(page, 65.5, 74.5);
+      const pStand = await plotStand(page);
+      await walkTo(page, pStand.x, pStand.y);
       await page.waitForFunction(() => document.getElementById('promptTxt').textContent.includes('Claim this plot'), null, { timeout: 9000 });
       await page.keyboard.press('KeyE');
       await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });

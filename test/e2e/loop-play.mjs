@@ -95,7 +95,7 @@ async function waitPrompt(page, text, timeout = 9000) {
 async function planPath(page, tx, ty) {
   return page.evaluate(([gx, gy]) => {
     const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
-    const SOLID_OBJ = new Set(OBJL.map((o) => o[1] + ',' + o[2]));
+    const SOLID_OBJ = new Set(OBJL.filter((o) => o[0] !== 8 && o[0] !== 9).map((o) => o[1] + ',' + o[2])); // bundles (8) and lanterns (9) are stood among, never solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
     const prev = new Map([[key(sx, sy), null]]);
@@ -103,7 +103,7 @@ async function planPath(page, tx, ty) {
     while (q.length) {
       const [x, y] = q.shift();
       if (x === gx && y === gy) break;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const nx = x + dx, ny = y + dy, k = key(nx, ny);
         if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
       }
@@ -199,6 +199,27 @@ async function fightNearest(page, maxSwings, stopWhen) {
   return swings;
 }
 const shot = (page, name) => page.screenshot({ path: path.join(shots, name) });
+// World-derived stands (the doubling moved everything; the harness
+// reads the world it is given instead of memorized coordinates):
+// the board is the 'P' tile, the chest is object kind 0, a plot is
+// a block of 'p' tiles — stand on/beside what the feed shows.
+const boardStand = (page) => page.evaluate(() => {
+  const i = grid.indexOf('P');
+  return i < 0 ? null : { x: (i % MW) + 0.5, y: Math.floor(i / MW) + 1.5 };
+});
+const chestStand = (page) => page.evaluate(() => {
+  const c = OBJL.find((o) => o[0] === 0);
+  return c ? { x: c[1] + 0.5, y: c[2] + 1.5 } : null;
+});
+const plotStand = (page) => page.evaluate(() => {
+  for (let y = 0; y < MH - 3; y++) for (let x = 0; x < MW - 4; x++) {
+    if (grid[y * MW + x] !== 'p') continue;
+    let block = true;
+    for (let dy = 0; dy < 4 && block; dy++) for (let dx = 0; dx < 5; dx++) if (grid[(y + dy) * MW + (x + dx)] !== 'p') { block = false; break; }
+    if (block) return { x: x + 2.5, y: y + 2.5 };
+  }
+  return null;
+});
 
 async function main() {
   boot(); await waitUp();
@@ -229,10 +250,13 @@ async function main() {
     note(`leg1: gate-to-walking ${(Date.now() - t0) / 1000}s (incl. harness page loads)`);
     await shot(page, 'loop-leg1-first-green.png');
     // Board: pin a notice, read what the board says back.
-    await walkTo(page, 63.5, 61.5);
+    const bStand = await boardStand(page);
+    await walkTo(page, bStand.x, bStand.y);
     await waitPrompt(page, 'Read the notice board');
     await page.keyboard.press('KeyE');
     await page.waitForSelector('#board[style*="display: flex"]', { timeout: 8000 });
+    await page.click('#adsponsor'); // the sponsor form rests behind its one quiet button (item 3)
+    await page.waitForSelector('#adt', { state: 'visible', timeout: 5000 });
     await page.fill('#adt', 'Loop Walker was here — the Vale is worth the walk.');
     await page.click('#adsub');
     await page.waitForTimeout(1200);
@@ -265,7 +289,8 @@ async function main() {
     await page.waitForFunction(() => (S.me.sd || [0, 0, 0])[1] >= 1, null, { timeout: 8000 });
     ok(true, 'leg2: foraged garden seeds from a berry bush');
     // Chest: give one, take one back, ledger moves.
-    await walkTo(page, 60.5, 62.5);
+    const cStand = await chestStand(page);
+    await walkTo(page, cStand.x, cStand.y);
     await waitPrompt(page, 'community chest');
     await page.keyboard.press('KeyE');
     await page.waitForSelector('#chest[style*="display: flex"]', { timeout: 8000 }).catch(async () => {
@@ -281,7 +306,8 @@ async function main() {
     ok(true, 'leg2: took the seed back — the chest round-trips');
     await page.keyboard.press('Escape');
     // Claim the plot and name the home.
-    await walkTo(page, 65.5, 74.5);
+    const pStand = await plotStand(page);
+    await walkTo(page, pStand.x, pStand.y);
     await waitPrompt(page, 'Claim this plot');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
