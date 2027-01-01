@@ -283,7 +283,7 @@ async function main() {
     note('leg2: board answered a pinned notice with: "' + admsg.trim() + '"');
     await shot(page, 'loop-leg2-board.png');
     await page.keyboard.press('Escape');
-    // Forage garden seeds at a berry bush (grid char 'b') — a RIPE
+    // Forage berries at a berry bush (grid char 'b') — a RIPE
     // one: a fresh world holds bare bushes too (their regrow clocks
     // start scattered), and a player reads the fruit and walks on.
     const bush = await page.evaluate(() => {
@@ -303,10 +303,13 @@ async function main() {
     });
     ok(!!bush, 'leg2: a ripe berry bush stands in the Vale');
     await walkTo(page, bush.x, bush.y, 40000);
-    await waitPrompt(page, 'Gather garden seeds');
+    // Item 31 (Daniel): a berry bush yields BERRIES, never garden
+    // seeds — the fruit rides the pack's produce (INV.stack), and
+    // the chest round-trip below gives and takes a basket of them.
+    await waitPrompt(page, 'Gather berries');
     await page.keyboard.press('KeyE');
-    await page.waitForFunction(() => (S.me.sd || [0, 0, 0])[1] >= 1, null, { timeout: 8000 });
-    ok(true, 'leg2: foraged garden seeds from a berry bush');
+    await page.waitForFunction(() => !!(INV && INV.stack && (INV.stack.berries || 0) >= 1), null, { timeout: 8000 });
+    ok(true, 'leg2: foraged berries from a berry bush');
     // Chest: give one, take one back, ledger moves.
     const cStand = await chestStand(page);
     await walkTo(page, cStand.x, cStand.y);
@@ -315,14 +318,14 @@ async function main() {
     await page.waitForSelector('#chest[style*="display: flex"]', { timeout: 8000 }).catch(async () => {
       await page.waitForFunction(() => document.querySelectorAll('#chestRows [data-give]').length > 0, null, { timeout: 6000 });
     });
-    const seedsBefore = await page.evaluate(() => (S.me.sd || [0, 0, 0])[1]);
-    await page.click('#chestRows [data-give="garden"]');
-    await page.waitForFunction((n) => (S.me.sd || [0, 0, 0])[1] === n - 1, seedsBefore, { timeout: 8000 });
-    ok(true, 'leg2: gave a garden seed to the chest');
+    const berriesBefore = await page.evaluate(() => (INV && INV.stack && INV.stack.berries) || 0);
+    await page.click('#chestRows [data-give="berries"]');
+    await page.waitForFunction((n) => ((INV && INV.stack && INV.stack.berries) || 0) === n - 1, berriesBefore, { timeout: 8000 });
+    ok(true, 'leg2: gave a basket of berries to the chest');
     await shot(page, 'loop-leg2-chest.png');
-    await page.click('#chestRows [data-take="garden"]');
-    await page.waitForFunction((n) => (S.me.sd || [0, 0, 0])[1] === n, seedsBefore, { timeout: 8000 });
-    ok(true, 'leg2: took the seed back — the chest round-trips');
+    await page.click('#chestRows [data-take="berries"]');
+    await page.waitForFunction((n) => ((INV && INV.stack && INV.stack.berries) || 0) === n, berriesBefore, { timeout: 8000 });
+    ok(true, 'leg2: took the berries back — the chest round-trips');
     await page.keyboard.press('Escape');
     // Claim the plot and name the home.
     const pStand = await plotStand(page);
@@ -331,11 +334,30 @@ async function main() {
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
     ok(true, 'leg2: claimed the homestead plot');
-    await page.fill('#hname', 'Loop Cottage');
-    await page.click('#hbtn');
+    // Item 30: the home is named from its own garden now, not from
+    // the pack — Use on his own square opens the garden view, and
+    // the naming lives at its head. (Wait for the garden prompt:
+    // an early Use would just re-offer the claim. A free square's
+    // prompt is the plant offer — 'Tend the garden' is for a
+    // square already growing.)
+    await waitPrompt(page, 'Plant — choose what grows here');
+    await page.keyboard.press('KeyE');
+    // The sheet opens on the server's 'garden' message; judge it
+    // the way the probes do (computed state, not selector
+    // visibility), with one re-press if the first Use was eaten —
+    // a player would simply tap again.
+    const gardenOpen = () => page.evaluate(() => { const g = document.getElementById('garden'); return !!g && g.style.display !== 'none' && !g.hidden; });
+    if (!(await gardenOpen())) {
+      await page.waitForTimeout(3000);
+      if (!(await gardenOpen())) { await page.keyboard.press('KeyE'); }
+    }
+    await page.waitForFunction(() => { const g = document.getElementById('garden'); return g && g.style.display !== 'none' && !g.hidden; }, null, { timeout: 8000 });
+    await page.fill('#gHname', 'Loop Cottage');
+    await page.click('#gHbtn');
     await page.waitForFunction(() => (S.hs || []).some((h) => h[2] === 'Loop Cottage'), null, { timeout: 8000 });
     ok(true, 'leg2: the homestead carries its name');
     await shot(page, 'loop-leg2-named-plot.png');
+    await page.click('#gClose');
     // ---------- Leg 9: a notable cache + the Stone ----------
     const tower = await page.evaluate(() => OBJL.find((o) => o[3] === "Widow's Tower"));
     await walkTo(page, tower[1] + 0.5, tower[2] + 1.5, 60000); // notableNear reaches 1.9 — stand one tile off, not two
