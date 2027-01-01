@@ -343,7 +343,8 @@ async function main() {
       await page.keyboard.press('KeyE');
       await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
       const plotBefore = await page.evaluate(() => S.me.plot);
-      await page.click('#menuBtn').catch(async () => { await page.evaluate(() => document.getElementById('menu').style.display = 'flex'); });
+      await page.click('#hudBtn').catch(async () => { await page.evaluate(() => document.getElementById('hudPanel').classList.add('open')); });
+      await page.click('#tabMenu').catch(async () => { await page.evaluate(() => setHudTab('menu')); });
       await page.waitForSelector('#restartBtn', { state: 'visible', timeout: 8000 });
       const restartCopy = await page.evaluate(() => document.getElementById('restartBox').textContent.replace(/\s+/g, ' ').trim());
       note('leg11: the start-over copy reads: "' + restartCopy.slice(0, 200) + '"');
@@ -370,7 +371,8 @@ async function main() {
       const page = await ctx.newPage();
       await addAuthenticator(page);
       await registerAndEnter(page, 'Loop Gone', 'lorekeeper');
-      await page.click('#menuBtn').catch(async () => { await page.evaluate(() => document.getElementById('menu').style.display = 'flex'); });
+      await page.click('#hudBtn').catch(async () => { await page.evaluate(() => document.getElementById('hudPanel').classList.add('open')); });
+      await page.click('#tabMenu').catch(async () => { await page.evaluate(() => setHudTab('menu')); });
       await page.waitForSelector('#delBtn', { state: 'visible', timeout: 8000 });
       const delCopy = await page.evaluate(() => document.getElementById('delBox').textContent.replace(/\s+/g, ' ').trim());
       note('leg12: the leaving copy reads: "' + delCopy.slice(0, 220) + '"');

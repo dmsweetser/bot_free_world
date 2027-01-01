@@ -48,9 +48,10 @@ await page.waitForSelector('#hudPanel.open', { state: 'visible', timeout: 8000 }
 await sleep(500);
 await page.screenshot({ path: path.join(shots, 'phone-pack.png') });
 await page.tap('#hudX').catch(() => {});
-// The guide at phone size.
-await page.tap('#menuBtn');
-await page.waitForSelector('#menu', { state: 'visible', timeout: 8000 });
+// The guide at phone size (the Menu tab of the ⋯ panel now).
+await page.tap('#hudBtn');
+await page.tap('#tabMenu');
+await page.waitForSelector('#menuCard', { state: 'visible', timeout: 8000 });
 await sleep(500);
 await page.screenshot({ path: path.join(shots, 'phone-guide.png') });
 await browser.close();

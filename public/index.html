@@ -71,10 +71,19 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
    view shows at a time and switching is a tap. Each view keeps
    its own scroll within the tab: the character view scrolls
    itself; the pack keeps its steady header over its own scroll
-   region (item 36's virtue, kept). The Menu and Close buttons
-   live in the tab row now, at hand from either tab. The tab
-   last chosen is the tab the panel reopens on — a page-session
-   choice only; nothing is stored anywhere new. */
+   region (item 36's virtue, kept). Close lives in the tab row
+   now, at hand from every tab. The tab last chosen is the tab
+   the panel reopens on — a page-session choice only; nothing
+   is stored anywhere new.
+   The Menu tab (Daniel, Jan 1, 2027): the old full-screen ☰
+   Menu overlay is retired — the menu is a proper THIRD sub-tab
+   of this same panel. Its actions (share, install, sound,
+   start over, leaving) stand at the head of the tab; the
+   field-guide manual flows below them in the tab's one scroll
+   (see the #menuCard note for why one scroll, measured), the
+   boon appendix riding inside it. The manual's paper look is
+   kept — it is the guide book it always was, now shelved
+   inside the panel instead of covering the world. */
 #hudTabs{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 8px}
 .hudTab{font-weight:700;font-size:13px;padding:5px 14px 6px;border-radius:8px}
 .hudTab.on{background:#c9a227;color:#14220e}
@@ -87,6 +96,19 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 #packScroll::-webkit-scrollbar{width:8px}
 #packScroll::-webkit-scrollbar-thumb{background:#c9a227;border-radius:4px}
 #packScroll::-webkit-scrollbar-track{background:#14220e}
+/* The Menu tab scrolls as ONE region, actions at its head and
+   the manual flowing below — measured, not guessed: the actions
+   block stands ~695px tall at phone width (install words, sound,
+   the two fate doors with their explanations), so pinning it
+   fixed would leave the manual a 6px slit and push it out of
+   the card. As one scroll (the Character tab's own pattern) the
+   actions are the first thing seen, the guide follows, and a
+   flick returns to either. */
+#menuCard{display:none;flex:1 1 auto;min-height:0;border-radius:10px;padding:12px 14px;box-sizing:border-box;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8a6d1f rgba(0,0,0,.10)}
+#menuCard.on{display:block}
+#menuCard::-webkit-scrollbar{width:8px}
+#menuCard::-webkit-scrollbar-thumb{background:#8a6d1f;border-radius:4px}
+#menuCard::-webkit-scrollbar-track{background:rgba(0,0,0,.06)}
 .hearts{position:relative;font-size:15px;letter-spacing:2px;line-height:1.1;color:rgba(255,255,255,.22);white-space:nowrap;text-shadow:0 2px 0 rgba(6,10,4,.45)}
 .hearts>i{position:absolute;left:0;top:0;color:#e5484d;overflow:hidden;white-space:nowrap;font-style:normal;text-shadow:0 2px 0 rgba(6,10,4,.45)}
 #hudStats{margin-top:2px;color:#e8e4d8}
@@ -197,8 +219,6 @@ body.touch #heroCard{bottom:calc(env(safe-area-inset-bottom) + 224px)}
 #hcClose{background:none;border:none;color:#6d5c33;font-size:12.5px;text-decoration:underline;cursor:pointer;margin-top:5px;padding:2px 6px}
 #deathCard{border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
 #deathCard h3{margin:2px 0 10px}
-#menu{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:11}
-#menuCard{border-radius:10px;max-width:520px;width:92%;padding:16px;max-height:86vh;overflow:auto;box-sizing:border-box}
 #menuCard h4{margin:13px 0 3px;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
 #menuCard p{margin:3px 0;font-size:13.5px}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:8px;border:2px solid #0d1409;border-radius:8px;padding:7px 9px;margin:7px 0;background:#2b3d24}
@@ -266,7 +286,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="err"></div>
 <div class="small">New here? Create a character — your device will ask you to make a passkey (fingerprint, face, or PIN). Returning? Enter with the same passkey. There is no password and no other way in. Your passkey lives on this device, and your hero is bound to it: on another device you would make a new passkey and begin with a new hero.</div>
 <div class="row" style="justify-content:center;margin-top:8px"><button id="shareGate">Share the Vale — invite a friend</button></div>
-<div class="small" id="gateTip" style="text-align:center;margin-top:8px">Tip: this world can live on your home screen — once you are in, the ☰ Menu tells how.</div>
+<div class="small" id="gateTip" style="text-align:center;margin-top:8px">Tip: this world can live on your home screen — once you are in, the Menu tab behind the ⋯ tells how.</div>
 </div>
 </div>
 
@@ -283,7 +303,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
     <button id="tabChar" class="hudTab on">Character</button>
     <button id="tabPack" class="hudTab">Pack</button>
     <span class="sp"></span>
-    <button id="menuBtn">☰ Menu</button>
+    <button id="tabMenu" class="hudTab">Menu</button>
     <button id="hudX">Close ✕</button>
   </div>
   <div id="charCard" class="panelbox on">
@@ -307,17 +327,21 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="lb"></div>
   </div>
   </div>
-</div>
-<div id="mapbox">
-  <canvas id="mm" width="128" height="128"></canvas>
-</div>
-<div id="note"></div>
-<div id="prompt"><span id="promptTxt"></span><span id="promptKey"></span></div>
-<div id="joy"><div id="knob"></div></div>
-<div id="btns"><button id="btnAct">Use</button><div id="hitCol"><button id="btnHeal" style="display:none"></button><button id="btnHit">Strike</button></div></div>
-
-<div id="menu"><div id="menuCard">
-  <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
+  <div id="menuCard" class="panelbox">
+  <div id="menuActions">
+  <h3 id="installH" style="margin:14px 0 4px">Take the Vale with you</h3>
+  <div class="row" style="margin:12px 0 4px"><button id="shareBtn">Share the Vale</button></div>
+  <p class="small" style="margin:0 0 8px">Invite a friend in. Sharing earns nothing here — no bonuses, no counts — it is just an invitation, the way one person asks another to come and see a place.</p>
+  <div id="installBox" class="small"></div>
+  <h3 style="margin:14px 0 4px">Sound</h3>
+  <div id="sndBox" class="small"></div>
+  <h3 style="margin:14px 0 4px">Start over</h3>
+  <div id="restartBox" class="small"></div>
+  <h3 style="margin:12px 0 4px">Leaving for good</h3>
+  <div id="delBox" class="small"></div>
+  </div>
+  <div id="manualScroll">
+  <h3 style="margin:2px 0">A field guide to the Vale</h3>
   <h4>How to play</h4>
   <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move · <span class="key">Space</span> strike · <span class="key">E</span> use — planting anywhere, plot or wild ground, opens the chooser and you pick what grows — or click where you want to go. On touch: left thumb steers, the round buttons strike and use.</p>
   <p>To fight from a distance, take up a bow or a sling: striking then shoots along the way you face, as far as the weapon's range says. Bows spend arrows — keep them in your pouch (cut shafts at a coppice, gather them from fallen foes and caches); a sling's stones lie free. Bows and slings sleep in caches and on the greater beasts — and the road to your first one is a road, not a lottery: while you hold no bow or sling at all, the first gear any cache gives you IS a bow or a sling. After that, caches give what they give.</p>
@@ -342,17 +366,16 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <h4>Fellowship &amp; gifts</h4>
   <p>Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together: some doors in the Vale open only for fellowship.</p>
   <div class="row" style="margin-top:12px"><a href="/privacy" target="_blank" rel="noopener">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">Source code</a></div>
-  <h3 id="installH" style="margin:14px 0 4px">Take the Vale with you</h3>
-  <div class="row" style="margin:12px 0 4px"><button id="shareBtn">Share the Vale</button></div>
-  <p class="small" style="margin:0 0 8px">Invite a friend in. Sharing earns nothing here — no bonuses, no counts — it is just an invitation, the way one person asks another to come and see a place.</p>
-  <div id="installBox" class="small"></div>
-  <h3 style="margin:14px 0 4px">Sound</h3>
-  <div id="sndBox" class="small"></div>
-  <h3 style="margin:14px 0 4px">Start over</h3>
-  <div id="restartBox" class="small"></div>
-  <h3 style="margin:12px 0 4px">Leaving for good</h3>
-  <div id="delBox" class="small"></div>
-</div></div>
+  </div>
+  </div>
+</div>
+<div id="mapbox">
+  <canvas id="mm" width="128" height="128"></canvas>
+</div>
+<div id="note"></div>
+<div id="prompt"><span id="promptTxt"></span><span id="promptKey"></span></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="btns"><button id="btnAct">Use</button><div id="hitCol"><button id="btnHeal" style="display:none"></button><button id="btnHit">Strike</button></div></div>
 
 <div id="start"><div id="startCard">
   <h3 style="margin:2px 0">Welcome to the Vale</h3>
@@ -683,7 +706,7 @@ function connect(ticket){
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
     else if(m.t==='deleted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
-    else if(m.t==='restarted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('menu').style.display='none';$('game').hidden=true;$('gate').hidden=false;enterRecreate()}
+    else if(m.t==='restarted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} closeDrawer();$('game').hidden=true;$('gate').hidden=false;enterRecreate()}
     else if(m.t==='pulse'){answerPulse(m)}
     else if(m.t==='update'){showUpdate(false)}
   };
@@ -964,7 +987,7 @@ function setInput(x,y){
 setInterval(()=>{if(!document.hidden&&ws&&ws.readyState===1)send({t:'mv',x:+srvVec.x.toFixed(3),y:+srvVec.y.toFixed(3)})},1500); // input heartbeat
 addEventListener('keydown',ev=>{
   if(ev.target.tagName==='INPUT'||ev.target.tagName==='SELECT'||ev.target.tagName==='TEXTAREA')return;
-  if(ev.code==='Escape'){closeBoard();closeChest();closeDrawer();hideStart();$('menu').style.display='none';return}
+  if(ev.code==='Escape'){closeBoard();closeChest();closeDrawer();hideStart();return}
   if(DIRS[ev.code]){keys[ev.code]=1;const v=keyVec();setInput(v.x,v.y);ev.preventDefault()}
   else if(ev.code==='Space'){doStrike();ev.preventDefault()}
   else if(ev.code==='KeyE'){send({t:'act'});sndAct()}
@@ -1054,18 +1077,25 @@ function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.pr
 function setSeed(s){seed=s;send({t:'seed',pt:s})} // keys 1–3: the seed in hand, for wild planting
 $('hudBtn').onclick=()=>$('hudPanel').classList.toggle('open');
 $('hudX').onclick=()=>closeDrawer();
-// Item 76: the ⋯ panel's sub-tabs — Character and Pack, one at
-// a time. The choice lives in this page session only.
+// Item 76 + the Menu tab (Daniel, Jan 1, 2027): the ⋯ panel's
+// sub-tabs — Character, Pack, and Menu, one at a time. The
+// Menu tab carries what the old ☰ overlay carried: its actions
+// at the top, the field-guide manual scrolling below them. The
+// choice lives in this page session only.
 let hudTab='char';
 function setHudTab(t){
   hudTab=t;
   $('tabChar').classList.toggle('on',t==='char');
   $('tabPack').classList.toggle('on',t==='pack');
+  $('tabMenu').classList.toggle('on',t==='menu');
   $('charCard').classList.toggle('on',t==='char');
   $('packCard').classList.toggle('on',t==='pack');
+  $('menuCard').classList.toggle('on',t==='menu');
+  if(t==='menu')loadBoonGuide(); // the appendix fetches on first sight, as the old menu did
 }
 $('tabChar').onclick=()=>setHudTab('char');
 $('tabPack').onclick=()=>setHudTab('pack');
+$('tabMenu').onclick=()=>setHudTab('menu');
 function closeDrawer(){$('hudPanel').classList.remove('open')}
 // Item 37 (Daniel, Jan 1, 2027): with the panel open, a tap
 // anywhere outside it closes it — and that tap is spent on the
@@ -1078,9 +1108,9 @@ function closeDrawer(){$('hudPanel').classList.remove('open')}
 document.addEventListener('pointerdown',(e)=>{
   const d=$('hudPanel');
   if(!d.classList.contains('open'))return;
-  // A higher overlay (the guide, the board, the chest, the
-  // garden) owns its taps while it stands — the tap-away waits.
-  for(const id of ['menu','board','chest','garden','death','start']){
+  // A higher overlay (the board, the chest, the garden) owns
+  // its taps while it stands — the tap-away waits.
+  for(const id of ['board','chest','garden','death','start']){
     const el=$(id);if(el&&(el.style.display==='flex'||el.style.display==='block'))return;
   }
   if(d.contains(e.target)||e.target===$('hudBtn')||$('hudBtn').contains(e.target))return;
@@ -1100,9 +1130,6 @@ function loadBoonGuide(){
     ).join('');
   }).catch(()=>{boonGuideLoaded=false;$('boonGuide').innerHTML='<p class="small">The boon tables could not be fetched just now.</p>'});
 }
-$('menuBtn').onclick=()=>{closeDrawer();$('menu').style.display='flex';loadBoonGuide()};
-$('menuX').onclick=()=>{$('menu').style.display='none'};
-$('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').style.display='none'});
 $('startGo').onclick=()=>hideStart();
 function hideStart(){if($('start').style.display==='flex'){localStorage.setItem('bfwSeen','1');$('start').style.display='none'}}
 // ---------------- notice board ----------------
@@ -1479,7 +1506,7 @@ function renderInv(){
 // sting, a level chime, and the softest of taps on buttons.
 // Sound begins ONLY on the player's first touch or keypress
 // (the browser's law, and ours). The toggle and volume live in
-// the ☰ Menu and are remembered on this device only —
+// the Menu tab and are remembered on this device only —
 // localStorage, client-side; nothing about sound is ever
 // stored on the server.
 const Snd=(()=>{
@@ -1605,7 +1632,7 @@ function renderDel(stage){
 let fateTimer=null;
 function fateSend(kind,box){
   if(!ws||ws.readyState!==1){
-    box.innerHTML='<div><b>Nothing was sent</b> — you are not connected to the Vale just now, and nothing has changed. Close this menu, step back into the Vale, and try again.</div>';
+    box.innerHTML='<div><b>Nothing was sent</b> — you are not connected to the Vale just now, and nothing has changed. Close the panel, step back into the Vale, and try again.</div>';
     return;
   }
   send({t:kind});

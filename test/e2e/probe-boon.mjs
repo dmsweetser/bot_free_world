@@ -43,7 +43,11 @@ try {
   await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
   srv.kill(); await sleep(400);
   const db = new Database(DB);
-  db.prepare("UPDATE players SET pending_levels = 1 WHERE name = 'Boonsmith'").run();
+  // Item 69 left the gardener's level-2 rung bare (its boons did
+  // nothing and were removed), so stage the hero at level 5 —
+  // the pending choice is then level 6's, a rung that holds a
+  // true pair with figures to show.
+  db.prepare("UPDATE players SET level = 5, pending_levels = 1 WHERE name = 'Boonsmith'").run();
   db.close();
   srv = boot();
   for (let i = 0; i < 40; i++) { try { const r = await fetch(BASE + '/healthz'); if (r.ok) break; } catch {} await sleep(250); }
@@ -56,8 +60,8 @@ try {
   console.log('boonBox:', boxText.slice(0, 320));
   ok(/In plain figures:/.test(boxText), 'the level-up choice carries its technicals in the panel');
   await page.screenshot({ path: 'test/e2e/shots/boon-choice-phone.png' });
-  // The guide appendix.
-  await page.click('#menuBtn');
+  // The guide appendix (inside the Menu tab's manual now).
+  await page.click('#tabMenu');
   await page.waitForFunction(() => document.getElementById('boonGuide').textContent.includes('In plain figures:'), null, { timeout: 8000 }).catch(() => {});
   const guide = await page.evaluate(() => document.getElementById('boonGuide').textContent.replace(/\s+/g, ' ').slice(0, 200));
   console.log('guide:', guide);

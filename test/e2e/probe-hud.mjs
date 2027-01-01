@@ -1,12 +1,14 @@
-// Items 59 + 73 + 76 (Daniel, Jan 1, 2027): the top-left
-// collapses to a slim health bar and a ⋯ button. Inside the ⋯,
-// character details and the pack are SUB-TABS (item 76, which
-// supersedes item 73's two stacked cards): a tab row at the top
-// of the panel, ONE view at a time, switching on tap; each view
-// keeps its own scroll (the pack's under its steady header, item
-// 36) and the tap-away-to-close is kept (item 37). The Menu and
-// Close buttons live in the tab row, at hand from either tab.
-// The right side of the screen belongs to the world again.
+// Items 59 + 73 + 76 + the Menu tab (Daniel, Jan 1, 2027): the
+// top-left collapses to a slim health bar and a ⋯ button.
+// Inside the ⋯ are THREE sub-tabs — Character, Pack, Menu (item
+// 76's two, plus the menu made a proper third tab in place of
+// the old full-screen overlay): a tab row at the top of the
+// panel, ONE view at a time, switching on tap; each view keeps
+// its own scroll (the pack's under its steady header, item 36;
+// the manual's inside the Menu tab, under its standing actions)
+// and the tap-away-to-close is kept (item 37). Close lives in
+// the tab row, at hand from every tab. The right side of the
+// screen belongs to the world again.
 // The probe also covers throwing away (Daniel, Jan 1, 2027;
 // scope settled the same day): GEAR ONLY. On the Pack tab a
 // gear piece's Throw away button arms on the first tap — face
@@ -101,12 +103,12 @@ try {
     const stats = document.getElementById('hudStats');
     const cc = document.getElementById('charCard');
     const pc = document.getElementById('packCard');
-    const tc = document.getElementById('tabChar'), tp = document.getElementById('tabPack');
+    const tc = document.getElementById('tabChar'), tp = document.getElementById('tabPack'), tm = document.getElementById('tabMenu');
     const pr = panel.getBoundingClientRect(), sr = stats.getBoundingClientRect();
     const cr = cc.getBoundingClientRect(), kr = pc.getBoundingClientRect();
     return {
       statsText: stats.textContent.slice(0, 30),
-      tabLabels: [tc.textContent.trim(), tp.textContent.trim()],
+      tabLabels: [tc.textContent.trim(), tp.textContent.trim(), tm.textContent.trim()],
       charTabOn: tc.classList.contains('on'), packTabOn: tp.classList.contains('on'),
       charShown: cr.height > 0 && getComputedStyle(cc).display !== 'none',
       packHidden: kr.height === 0 && getComputedStyle(pc).display === 'none',
@@ -114,7 +116,7 @@ try {
       panelW: pr.width, panelLeft: pr.left,
     };
   });
-  ok(opened.tabLabels.join('/') === 'Character/Pack', 'item 76: the tab row reads Character / Pack');
+  ok(opened.tabLabels.join('/') === 'Character/Pack/Menu', 'the tab row reads Character / Pack / Menu');
   ok(opened.charTabOn && !opened.packTabOn, 'item 76: the Character tab starts active, unmistakably marked');
   ok(opened.charShown && opened.statsInChar, 'opened panel shows the standing on the Character tab');
   ok(opened.packHidden, 'item 76: the hidden Pack tab takes no room in the layout');
@@ -217,6 +219,77 @@ try {
     && getComputedStyle(document.getElementById('charCard')).display !== 'none'
     && getComputedStyle(document.getElementById('packCard')).display === 'none');
   ok(backAgain, 'tapping Character brings the character view back, alone');
+
+  // ---- the Menu tab: actions at hand, the manual below ----
+  await P.page.tap('#tabMenu');
+  await sleep(300);
+  const menuState = await P.page.evaluate(() => {
+    const mc = document.getElementById('menuCard');
+    const cc = document.getElementById('charCard');
+    const pc = document.getElementById('packCard');
+    const mr = mc.getBoundingClientRect();
+    const vis = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > mr.top && r.top < mr.bottom; };
+    return {
+      menuShown: mr.height > 0 && getComputedStyle(mc).display !== 'none',
+      othersHidden: getComputedStyle(cc).display === 'none' && getComputedStyle(pc).display === 'none'
+        && cc.getBoundingClientRect().height === 0 && pc.getBoundingClientRect().height === 0,
+      tabOn: document.getElementById('tabMenu').classList.contains('on'),
+      shareAtHand: vis(document.getElementById('shareBtn')),
+      sndAtHand: vis(document.getElementById('sndTgl')),
+      restartAtHand: vis(document.getElementById('restartBtn')),
+      manualTop: document.getElementById('manualScroll').getBoundingClientRect().top,
+      actionsBottom: document.getElementById('menuActions').getBoundingClientRect().bottom,
+      oldOverlay: !!document.getElementById('menu'),
+    };
+  });
+  ok(menuState.menuShown && menuState.othersHidden, 'the Menu tab shows alone — the other two views leave the layout');
+  ok(menuState.tabOn, 'the active mark moves to the Menu tab');
+  ok(!menuState.oldOverlay, 'the old full-screen menu overlay is gone');
+  ok(menuState.shareAtHand && menuState.sndAtHand && menuState.restartAtHand, 'the menu actions stand at the top of the tab, at hand (Share, Sound, Start over)');
+  ok(menuState.manualTop >= menuState.actionsBottom - 1, 'the manual begins below the actions — neither buries the other');
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-menu-phone.png' });
+
+  // The boon appendix rides inside the manual, fetched on sight.
+  await P.page.waitForFunction(() => document.getElementById('boonGuide').textContent.includes('Level'), null, { timeout: 8000 }).catch(() => {});
+  const appendix = await P.page.evaluate(() => document.getElementById('boonGuide').textContent.replace(/\s+/g, ' ').slice(0, 60));
+  ok(/Level \d/.test(appendix), 'the boon appendix renders inside the manual (fetched from /boons)');
+
+  // A menu action works from the tab: the sound toggle flips.
+  const sndBefore = await P.page.evaluate(() => document.getElementById('sndTgl').textContent);
+  await P.page.tap('#sndTgl');
+  await sleep(250);
+  const sndAfter = await P.page.evaluate(() => document.getElementById('sndTgl').textContent);
+  ok(sndBefore !== sndAfter, `a menu action works from the tab (sound: "${sndBefore}" → "${sndAfter}")`);
+  await P.page.tap('#sndTgl'); // leave it as found
+  await sleep(200);
+
+  // The tab scrolls as one region (the actions block alone
+  // measures ~695px at phone width — pinned fixed, it would
+  // crush the manual to a slit), to the manual's very end.
+  const scrollable = await P.page.evaluate(() => { const mc = document.getElementById('menuCard'); return mc.scrollHeight > mc.clientHeight + 4; });
+  ok(scrollable, 'the Menu tab scrolls — actions at its head, the manual below');
+  const endReached = await P.page.evaluate(() => {
+    const mc = document.getElementById('menuCard');
+    mc.scrollTop = mc.scrollHeight;
+    const last = document.getElementById('manualScroll').lastElementChild.getBoundingClientRect();
+    const card = mc.getBoundingClientRect();
+    return mc.scrollTop > 0 && last.bottom <= card.bottom + 2 && last.bottom > card.top;
+  });
+  ok(endReached, 'scrolled to the manual’s end (the privacy/source links) — nothing unreachable');
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-menu-end-phone.png' });
+  await P.page.evaluate(() => { document.getElementById('menuCard').scrollTop = 0; });
+  await sleep(200);
+
+  // ---- Close works from the Menu tab; the panel remembers it ----
+  await P.page.tap('#hudX');
+  await sleep(300);
+  ok(await P.page.evaluate(() => !document.getElementById('hudPanel').classList.contains('open')), 'Close ✕ closes the panel from the Menu tab');
+  await P.page.tap('#hudBtn');
+  await P.page.waitForSelector('#hudPanel.open', { timeout: 5000 });
+  await sleep(300);
+  const rememberedMenu = await P.page.evaluate(() => document.getElementById('tabMenu').classList.contains('on')
+    && getComputedStyle(document.getElementById('menuCard')).display !== 'none');
+  ok(rememberedMenu, 'the panel reopens on the Menu tab — the memory covers all three tabs');
 
   // ---- tap-away closes, and the closing tap does not act ----
   const before = await P.page.evaluate(() => ({ x: myPos.x, y: myPos.y }));

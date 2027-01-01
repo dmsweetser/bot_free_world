@@ -36,19 +36,20 @@ if (await page.isVisible('#start')) await page.click('#startGo');
 await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
 console.log('entered the world');
 
-// Open the menu the way a player does.
-await page.tap('#menuBtn');
+// Open the menu the way a player does: ⋯, then the Menu tab.
+await page.tap('#hudBtn');
+await page.tap('#tabMenu');
 await sleep(600);
 const menuState = await page.evaluate(() => {
-  const menu = document.getElementById('menu');
+  const card = document.getElementById('menuCard');
   const box = document.getElementById('restartBox');
   const btn = document.getElementById('restartBtn');
-  const cs = menu ? getComputedStyle(menu) : null;
+  const ms = document.getElementById('manualScroll');
   return {
-    menuDisplay: menu ? menu.style.display : 'none', menuClass: menu ? menu.className : '',
+    menuShown: !!card && getComputedStyle(card).display !== 'none',
     boxExists: !!box, boxHTML: box ? box.innerHTML.slice(0, 120) : '',
     btnExists: !!btn, btnText: btn ? btn.textContent : '',
-    panelScrollable: menu ? { sh: menu.scrollHeight, ch: menu.clientHeight, overflowY: cs.overflowY } : null,
+    manualScrollable: ms ? { sh: ms.scrollHeight, ch: ms.clientHeight } : null,
   };
 });
 console.log('MENU:', JSON.stringify(menuState, null, 1));

@@ -34,10 +34,15 @@ await page.click('#reg');
 await page.waitForSelector('#game:not([hidden])', { timeout: 20000 });
 if (await page.isVisible('#start')) await page.click('#startGo');
 await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
-await page.tap('#menuBtn');
+await page.tap('#hudBtn');
+await page.tap('#tabMenu');
 await sleep(500);
 
-// Thumb-scroll the menu card: repeated upward swipes over the card.
+// The Start over button stands in the Menu tab's actions, at the
+// top — a thumb should find it with few or no swipes now (the
+// manual scrolls below the actions, not over them). The swipe
+// machinery stays: it proves the button is reachable by thumb
+// alone, however far down it sits.
 async function swipeUp() {
   await page.touchscreen.tap(206, 450); // settle (harmless tap on card text)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 206, y: 650, id: 1 }] });
