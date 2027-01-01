@@ -143,8 +143,11 @@ test('combat: striking a goblin grants a little standing, persisted', async (t) 
   await waitFor(() => handle.store.getPlayer(p.id).xp >= 5);
   assert.ok(goblin.hp <= 0, 'goblin died');
   const row = handle.store.getPlayer(p.id);
-  assert.equal(row.xp, 5); // monsters grant only light standing in the Vale
-  assert.equal(row.renown, 5);
+  // The standing a beast grants is its kind's, weighed by the band
+  // it lived in (item 9): deep-country kills are worth more.
+  const want = Math.max(1, Math.round(5 * (goblin.xpMul || 1)));
+  assert.equal(row.xp, want);
+  assert.equal(row.renown, want);
   assert.equal(row.level, 1);
   conn.ws.close();
 });

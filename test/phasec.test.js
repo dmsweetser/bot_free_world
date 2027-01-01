@@ -262,8 +262,12 @@ test('boons by class: no kit at the gate, and the level waits for its choice', a
   // Wayfarer at level 2, Roadwise (the Pathfinder line) or Sure
   // Shot (the Wildbow line).
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Late', 'wayfarer');
-  const node = handle.internals.forageNodes.find((n) => n.type === 'garden');
+  // Two gathers earn the level's standing — from two DIFFERENT
+  // bushes: forage rests per hero now (item 14), so one bush will
+  // not serve the same hands twice in a window.
+  const gardenNodes = handle.internals.forageNodes.filter((n) => n.type === 'garden');
   for (let i = 0; i < 2; i++) {
+    const node = gardenNodes[i];
     for (const k of handle.internals.forageReady.keys()) handle.internals.forageReady.set(k, Date.now() + 3_600_000);
     handle.internals.forageReady.set(node.x + ',' + node.y, 0);
     Object.assign(p, { x: node.x + 0.5, y: node.y + 0.5 });
@@ -349,7 +353,8 @@ test('an alpha returns slowly, and its fall is worth three of its kin', async (t
   await waitFor(() => alpha.deadUntil > Date.now(), 2000);
   assert.ok(alpha.deadUntil - Date.now() > 9 * 60_000, 'ten minutes before Grubjaw troubles the Warrens again');
   const { MONSTER_KINDS } = require('../server');
-  assert.equal(p.renown - xp0, MONSTER_KINDS[0].xp * 3, `an alpha's standing is tripled (goblin ${MONSTER_KINDS[0].xp} × 3)`);
+  assert.equal(p.renown - xp0, Math.round(MONSTER_KINDS[0].xp * 3 * (alpha.xpMul || 1)),
+    'an alpha’s standing is its kin’s, tripled, and weighed by its Marches home (item 9)');
   conn.ws.close();
 });
 

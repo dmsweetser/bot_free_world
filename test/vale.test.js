@@ -294,7 +294,7 @@ test('nothing grows from nothing: an empty pouch cannot plant', async (t) => {
   a.conn.ws.close();
 });
 
-test('forage: a gathered source rests, then regrows on wall-clock time', async (t) => {
+test('forage: a gathered source rests for its gatherer, then bears for them again', async (t) => {
   const regrow = { garden: 500, flowers: 500, sapling: 500 };
   const { handle, base, wsBase } = await startTestServer({ forageRegrowMs: regrow });
   t.after(() => handle.close());
@@ -304,13 +304,15 @@ test('forage: a gathered source rests, then regrows on wall-clock time', async (
   act(a.conn); // gather
   await waitFor(() => handle.store.seedsOf(a.p.id).garden >= 1);
   const afterFirst = handle.store.seedsOf(a.p.id).garden;
-  await sleep(300);
-  act(a.conn); // the bush is bare now — nothing more to take
-  await sleep(400);
-  assert.equal(handle.store.seedsOf(a.p.id).garden, afterFirst, 'a resting source gives nothing');
-  // Wall-clock passes; the bush bears again.
-  await waitFor(() => (handle.internals.forageReady.get(node.x + ',' + node.y) ?? Infinity) <= Date.now(), 3000);
-  await sleep(300);
+  a.p.actCdUntil = 0;
+  act(a.conn); // the bush rests for these hands now — nothing more to take
+  await sleep(250);
+  assert.equal(handle.store.seedsOf(a.p.id).garden, afterFirst, 'a resting source gives its gatherer nothing');
+  // The regrow window passes; the same hands may gather again.
+  // (That the rest is personal — another hero is served at once —
+  // is proven in the spawn-model test.)
+  await sleep(700);
+  a.p.actCdUntil = 0;
   act(a.conn);
   await waitFor(() => handle.store.seedsOf(a.p.id).garden > afterFirst);
   a.conn.ws.close();

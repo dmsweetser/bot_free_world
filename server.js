@@ -695,18 +695,18 @@ const CHEST_STANDING_CAP = 10; // …capped per day, so giving is never farmed
 // ---------------------------------------------------------------------------
 const ALPHA_RESPAWN_MS = 10 * 60_000;
 const VALE_ZONES = [
-  { name: 'Goblin Warrens', x0: 33, y0: 2, x1: 48, y1: 12, spawns: { 0: 8 }, lair: { x: 44, y: 5 }, alphaKind: 0, alphaName: 'Old Grubjaw' },
-  { name: 'Wolfwood', x0: 2, y0: 42, x1: 13, y1: 61, spawns: { 1: 7 }, lair: { x: 6, y: 52 }, alphaKind: 1, alphaName: 'Greyfang' },
-  { name: 'Hollow Webs', x0: 14, y0: 42, x1: 24, y1: 61, spawns: { 2: 7 }, lair: { x: 19, y: 55 }, alphaKind: 2, alphaName: 'The Widow of the Webs' },
-  { name: "The Troll's Hill", x0: 47, y0: 7, x1: 62, y1: 21, spawns: { 0: 3 }, lair: { x: 57, y: 14 }, alphaKind: 3, alphaName: 'Boulderback' },
+  { name: 'Goblin Warrens', x0: 33, y0: 2, x1: 48, y1: 12, spawns: { 0: 10 }, lair: { x: 44, y: 5 }, alphaKind: 0, alphaName: 'Old Grubjaw' },
+  { name: 'Wolfwood', x0: 2, y0: 42, x1: 13, y1: 61, spawns: { 1: 9 }, lair: { x: 6, y: 52 }, alphaKind: 1, alphaName: 'Greyfang' },
+  { name: 'Hollow Webs', x0: 14, y0: 42, x1: 24, y1: 61, spawns: { 2: 9 }, lair: { x: 19, y: 55 }, alphaKind: 2, alphaName: 'The Widow of the Webs' },
+  { name: "The Troll's Hill", x0: 47, y0: 7, x1: 62, y1: 21, spawns: { 0: 4 }, lair: { x: 57, y: 14 }, alphaKind: 3, alphaName: 'Boulderback' },
 ];
 const TOWN_ZONE_TEMPLATES = [
-  { name: 'The Howling Pines', spawns: { 1: 5, 2: 4 }, alphaKind: 1, alphaName: 'The White Wolf' },
-  { name: 'Bramble Deep', spawns: { 0: 7, 2: 3 }, alphaKind: 0, alphaName: 'King Bramble' },
-  { name: 'The Sunken Fen', spawns: { 2: 6, 0: 3 }, alphaKind: 2, alphaName: 'The Fen Widow' },
-  { name: 'Crowhaunt Wood', spawns: { 1: 4, 0: 5 }, alphaKind: 1, alphaName: 'Old Crowhaunt' },
-  { name: 'The Ashen Hollow', spawns: { 0: 6, 2: 4 }, alphaKind: 0, alphaName: 'Mother Ash' },
-  { name: 'Thornbrake', spawns: { 0: 5, 1: 4 }, alphaKind: 1, alphaName: 'Thornback' },
+  { name: 'The Howling Pines', spawns: { 1: 6, 2: 5 }, alphaKind: 1, alphaName: 'The White Wolf' },
+  { name: 'Bramble Deep', spawns: { 0: 9, 2: 4 }, alphaKind: 0, alphaName: 'King Bramble' },
+  { name: 'The Sunken Fen', spawns: { 2: 8, 0: 4 }, alphaKind: 2, alphaName: 'The Fen Widow' },
+  { name: 'Crowhaunt Wood', spawns: { 1: 5, 0: 6 }, alphaKind: 1, alphaName: 'Old Crowhaunt' },
+  { name: 'The Ashen Hollow', spawns: { 0: 8, 2: 5 }, alphaKind: 0, alphaName: 'Mother Ash' },
+  { name: 'Thornbrake', spawns: { 0: 6, 1: 5 }, alphaKind: 1, alphaName: 'Thornback' },
 ];
 
 // One town's canvas, in local tiles. The Vale's grammar at a slightly
@@ -988,8 +988,12 @@ function generateTerritory(rng, character) {
 // nook, the Stone of the Promise beside the road, two notables in
 // the Commons, five coppices planted deliberate, and its four named
 // zones re-seeded — three in the Marches, and Troll's Hill spanning
-// the hollow eastward to the rim, because its lair IS the nook and
-// the nook stands where the fellowship stands. Fixed seed: the
+// the hollow eastward to the rim, its lair on the open hill east of
+// the nook, where any hero alone can stand before Boulderback (the
+// lair once sat inside the nook, whose door opens only for two —
+// Daniel found him unreachable, Dec 31, 2026; the nook keeps its
+// treasure and its keeper trolls, but no alpha hides behind the
+// fellowship door). Fixed seed: the
 // rebuilt Vale is rolled once, here, and then it is data forever.
 // The module feature markers (NOOK and friends) are moved as part of
 // the generation — carveRoad reads the nook from them — and the same
@@ -1019,7 +1023,8 @@ function generateValeWorld(seed) {
   }
   for (const s of stones) set(s.x, s.y, 'S');
   // The nook: a tree wall on the gate's column, rock around the rest,
-  // hollow earth within. The alpha troll's lair is inside it.
+  // hollow earth within. Its treasure waits for fellowship; the
+  // alpha troll's lair is NOT here — it crowns the open hill east.
   for (let y = nook.y0 - 1; y <= nook.y1 + 1; y++) set(gate.x, y, 'T');
   set(gate.x, gate.y, 'G');
   for (let y = nook.y0; y <= nook.y1; y++) for (let x = nook.x0; x <= nook.x1; x++) {
@@ -1041,7 +1046,7 @@ function generateValeWorld(seed) {
     { x0: 88, y0: 2, x1: 104, y1: 12, lair: { x: 96, y: 7 } },              // Goblin Warrens, NE marches
     { x0: 2, y0: 92, x1: 12, y1: 110, lair: { x: 7, y: 101 } },            // Wolfwood, SW marches
     { x0: 52, y0: 113, x1: 70, y1: 121, lair: { x: 61, y: 117 } },         // Hollow Webs, S marches
-    { x0: hx - 2, y0: hy - 6, x1: W - 3, y1: hy + 6, lair: { x: nook.x1 - 3, y: hy } }, // Troll's Hill: the hollow to the rim
+    { x0: hx - 2, y0: hy - 6, x1: W - 3, y1: hy + 6, lair: { x: nook.x1 + 11, y: hy } }, // Troll's Hill: the hollow to the rim; the lair on open ground east of the nook
   ];
   const valeZones = VALE_ZONES.map((z, i) => ({
     ...z, x0: zoneRects[i].x0, y0: zoneRects[i].y0, x1: zoneRects[i].x1, y1: zoneRects[i].y1,
@@ -1453,6 +1458,39 @@ function createServer(overrides = {}) {
     return 'marches';
   }
 
+  // The distance gradient (item 9, Dec 31, 2026): the farther from
+  // home, the harder the country bites. A beast's strength is set
+  // by the band it stands in when it rises — the Commons gentle,
+  // the Wilds as they ever were, the Marches sturdier, harder-
+  // hitting, and worth more standing. Alphas scale on top of their
+  // zones, as they always have. Country beyond any town's claim
+  // counts as Marches: the deep wilds are deep.
+  const BAND_SCALE = {
+    town: { hp: 0.8, atk: 0.8, xp: 0.9 },
+    commons: { hp: 0.8, atk: 0.8, xp: 0.9 },
+    wilds: { hp: 1, atk: 1, xp: 1 },
+    marches: { hp: 1.35, atk: 1.35, xp: 1.25 },
+    '': { hp: 1.35, atk: 1.35, xp: 1.25 },
+  };
+  function bandScaleAt(x, y) { return BAND_SCALE[bandOf(x, y)] || BAND_SCALE.marches; }
+  // Stamp a monster body with its home band's strength: hit points
+  // (before the alpha multiplier), bite, and the standing it is
+  // worth. Called at spawn and again when a kill re-homes the body.
+  function applyBandScale(m, spec, x, y) {
+    const bs = bandScaleAt(x, y);
+    const alphaMul = m.alpha ? (m.kind === 3 ? 2 : 3) : 1;
+    m.maxHp = Math.max(1, Math.round(spec.hp * bs.hp)) * alphaMul;
+    m.atk = Math.max(1, Math.round(spec.atk * bs.atk));
+    m.xpMul = bs.xp;
+  }
+  // How many heroes currently stand in a zone's country — the
+  // company the country provides for (item 14).
+  function heroesInZone(z) {
+    let n = 0;
+    for (const q of players.values()) if (q.x >= z.x0 && q.x < z.x1 + 1 && q.y >= z.y0 && q.y < z.y1 + 1) n++;
+    return n;
+  }
+
   // -- wilderness zones ------------------------------------------------------
   // Named country, persisted for generated towns (world_meta 'zones'),
   // constant for the Vale. A zone's lair is resolved onto real floor
@@ -1480,11 +1518,34 @@ function createServer(overrides = {}) {
       const vz = JSON.parse(store.worldMeta('vale_zones') || 'null');
       if (Array.isArray(vz) && vz.length === VALE_ZONES.length) valeZones = vz;
     } catch { /* the constant stands */ }
-    zones = valeZones.map((z) => ({ ...z, lair: { ...z.lair } }));
+    // Spawn TABLES are balance, and balance lives in the code: a
+    // founded world's Vale zones keep their persisted shape (rects,
+    // lairs, names), but their spawn counts are reconciled to the
+    // constant at every boot, so a density ruling (item 13) reaches
+    // existing worlds without a rebuild.
+    valeZones.forEach((z, i) => { if (VALE_ZONES[i]) z.spawns = { ...VALE_ZONES[i].spawns }; });
+    zones = valeZones.map((z) => ({ ...z, lair: { ...z.lair }, spawns: { ...z.spawns } }));
     let stored = [];
     try { stored = JSON.parse(store.worldMeta('zones') || '[]'); } catch { stored = []; }
     for (const z of stored) zones.push(z);
     for (const z of zones) z.lair = resolveLair(z);
+    // The Boulderback correction (Dec 31, 2026): worlds founded
+    // before it carry the troll alpha's lair inside the fellowship
+    // nook, where no solo hero can ever stand. If a Vale lair sits
+    // in the nook, lift it onto the open hill east of the hollow
+    // and write the Vale's zones back — a one-time seating fix,
+    // silent thereafter.
+    let reseated = false;
+    for (let i = 0; i < VALE_ZONES.length && i < zones.length; i++) {
+      const z = zones[i];
+      if (z.alphaKind === 3 && inNook(z.lair.x, z.lair.y)) {
+        z.lair = resolveLair({ ...z, lair: { x: NOOK.x1 + 11, y: GATE_TILE.y } });
+        reseated = true;
+      }
+    }
+    if (reseated) {
+      try { store.setWorldMeta('vale_zones', JSON.stringify(zones.slice(0, VALE_ZONES.length))); } catch { /* the seat is re-derived next boot */ }
+    }
   }
   function persistZones() {
     store.setWorldMeta('zones', JSON.stringify(zones.slice(VALE_ZONES.length)));
@@ -1618,6 +1679,20 @@ function createServer(overrides = {}) {
   const ripeAt = new Map();
   const forageNodes = [];
   const forageReady = new Map();
+  // Forage is personal (item 14): a bush gives its gather to EACH
+  // hero once per regrow window. The rest is per hero, held in
+  // SESSION MEMORY ONLY — key "x,y" -> Map(hero id -> rested
+  // until). Nothing is written to disk; a server restart simply
+  // finds every bush heavy again, which harms no one. forageReady
+  // above keeps its older, smaller job: the world-gen stagger
+  // before a node first ripens.
+  const forageRest = new Map();
+  function forageReadyFor(p, x, y, now) {
+    const k = x + ',' + y;
+    if ((forageReady.get(k) ?? 0) > now) return false;
+    const rest = forageRest.get(k);
+    return !rest || (rest.get(p.id) ?? 0) <= now;
+  }
   function rebuildDerived() {
     const t0 = Date.now();
     orchardTiles.length = 0;
@@ -1948,7 +2023,7 @@ function createServer(overrides = {}) {
   function forageNodeNear(p, now) {
     let best = null, bd = Infinity;
     for (const n of forageNodes) {
-      if ((forageReady.get(n.x + ',' + n.y) ?? 0) > now) continue;
+      if (!forageReadyFor(p, n.x, n.y, now)) continue;
       const d = distToTile(p, n.x, n.y);
       if (d <= FORAGE[n.type].range && d < bd) { bd = d; best = n; }
     }
@@ -2139,30 +2214,55 @@ function createServer(overrides = {}) {
     const spec = MONSTER_KINDS[kindIdx];
     const pos = alphaName ? alphaSpawnPos(zone) : monsterSpawnPos(kindIdx, zone);
     if (!pos) return null;
-    const hpMul = alphaName ? (kindIdx === 3 ? 2 : 3) : 1;
     const m = {
-      kind: kindIdx, x: pos.x + 0.5, y: pos.y + 0.5, hp: spec.hp * hpMul, maxHp: spec.hp * hpMul,
+      kind: kindIdx, x: pos.x + 0.5, y: pos.y + 0.5, hp: 1, maxHp: 1,
       moveCdUntil: 0, biteCdUntil: 0, deadUntil: 0, dazedUntil: 0, home: pos,
       fx: 0, fy: 1, wdx: 0, wdy: 0, wanderUntil: 0,
-      zone: zone || null, alpha: alphaName || null,
+      zone: zone || null, alpha: alphaName || null, hitters: new Set(),
       // A face of its own, fixed for the life of this body: goblins
       // come spearman, brute, and sneak; wolves grey, black, and
       // scarred; spiders brown, black, and red-marked; trolls mossy
       // and rocky. Alphas wear the last and grandest of their kind.
       variant: alphaName ? (kindIdx === 3 ? 1 : 2) : (kindIdx === 3 ? (Math.random() < 0.5 ? 0 : 1) : (Math.random() * 3) | 0),
     };
+    applyBandScale(m, spec, pos.x, pos.y);
+    m.hp = m.maxHp;
     monsters.push(m);
     return m;
   }
   // Named country keeps its own numbers: each zone's spawn table is
   // topped up at boot and whenever the world grows, and each lair
   // holds exactly one alpha.
+  // The company rule (item 14): a zone's table is its BASE count for
+  // a lone hero; each extra hero standing in the zone raises the
+  // target by half again (rounded up), never past double. When the
+  // company leaves, nothing is struck from the country — the extra
+  // beasts simply are not replaced as they fall, and the zone
+  // settles back to its base on its own.
+  function zoneTarget(z, base) {
+    const h = heroesInZone(z);
+    if (h <= 1) return base;
+    return Math.min(Math.ceil(base * (1 + 0.5 * (h - 1))), base * 2);
+  }
   function ensureZoneMonsters() {
     for (const z of zones) {
       for (const [k, count] of Object.entries(z.spawns)) {
         const kindIdx = Number(k);
-        let have = monsters.reduce((n, m) => n + (m.zone === z && m.kind === kindIdx && !m.alpha ? 1 : 0), 0);
-        while (have < count) { if (!spawnMonster(kindIdx, z)) break; have++; }
+        const target = zoneTarget(z, count);
+        // A lone hero's zone is exactly as it ever was: fallen
+        // bodies count toward the table and return on their own
+        // clocks — nothing extra rises. A BUSY zone (company raised
+        // the target) tops up its LIVING toward the target, so the
+        // country stays populated while the company hunts; bodies
+        // (living + returning) never exceed target + one base table.
+        let living = 0, total = 0;
+        const nowMs = Date.now();
+        for (const m of monsters) if (m.zone === z && m.kind === kindIdx && !m.alpha) { total++; if (m.deadUntil <= nowMs) living++; }
+        if (target > count) {
+          while (living < target && total < target + count) { if (!spawnMonster(kindIdx, z)) break; living++; total++; }
+        } else {
+          while (total < target) { if (!spawnMonster(kindIdx, z)) break; total++; }
+        }
       }
       if (!monsters.some((m) => m.alpha && m.zone === z)) spawnMonster(z.alphaKind, z, z.alphaName);
     }
@@ -3228,7 +3328,14 @@ function createServer(overrides = {}) {
   }
 
   function hurtMonster(p, m, dmg, now) {
-    if (p) p.lastCombatAt = now; // a blow dealt is combat, for the pulse's sake
+    if (p) {
+      p.lastCombatAt = now; // a blow dealt is combat, for the pulse's sake
+      // The fight remembers who stood in it (item 14): when the
+      // beast falls, the standing is shared with its strikers and
+      // with everyone close enough to have been in the fight.
+      if (!m.hitters) m.hitters = new Set();
+      m.hitters.add(p.id);
+    }
     m.hp -= dmg;
     if (m.hp > 0) {
       // The Iron Pot's signature: a fair chance the blow CONKS the
@@ -3254,22 +3361,47 @@ function createServer(overrides = {}) {
     // its whole country peace: the zone stops drinking light while
     // it lies dead and for a day's grace after. The stamp is laid
     // where the body fell, before the body is moved to its return.
+    const fallX = m.x, fallY = m.y; // where the beast fell — the fight's ground, before the body is re-homed
     stampLight(m.x, m.y, m.alpha ? 6 : 4.5, now + cfg.killLightMs);
     if (m.alpha && m.zone) { alphaPeace[m.zone.name] = now; darkDirty = true; }
-    m.deadUntil = now + (m.alpha ? ALPHA_RESPAWN_MS : spec.respawnMs);
+    // A busy zone's fallen return sooner (item 14): company keeps
+    // the country stirred. Alphas return on their own slow clock,
+    // company or no — their scarcity is by design.
+    const busy = m.zone ? heroesInZone(m.zone) : 0;
+    m.deadUntil = now + (m.alpha ? ALPHA_RESPAWN_MS : Math.round(spec.respawnMs * (busy >= 2 ? 0.75 : 1)));
     const pos = m.alpha ? alphaSpawnPos(m.zone) : monsterSpawnPos(m.kind, m.zone);
-    if (pos) { m.x = pos.x + 0.5; m.y = pos.y + 0.5; m.home = pos; }
-    if (!p) return;
-    awardStanding(p, m.alpha ? spec.xp * 3 : spec.xp, now);
-    const luck = CLASSES[p.cls].luck * (1 + (p.fx && p.fx.luck ? p.fx.luck : 0));
-    // A nuisance driven off sometimes drops a seed it was carrying —
-    // the wilds provide, for those who walk them.
-    if (spec.seedDrop && Math.random() < spec.seedDrop * luck) {
-      const type = spec.seedType || PLANT_TYPES[Math.floor(Math.random() * PLANT_TYPES.length)];
-      const n = m.kind === 3 ? 2 : 1;
-      p.seeds[type] = store.addSeed(p.id, type, n);
-      sendNote(p, `The ${spec.name} dropped ${n > 1 ? `${n} ${SEED_NOUN[type][1]}` : SEED_NEED[type]}.`);
+    if (pos) {
+      m.x = pos.x + 0.5; m.y = pos.y + 0.5; m.home = pos;
+      applyBandScale(m, spec, pos.x, pos.y); // the new home's band re-makes the body
     }
+    if (!p) { if (m.hitters) m.hitters.clear(); return; }
+    // Kills are shared, not stolen (item 14): everyone who struck
+    // the beast, and everyone standing within the fight's reach
+    // when it fell, gains the FULL standing — and the seed roll is
+    // made for each of them. Gear stays singular: what the beast
+    // carried falls to the one who felled it, as it always has —
+    // the chest and giving are how gear travels.
+    const xpEach = Math.max(1, Math.round(spec.xp * (m.alpha ? 3 : 1) * (m.xpMul || 1)));
+    const parts = [];
+    for (const q of players.values()) {
+      if ((m.hitters && m.hitters.has(q.id)) || Math.hypot(q.x - fallX, q.y - fallY) <= 6) parts.push(q);
+    }
+    if (!parts.includes(p)) parts.push(p);
+    for (const q of parts) {
+      awardStanding(q, xpEach, now);
+      const qLuck = CLASSES[q.cls].luck * (1 + (q.fx && q.fx.luck ? q.fx.luck : 0));
+      // A nuisance driven off sometimes drops a seed it was carrying —
+      // the wilds provide, for those who walk them.
+      if (spec.seedDrop && Math.random() < spec.seedDrop * qLuck) {
+        const type = spec.seedType || PLANT_TYPES[Math.floor(Math.random() * PLANT_TYPES.length)];
+        const n = m.kind === 3 ? 2 : 1;
+        q.seeds[type] = store.addSeed(q.id, type, n);
+        sendNote(q, `The ${spec.name} dropped ${n > 1 ? `${n} ${SEED_NOUN[type][1]}` : SEED_NEED[type]}.`);
+      }
+      if (q !== p) sendNote(q, `The ${spec.name} falls — and the standing is shared with all who stood in the fight.`);
+    }
+    if (m.hitters) m.hitters.clear();
+    const luck = CLASSES[p.cls].luck * (1 + (p.fx && p.fx.luck ? p.fx.luck : 0));
     rollDrops(p, m.alpha ? ALPHA_DROPS[m.kind] : DROP_TABLE[m.kind], spec.name, luck, m.alpha || null);
   }
 
@@ -3729,9 +3861,14 @@ function createServer(overrides = {}) {
       case 'stone': return sendNote(p, STONE_TEXT);
       case 'forage': {
         const node = a.node;
-        if (!node || (forageReady.get(node.x + ',' + node.y) ?? 0) > now) return;
+        if (!node || !forageReadyFor(p, node.x, node.y, now)) return;
         const n = 1 + (Math.random() < 0.35 * CLASSES[p.cls].luck ? 1 : 0);
-        forageReady.set(node.x + ',' + node.y, now + cfg.forageRegrowMs[node.type]);
+        // The gather rests the source for THIS hero only; the next
+        // hero finds it heavy still.
+        const rk = node.x + ',' + node.y;
+        let rest = forageRest.get(rk);
+        if (!rest) { rest = new Map(); forageRest.set(rk, rest); }
+        rest.set(p.id, now + cfg.forageRegrowMs[node.type]);
         if (node.type === 'arrow') {
           // Shafts come in small bundles from a young stand.
           p.arrows = store.addStack(p.id, 'arrow', n * 3);
@@ -4222,7 +4359,7 @@ function createServer(overrides = {}) {
   function moveMonsterAxis(m, dx, dy, r, now) {
     const nx = m.x + dx, ny = m.y + dy;
     const tx = Math.floor(nx), ty = Math.floor(ny);
-    if (m.kind === 3 && !inNook(tx, ty)) return; // the troll keeps to its nook
+    if (m.kind === 3 && !inNook(tx, ty) && Math.hypot(tx - m.home.x, ty - m.home.y) > 7) return; // trolls keep to their own ground: the nook for the nook-born, a prowl around the lair for the hill alpha
     if (m.kind !== 3 && inNook(tx, ty)) return; // …and nothing else enters it
     // The town bar — no bad guys in town. Every step a hostile
     // takes in the world passes through this one door (chases,
@@ -4234,7 +4371,11 @@ function createServer(overrides = {}) {
     if (canStand(nx, ny, r, true, now)) { m.x = nx; m.y = ny; }
   }
 
+  let lastZoneTopUp = 0;
   function tickMonsters(now) {
+    // The company rule at work: a few times a minute, zones reckon
+    // their tables against the heroes standing in them.
+    if (now - lastZoneTopUp > 5000) { lastZoneTopUp = now; ensureZoneMonsters(); }
     const dt = TICK_MS / 1000;
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
@@ -4251,7 +4392,7 @@ function createServer(overrides = {}) {
           if (dx * dx + dy * dy > 1.3 * 1.3) continue;
           if (isTownGround(Math.floor(p.x), Math.floor(p.y))) continue; // sanctuary: no bad guys in town
           if (arcDot(m.fx, m.fy, dx, dy) < ARC_DOT) continue; // behind the beast, its teeth find nothing
-          p.hp -= Math.max(1, spec.atk + (m.alpha ? 3 : 0) - effDef(p));
+          p.hp -= Math.max(1, (m.atk ?? spec.atk) + (m.alpha ? 3 : 0) - effDef(p));
           p.lastCombatAt = now; // a blow taken is combat, for the pulse's sake
           m.biteCdUntil = now + 1000;
           if (p.hp <= 0) killHero(p, now);
@@ -4474,7 +4615,8 @@ function createServer(overrides = {}) {
         ps: near(base.ps, 3, 4, 0).filter((e) => litE(e[3], e[4])),
         ms: near(base.ms, 2, 3, 0).filter((e) => litE(e[2], e[3])),
         pj: near(base.pj, 0, 1, 0).filter((e) => litE(e[0], e[1])),
-        fg: near(base.fg, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now)),
+        fg: near(base.fg, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
+          .map((e) => [e[0], e[1], e[2], forageReadyFor(p, e[0], e[1], now) ? 1 : 0]), // readiness is personal now — reckoned per viewer
         or: base.or.filter((e) => isLitAt(e[0], e[1], now)),
         // Wild plantings are world things, seen like forage: only
         // nearby, and only where the viewer's light reaches. The
@@ -4545,7 +4687,7 @@ function createServer(overrides = {}) {
       inDanger, isTownGround, moveMonsterAxis,
       maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
-      world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList, addWorldNotice,
+      world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList, addWorldNotice, ensureZoneMonsters,
       homeTownAt, bandOf, bandDistToCanvas, wildCapFor, effGrowthOf, isWatered, gardenOrder,
       stripeInfo: () => ({ configured: stripeConfigured(), priced: stripePriced(), ready: stripeReady(), priceCents: cfg.adPriceCents }),
       project: () => project,
