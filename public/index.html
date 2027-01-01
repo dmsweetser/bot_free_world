@@ -2663,17 +2663,35 @@ const swg=o.moving?Math.sin(o.phase)*2.4*u:Math.sin(now*0.0016+seed*2)*0.4*u;
 // driving near-straight through the strike. The hand's endpoint
 // never moves, so the weapon (and the server's arc it must
 // match) is exactly where it always was.
-const armTo=(shx,shy,hx,hy,bend,ox=0,oy=0)=>{
-  const dx=hx-shx,dy=hy-shy,dl=Math.hypot(dx,dy)||1;
-  const ex=shx+dx/2+dy*bend+ox,ey=shy+dy/2-dx*bend+oy;
-  pLine(cx,shx,shy,ex,ey,sleeve,5.6*u);
-  pLine(cx,ex,ey,hx,hy,sleeve,5.2*u);
+const armTo=(shx,shy,hx,hy,bend,ox=0,oy=0,exy=null)=>{
+  let ex,ey;
+  if(exy){ex=exy[0];ey=exy[1]}
+  else{const dx=hx-shx,dy=hy-shy;ex=shx+dx/2+dy*bend+ox;ey=shy+dy/2-dx*bend+oy}
+  // Every other shape in the paper kit wears its darker edge
+  // (pFill strokes pEdge as it fills); the arms were bare strokes
+  // in nearly the shirt's own green, so from the front they melted
+  // into the torso and only the elbow dot showed — sitting on the
+  // belly like a button (item 28, Daniel, Jan 1, 2027: "the elbow
+  // is still wonky"). The segments wear the edge now, like
+  // everything else in the kit.
+  const seg=(x1,y1,x2,y2,w)=>{pLine(cx,x1,y1,x2,y2,pEdge(sleeve),w+2.2*u);pLine(cx,x1,y1,x2,y2,sleeve,w)};
+  seg(shx,shy,ex,ey,5.6*u);
+  seg(ex,ey,hx,hy,5.2*u);
   pCirc(cx,ex,ey,3.1*u,sleeve); // the elbow itself: a paper
   dot(ex,ey,1.5*u,'rgba(0,0,0,0.20)'); // joint the eye can find
   pCirc(cx,hx,hy,2.7*u,'#dba77b');
 };
+// From the front, the elbow is PLACED, not bent toward: the side
+// view reads (Daniel: "a little better") because its elbow lands
+// OUTSIDE the body's outline. The front view now puts it there on
+// purpose — clear of the silhouette at rest, cocked out and up
+// beside the shoulder on the wind-up, driving through to near the
+// shoulder-hand line on the strike. The hand's endpoint never
+// moves, so the weapon still matches the server's arc.
+const frontArm=fy>0.35;
 const lhx=sx-11.5*u+swg*0.4,lhy=sy-10.5*u+bob+Math.abs(swg)*0.3;
-armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,-0.20); // the off arm, bowed outward
+if(frontArm)armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,0,0,0,[sx-13.4*u,sy-16.4*u+bob]);
+else armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,-0.20); // the off arm, bowed outward
 if(o.ad>=0&&ACAT[o.ad]&&(ACAT[o.ad][3]==='medium'||ACAT[o.ad][3]==='heavy')){
   // a shield rides the off arm when the armor is stout enough
   // to bear one — round, steel-banded, bossed in gold
@@ -2768,21 +2786,27 @@ if(hasW){const ba=Math.atan2(fy,fx);
     // no longer (backs audit, second look)
     armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
   }else{
-    const bend=inSw?(swp<0.45?0.16+0.42*(swp/0.45):0.58-0.52*((swp-0.45)/0.55)):0.16;
-    // From the FRONT the old elbow sagged level with the hand —
-    // the cock read as a shrug and the forearm vanished behind
-    // the weapon (item 24, Daniel, Jan 1, 2027). Facing front,
-    // the elbow now rides OUT and, on the wind-up, UP: cocked
-    // beside the shoulder, then driving through near-straight,
-    // the joint showing the whole way. The hand's endpoint never
-    // moves, so the drawn sweep still matches the server's cone.
-    const front=fy>0.35;
-    const ox=front?(inSw?(swp<0.45?2.6:1.8):1.6)*u:0;
-    const oy=front?(inSw?(swp<0.45?-2.4:-0.7):0.3)*u:0;
-    armTo(sx+7.8*u,sy-21.5*u+bob,sx+Math.cos(ba)*10.5*u,sy-16*u+bob+Math.sin(ba)*3*u,bend,ox,oy);
+    const hx2=sx+Math.cos(ba)*10.5*u,hy2=sy-16*u+bob+Math.sin(ba)*3*u;
+    if(frontArm){
+      // The placed front elbow (item 28): at rest it clears the
+      // silhouette; the wind-up cocks it out and UP beside the
+      // shoulder; the drive carries it through to near the
+      // shoulder-hand line, straightening as it lands.
+      let exy;
+      if(inSw&&swp<0.45){const t=swp/0.45;exy=[sx+(13.4+1.6*t)*u,sy-(16.4+4.8*t)*u+bob]}
+      else if(inSw){const t=(swp-0.45)/0.55;
+        const mx=(sx+7.8*u+hx2)/2+2.4*u,my=(sy-21.5*u+bob+hy2)/2;
+        exy=[sx+15*u+(mx-(sx+15*u))*t,sy-21.2*u+bob+(my-(sy-21.2*u+bob))*t]}
+      else exy=[sx+13.4*u,sy-16.4*u+bob];
+      armTo(sx+7.8*u,sy-21.5*u+bob,hx2,hy2,0,0,0,exy);
+    }else{
+      const bend=inSw?(swp<0.45?0.16+0.42*(swp/0.45):0.58-0.52*((swp-0.45)/0.55)):0.16;
+      armTo(sx+7.8*u,sy-21.5*u+bob,hx2,hy2,bend);
+    }
   }
 }else{
-  armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
+  if(frontArm)armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0,0,0,[sx+13.4*u,sy-16.4*u+bob]);
+  else armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
 }
 drawWeapon(sx,sy,o,bob);
 cx.restore();
