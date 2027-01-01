@@ -1,0 +1,87 @@
+PASS  desktop: entry screen carries the disclaimer
+PASS  desktop: disclaimer text is legible (contrast 13.4:1, needs ≥ 4.5:1)
+PASS  desktop: the gate links the sponsor page
+PASS  desktop: cloak color is picked by name, from swatches
+PASS  desktop: the four callings are presented as cards
+PASS  desktop: registered through the real passkey ceremony and entered
+PASS  desktop: walked to a plot; prompt promises "Claim this plot"
+PASS  desktop: E claimed the homestead
+PASS  desktop: empty pouch — the prompt itself says a seed must be found first
+PASS  desktop: a great oak stands in the Vale
+PASS  desktop: foraged an acorn from beneath the oak — the pouch now holds a seed
+PASS  desktop: E planted the found acorn on the new homestead
+PASS  desktop: walked to the board; E opened it
+PASS  desktop: Esc closed the board
+PASS  desktop: walking away from the board closed it
+PASS  desktop: no page errors
+PASS  touch 390: joystick base is always visible, fixed at the lower-left
+PASS  touch 390: joystick drag walked the hero north (81.5 → 77.6)
+PASS  touch 390: a drag starting on the joystick set no move-target (dead-zone rule)
+PASS  touch 390: the knob rests at center when the thumb lifts
+PASS  touch 390: Strike button is ≥56px
+PASS  touch 390: Interact button is ≥56px
+PASS  touch 390: joystick-steered to a plot; prompt shows
+PASS  touch 390: Interact button claimed the homestead
+PASS  touch 390: Interact button opened the notice board
+PASS  touch 390: board closed by its tap target
+PASS  touch 390: no page errors
+PASS  touch 360: the always-visible joystick fits the narrow viewport
+PASS  touch 360: prompt bar fits the narrow viewport
+PASS  touch 360: Interact button fits and is ≥56px
+PASS  touch 360: claimed a homestead by joystick + Interact tap
+PASS  touch 360: no page errors
+PASS  pulse: the still-held key kept walking after revalidation (79.6 → 86.8) — no re-press
+PASS  pulse: click-to-move resumed after the dialog and arrived at the clicked tile
+PASS  pulse: no page errors
+PASS  pulse (touch): the presence pulse was answered in the world
+PASS  pulse (touch): the joystick walks the hero after revalidation (81.5 → 77.6)
+PASS  pulse (touch): no page errors
+PASS  towns: the newcomer woke in the new town, east of the wilds (x=236.5)
+PASS  towns: a berry bush grows in the new town
+PASS  towns: a berry bush grows in the new town
+PASS  towns: a berry bush grows in the new town
+PASS  towns: a berry bush grows in the new town
+PASS  towns: gathered garden seeds in the new town
+PASS  towns: the chest names its town — Miller's Hollow — the community chest
+PASS  towns: gave a seed to the new town’s chest; the ledger names the giver
+PASS  towns: the road crossed the wilds strip on foot
+FAIL  towns: screenshot taken on the road
+PASS  towns: the HUD names the Vale on arrival
+PASS  towns: the shared board opened at the Vale’s post
+PASS  towns: no page errors
+PASS  phasec: there is no kit step at the gate anymore
+PASS  phasec: the class alone is the hero’s type
+PASS  phasec: both heroes re-entered with their passkeys
+PASS  phasec: Robin equipped the Long Bow from the pack panel
+PASS  phasec: the HUD names the bow in hand
+PASS  phasec: Pell the Gardener took up the Warden’s Broadsword — weapons are free to every hand
+PASS  phasec: the HUD names the broadsword in hand
+PASS  phasec: a coppice grows in the Vale
+PASS  phasec: Robin cut arrow-shafts at the coppice
+PASS  phasec: the gather tipped Robin into a level-up that waits in the panel
+PASS  phasec: the boon was chosen in the panel and the level landed
+PASS  phasec: Robin stands in the Goblin Warrens — the HUD names the country
+PASS  phasec: the zone announced itself at its edge
+PASS  phasec: a goblin of the Warrens came within bowshot
+PASS  phasec: each shot spent one arrow (18 → 17 over 1, a kill's drop may return up to 4)
+PASS  phasec: the arrow landed on the goblin at range
+FAIL  phasec: the swing landed — the goblin felt the knife
+PASS  phasec: the Longknife offers no way into the chest
+PASS  phasec: the rule is written beside it
+PASS  phasec: Robin left the Iron Pot in the chest — the one gift gear may make; the ledger names it
+PASS  phasec: Pell took the Pot out — a Gardener’s own treasure rides home
+PASS  phasec: Pell bears the Iron Pot — wd 12 on the wire
+PASS  phasec: no page errors (Robin)
+PASS  phasec: no page errors (Pell)
+PASS  darkness: the gate took the class alone — no kit step remains
+PASS  darkness: the green is lit
+PASS  darkness: Wolfwood is black — never seen
+PASS  darkness: found dark country west of the green
+PASS  darkness: the ground at the hero’s feet is lit by his own ring
+PASS  darkness: the walked ground faded from lit to remembered behind him
+PASS  darkness: the prompt at the Stone offers only reading
+PASS  darkness: the Stone speaks the promise — and offers nothing else
+E2E crashed: Error: walkTo 123.5,9.5 timed out at 97.8,39.7 diag={"vis":"visible","hidden":false,"note":"You have come to The Vale.","deathUp":false,"hp":40}
+    at walkTo (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:207:15)
+    at async darknessJourney (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1167:7)
+    at async main (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1912:7)

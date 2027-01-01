@@ -1,0 +1,22 @@
+PASS  bundle: the hero carries a seed worth spilling
+NOTE  bundle seek 0: hero at 83.6,76.6 hp 26; nearest beast none in feed
+NOTE  bundle seek walk (west) failed: walkTo 9.5,138.5: timed out
+NOTE  bundle seek 1: hero at 49.2,83.3 hp 26; nearest beast 4.2 tiles
+NOTE  bundle seek 2: hero at 45.1,83.7 hp 22; nearest beast 1.7 tiles
+NOTE  bundle seek 3: hero at 46.6,83.7 hp 22; nearest beast 0.4 tiles
+NOTE  bundle seek 4: hero at 46.6,83.7 hp 14; nearest beast 0.3 tiles
+NOTE  bundle seek 5: hero at 46.6,83.7 hp 6; nearest beast 0.3 tiles
+PASS  bundle: the hero fell in the wild country
+NOTE  bundle: the death screen says: "You have fallen You fell in the country of The Vale.What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there until someone gat"
+NOTE  bundle: woke at 78.5,81.5 (The Vale); garden seeds in pouch after the fall: 0
+NOTE  bundle: the fall was at tile 46,83
+PASS  bundle: the fallen bundle waits where the hero fell, and offers itself
+PASS  bundle: the seed is back in the pouch — the road home is whole
+NOTE  leg11: the start-over copy reads: "Want to begin again? Your hero can be swept away and a new one made — on the same passkey, no new key to keep.Start over"
+PASS  leg11: start over returned the hero to the gate, credential in hand
+PASS  leg11: the new life is a level-1 warden with no plot (was plot 21)
+NOTE  leg12: the leaving copy reads: "If you ever want your hero erased — passkey, home, pack, ledger entries, and remembered map, all of it — you can do it yourself, right here.Delete my hero"
+PASS  leg12: deletion returned to the gate
+PASS  leg12: re-registration is a brand-new hero, nothing carried over
+
+LOOP ENDINGS: all acts passed

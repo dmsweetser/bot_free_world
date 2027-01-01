@@ -249,24 +249,25 @@ const mayBear = (def, cls) => !def.only || def.only === cls;
 // Item 60 (Daniel, Jan 1, 2027) — the honesty ledger, kept true:
 // nine of these keys are WIRED (road, speed, haste, bow, luck,
 // water, cache, ward, ring — each has a consumer in the tick or
-// the deeds). Six are NOT: deter, forage, orchard, lore, chest,
+// the deeds). Six were NOT: deter, forage, orchard, lore, chest,
 // and placexp (read only inside awardStanding when place=true,
-// which no call site passes) have no consumer anywhere — a boon
-// carrying one sings more than it does. specOfBoon below says
-// exactly that, in the player's hearing, until Daniel rules on
-// wiring them. Do not quietly re-tune; the gap is his to judge.
+// which no call site passes) had no consumer anywhere.
+// Item 69 (Daniel, Jan 1, 2027) — his ruling on the ledger:
+// every boon that did nothing is REMOVED (31 of them; the
+// eight mixed boons kept their working parts and shed the
+// silent keys, which changed no effect, the keys being dead).
+// Every boon in the book now does everything its spec claims.
+// specOfBoon keeps its confession line as a guard: if a silent
+// key ever creeps back into a boon, the spec will say so.
 const B = (id, name, desc, fx) => ({ id, name, desc, fx });
 const ALL_BOONS = [
   // -- the Pathfinder line (Wayfarer) --
   B('roadwise', 'Roadwise', 'Swifter on every path and bridge.', { road: 0.3 }),
-  B('trailcraft', 'Trailcraft', 'The wilds notice you later.', { deter: 1 }),
   B('long-strides', 'Long Strides', 'A longer, easier stride everywhere.', { speed: 0.3 }),
   B('wayfinders-eye', "Wayfinder's Eye", 'Hidden caches give up more to you.', { cache: 0.5 }),
   B('master-of-roads', 'Master of Roads', 'Roads are rivers, and you swim them.', { road: 0.5, speed: 0.2 }),
-  B('untroubled', 'Untroubled', 'Trouble keeps its distance.', { deter: 2 }),
   // -- the Wildbow line (Wayfarer) --
   B('sure-shot', 'Sure Shot', 'Your arrows fly farther.', { bow: 2 }),
-  B('fletcher', 'Fletcher', 'The coppice yields more shafts to your knife.', { forage: 0.35 }),
   B('long-draw', 'Long Draw', 'A draw to the ear — and farther still.', { bow: 3 }),
   B('hunters-luck', "Hunter's Luck", 'What falls to you falls richer.', { luck: 0.35 }),
   B('starshot', 'Starshot', 'Shots that seem to fall from the stars.', { bow: 4 }),
@@ -275,7 +276,6 @@ const ALL_BOONS = [
   B('briar-swing', 'Briar Swing', 'A quicker, thornier swing.', { haste: 0.15 }),
   B('bramblehide', 'Bramblehide', 'Your hide turns blows like bramble.', { ward: 1 }),
   B('thornwall', 'Thornwall', 'You are the hedge that holds.', { ward: 2 }),
-  B('rooted-patience', 'Rooted Patience', 'Tending the place teaches you more.', { placexp: 0.5 }),
   B('the-hedge-holds', 'The Hedge Holds', 'Nothing gets through the hedge.', { ward: 3 }),
   B('wrath-of-thorns', 'Wrath of Thorns', 'Thorns answer quickly.', { haste: 0.25 }),
   // -- the Oath of Roads line (Warden) --
@@ -283,68 +283,41 @@ const ALL_BOONS = [
   B('bane-of-wilds', 'Bane of the Wilds', 'The wilds drop more for their bane.', { luck: 0.3 }),
   B('roadwarden', 'Roadwarden', 'Every road in the Vale knows your boots.', { road: 0.45 }),
   B('monsters-bane', "Monster's Bane", 'A quicker sword against the wilds.', { haste: 0.15 }),
-  B('the-long-patrol', 'The Long Patrol', 'Roads swift, trouble slow.', { road: 0.5, deter: 1 }),
+  B('the-long-patrol', 'The Long Patrol', 'Roads swift, trouble slow.', { road: 0.5 }),
   B('roads-end', "Road's End", 'Even the patrol carries a bow at the end.', { bow: 2 }),
   // -- the Chronicler line (Lorekeeper) --
-  B('well-remembered', 'Well-Remembered', 'Plaques and lore give you more standing.', { lore: 3 }),
-  B('generous-record', 'Generous Record', 'Your gifts to the chest are remembered better.', { chest: 1 }),
-  B('deep-lore', 'Deep Lore', 'Old stones speak longer to you.', { lore: 5 }),
-  B('standing-of-the-vale', 'Standing of the Vale', 'Place-actions teach you more.', { placexp: 0.5 }),
-  B('the-vale-remembers', 'The Vale Remembers You', 'Everything you tend, teaches.', { placexp: 0.75 }),
-  B('keeper-of-gifts', 'Keeper of Gifts', 'The chest keeps your name bright.', { chest: 2 }),
   // -- the Star-reader line (Lorekeeper) --
   B('star-sight', 'Star-Sight', 'Caches shine a little brighter for you — and your light reaches a little farther.', { cache: 0.5, ring: 1 }),
   B('far-places', 'Far Places', 'Your stride eats distance.', { speed: 0.25 }),
   B('cache-finder', 'Cache-Finder', 'What was left for finders, you find fuller.', { cache: 1 }),
-  B('night-walker', 'Night Walker', 'The dark minds its manners around you.', { deter: 1.5 }),
-  B('reader-of-signs', 'Reader of Signs', 'Signs, stones, and caches all open to you.', { cache: 1, lore: 4 }),
+  B('reader-of-signs', 'Reader of Signs', 'Signs, stones, and caches all open to you.', { cache: 1 }),
   B('the-far-road', 'The Far Road', 'Roads run kindly under you.', { road: 0.4 }),
   // -- the Orchard-keeper line (Gardener) --
-  B('orchard-hand', 'Orchard Hand', 'Ripe trees give you more, more often.', { orchard: 0.5 }),
   B('acorn-luck', 'Acorn Luck', 'Luck, of the acorn kind.', { luck: 0.3 }),
-  B('keeper-of-trees', 'Keeper of Trees', 'The orchard knows its keeper.', { orchard: 1 }),
   B('patient-hands', 'Patient Hands', 'Your watering sinks deeper.', { water: 0.5 }),
-  B('the-orchard-provides', 'The Orchard Provides', 'Trees and wilds both provide for you.', { orchard: 1, forage: 0.3 }),
-  B('old-oak-friend', 'Old Oak Friend', 'Tending the place teaches you more.', { placexp: 0.5 }),
   // -- the Herbalist line (Gardener) --
-  B('green-fingers', 'Green Fingers', 'Bushes and patches yield more to you.', { forage: 0.35 }),
-  B('seed-sense', 'Seed Sense', 'You find more, of everything green.', { forage: 0.2, luck: 0.2 }),
-  B('bumper-harvest', 'Bumper Harvest', 'A generous hand, generously answered.', { forage: 0.6 }),
+  B('seed-sense', 'Seed Sense', 'You find more, of everything green.', { luck: 0.2 }),
   B('kind-water', 'Kind Water', 'Your watering is a kindness that counts double-deep.', { water: 0.75 }),
-  B('the-wild-garden', 'The Wild Garden', 'The whole wilds are your garden.', { forage: 0.8 }),
-  B('sowers-blessing', "Sower's Blessing", 'What you plant and tend teaches you more.', { placexp: 0.6 }),
   // -- the high rungs (added Dec 31, 2026, when the ladder grew to
   // ten): the upper years of every calling, where cultivation —
   // gardening, giving, fellowship, tending — stands beside the
   // martial gifts, and the last pair names the elder outright.
   // -- Wayfarer, the high road --
-  B('roadside-generosity', 'Roadside Generosity', 'What you give along the road is remembered.', { chest: 1 }),
-  B('far-country-lessons', 'Far-Country Lessons', 'The far country teaches you more.', { placexp: 0.5 }),
-  B('open-road-fellowship', 'Open-Road Fellowship', 'Companions of the road find more, together.', { luck: 0.3, chest: 1 }),
+  B('open-road-fellowship', 'Open-Road Fellowship', 'Companions of the road find more, together.', { luck: 0.3 }),
   B('first-light-arrows', 'First-Light Arrows', 'Arrows loosed at dawn fly true and far.', { bow: 3, cache: 0.5 }),
   B('elder-of-the-roads', 'Elder of the Roads', 'Every road in the world knows your name.', { road: 0.6, speed: 0.2 }),
-  B('the-road-provides', 'The Road Provides', 'Caches and country both open to the old traveller.', { cache: 1, forage: 0.3 }),
+  B('the-road-provides', 'The Road Provides', 'Caches and country both open to the old traveller.', { cache: 1 }),
   // -- Warden, the high watch --
-  B('gatekeeper', 'Gatekeeper', 'You hold the gate, and trouble thinks twice.', { ward: 2, deter: 1 }),
-  B('commons-keeper', 'Commons Keeper', 'Tending the commons teaches you more.', { placexp: 0.6 }),
+  B('gatekeeper', 'Gatekeeper', 'You hold the gate, and trouble thinks twice.', { ward: 2 }),
   B('shield-of-the-town', 'Shield of the Town', 'The town stands behind your shield.', { ward: 3 }),
-  B('generous-guard', 'Generous Guard', 'Your gifts are remembered at the chest.', { chest: 2 }),
   B('the-hedge-everlasting', 'The Hedge Everlasting', 'The hedge you keep does not wither.', { ward: 4, haste: 0.15 }),
-  B('elder-of-the-watch', 'Elder of the Watch', 'Roads swift, trouble slow, as ever.', { road: 0.5, deter: 2 }),
+  B('elder-of-the-watch', 'Elder of the Watch', 'Roads swift, trouble slow, as ever.', { road: 0.5 }),
   // -- Lorekeeper, the high record --
-  B('town-chronicler', 'Town Chronicler', 'The town’s story, kept by you, teaches.', { placexp: 0.75 }),
   B('lantern-keeper', 'Lantern Keeper', 'Your light reaches farther over tended ground.', { ring: 1, cache: 0.5 }),
-  B('keeper-of-the-board', 'Keeper of the Board', 'Gifts and lore both keep your name bright.', { chest: 2, lore: 3 }),
   B('star-elder', 'Star Elder', 'The old stars open their caches to you.', { cache: 1, ring: 1 }),
-  B('the-long-memory', 'The Long Memory', 'Nothing the Vale remembers is lost to you.', { lore: 6 }),
-  B('elder-of-the-record', 'Elder of the Record', 'Everything you tend and give, teaches.', { placexp: 1, chest: 2 }),
   // -- Gardener, the high beds --
-  B('commons-gardener', 'Commons Gardener', 'Tending the commons teaches you more.', { placexp: 0.6 }),
   B('deep-roots', 'Deep Roots', 'Your watering sinks to the deep roots.', { water: 1 }),
-  B('orchard-elder', 'Orchard Elder', 'The oldest trees answer your hand.', { orchard: 1.5 }),
-  B('the-generous-bed', 'The Generous Bed', 'Your gifts are remembered; your beds yield.', { chest: 2, forage: 0.4 }),
-  B('keeper-of-the-green', 'Keeper of the Green', 'Trees and wilds both provide for the green’s keeper.', { forage: 0.8, orchard: 1 }),
-  B('the-tending-hand', 'The Tending Hand', 'What your hand tends, teaches — deeply.', { water: 1, placexp: 0.75 }),
+  B('the-tending-hand', 'The Tending Hand', 'What your hand tends, teaches — deeply.', { water: 1 }),
   // -- the long ladder (item 61): levels 11–50, forty pairs a
   // class, built ONLY from the nine wired keys of item 60's
   // ledger, world-life first. Generated once by
@@ -713,7 +686,11 @@ function specOfBoon(b) {
 }
 // What each class is OFFERED at levels 2, 3, and 4 — one of two,
 // chosen, permanent. Each pair marries the class's two old lines.
-const boonPair = (a, b) => [BOON_BY_ID[a], BOON_BY_ID[b]];
+// Item 69 (Daniel, Jan 1, 2027): the silent boons are REMOVED
+// — a pair that named one keeps the one; a pair that named two
+// silent boons is an empty rung now, and the game says so
+// plainly wherever the rung is presented (see pendingOffer).
+const boonPair = (a, b) => [BOON_BY_ID[a], BOON_BY_ID[b]].filter(Boolean);
 const BOONS = {
   wayfarer: [
     boonPair('roadwise', 'sure-shot'),
@@ -3156,13 +3133,27 @@ function createServer(overrides = {}) {
     if (p.pending <= 0) return null;
     const pairs = (BOONS[p.cls] || [])[p.level - 1];
     if (!pairs) return null;
+    // Item 69: an emptied rung is offered as what it is — a
+    // level with no boon on it — never papered over.
+    if (pairs.length === 0) return { lv: p.level + 1, opts: [], bare: true };
     return { lv: p.level + 1, opts: pairs.map((b) => [b.name, b.desc, b.id, specOfBoon(b)]) };
   }
   function chooseBoon(p, idx) {
     if (p.pending <= 0) return;
     const pairs = (BOONS[p.cls] || [])[p.level - 1];
     const boon = pairs && pairs[idx];
-    if (!boon) return;
+    if (!boon) {
+      // The bare rung (item 69): no boon waits here — the level
+      // still lands, whole and healing, and the note says why.
+      if (pairs && pairs.length === 0) {
+        p.level += 1;
+        p.pending -= 1;
+        p.hp = maxHp(p);
+        persist(p);
+        sendNote(p, `Level ${p.level}. This rung grants no boon — the boons it once offered did nothing, and they have been removed. The level is yours all the same.`);
+      }
+      return;
+    }
     p.boons.push(boon.id);
     p.fx = fxOf(p);
     p.level += 1;
@@ -3606,6 +3597,7 @@ function createServer(overrides = {}) {
     for (const [cls, pairs] of Object.entries(BOONS)) {
       out[cls] = pairs.map((pair, i) => ({
         lv: i + 2,
+        bare: pair.length === 0, // item 69: an emptied rung, named as such
         opts: pair.map((b) => ({ name: b.name, desc: b.desc, spec: specOfBoon(b) })),
       }));
     }

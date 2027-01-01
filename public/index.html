@@ -1053,7 +1053,9 @@ function loadBoonGuide(){
     const CN2={wayfarer:'Wayfarer',warden:'Warden',gardener:'Gardener',lorekeeper:'Lorekeeper'};
     $('boonGuide').innerHTML=Object.entries(d).map(([cls,rows])=>
       `<p style="margin:8px 0 2px"><b>${CN2[cls]||cls}</b></p>`+rows.map(r=>
-        `<p class="small" style="margin:2px 0">Level ${r.lv}: `+r.opts.map(o=>`<b>${o.name}</b> — ${o.desc} <i>${o.spec}</i>`).join(' &nbsp;·&nbsp; ')+`</p>`).join('')
+        r.bare
+          ?`<p class="small" style="margin:2px 0">Level ${r.lv}: <i>no boon — the boons this rung once offered did nothing, and they have been removed. The level itself still lands.</i></p>`
+          :`<p class="small" style="margin:2px 0">Level ${r.lv}: `+r.opts.map(o=>`<b>${o.name}</b> — ${o.desc} <i>${o.spec}</i>`).join(' &nbsp;·&nbsp; ')+`</p>`).join('')
     ).join('');
   }).catch(()=>{boonGuideLoaded=false;$('boonGuide').innerHTML='<p class="small">The boon tables could not be fetched just now.</p>'});
 }
@@ -1584,7 +1586,9 @@ function renderBoon(pb){
   $('hudBtn').textContent=pb?'⋯ ✦':'⋯';
   if(!pb){box.innerHTML='';return}
   const head=`Level ${pb.lv} waits — choose its boon`;
-  box.innerHTML=`<div class="crow" style="display:block"><b>${head}</b><div class="small">The choice is permanent, and the level lands when you make it.</div>`+
+  box.innerHTML=pb.bare
+    ?`<div class="crow" style="display:block"><b>Level ${pb.lv} waits</b><div class="small">This rung grants no boon — the boons it once offered did nothing, and they have been removed. The level itself is yours, whole and healing.</div><div style="margin-top:6px"><button data-boon="0" style="width:100%">Take the level</button></div></div>`
+    :`<div class="crow" style="display:block"><b>${head}</b><div class="small">The choice is permanent, and the level lands when you make it.</div>`+
     pb.opts.map((o,i)=>`<div style="margin-top:6px"><button data-boon="${i}" style="width:100%;text-align:left"><b>${o[0]}</b><br><span class="small">${o[1]}</span>${o[3]?`<br><span class="small" style="color:#ffd98a">${o[3]}</span>`:''}</button></div>`).join('')+`</div>`;
   box.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>{
     send({t:'boon',i:+b.dataset.boon});

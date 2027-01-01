@@ -1,0 +1,12 @@
+PASS  darkness: the gate took the class alone — no kit step remains
+PASS  darkness: the green is lit
+PASS  darkness: Wolfwood is black — never seen
+PASS  darkness: found dark country west of the green
+PASS  darkness: the ground at the hero’s feet is lit by his own ring
+PASS  darkness: the walked ground faded from lit to remembered behind him
+PASS  darkness: the prompt at the Stone offers only reading
+PASS  darkness: the Stone speaks the promise — and offers nothing else
+E2E crashed: Error: walkTo 123.5,9.5 timed out at 122.9,31.4 diag={"vis":"visible","hidden":false,"note":"The Troll's Hill — Boulderback holds the lair here. Tread thoughtfully.","deathUp":false,"hp":14}
+    at walkTo (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:207:15)
+    at async darknessJourney (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1203:9)
+    at async main (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1762:11)

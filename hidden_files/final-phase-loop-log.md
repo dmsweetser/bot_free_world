@@ -256,3 +256,285 @@ distance); suite 127/127; loop-play anchor 12 green after the
 deploy. This is the second true game defect the loop found —
 the first was the menu standing over the welcome after a
 start-over (`86afcbb`).
+
+## Item 26 — per-device honesty (Daniel-directed) — Jan 1, ~5:26 AM EST
+
+`ecf597f` shipped and spine-verified: every "distinct humans"
+claim in the ad pipeline now says the truth — passkeys live per
+device, so a reader is counted once per device per day, and the
+same person on phone and laptop counts as two. Sponsor stats
+view, /sponsor (before and after payment), the author console,
+/privacy (dated January 1, 2027), and the gate's own copy ("Your
+passkey lives on this device… another device means another
+registration and another hero"; the standing stones now ask for
+"two heroes"). No mechanic changed — counting stays per hero
+per day. Hero identical across the deploy modulo his own play
+(xp 5→8, renown 155→158 in the window).
+
+## Items 27+30+31+32 — one interlocking batch — Jan 1, ~5:50 AM EST
+
+`80ab16b` shipped and spine-verified (backup
+bot_free_world.db.loop-20270101-104321 holds Daniel whole;
+hero identical across the deploy modulo his own concurrent
+play: xp 25→34, renown 175→184 — he was gardening throughout).
+
+- **Item 27 (pick, name, clear):** Use on a free own-plot square
+  opens the garden view ON that square; nothing plants until he
+  picks in the chooser (item 23's pouch-follow auto-pick is
+  retired). Plantings are named everywhere — a 'garden' planting
+  is a **berry row** in the sheet's per-square tags (name + stage
+  ride with the square), in Look text, prompts, and the author's
+  view. Clear lives in the garden view on his own planted
+  squares: the button's face says "the seed is lost" (the rule
+  chosen: lost), and the deed takes two taps.
+- **Item 30 (place-actions out of the pack):** removed from the
+  drawer — Water whole garden, Tend the garden, Release wild
+  planting, the Notice board button (his addendum), home naming,
+  and the seed preselect row. Water-all and home naming live in
+  the garden view; release is the Use offer standing on his own
+  contented wild planting; the board lives at its post. The
+  server 'waterall' message died with the drawer button.
+- **Item 31 (bushes bear berries):** a berry bush yields the
+  'berries' produce — eat +4, or plant it: a berry grows a berry
+  row (chooser lists berries with counts). Garden seeds remain,
+  honestly sourced as goblin loot. **The "basket of berries" was
+  the berries item's own display name** — its only path was a
+  garden-row yield (2-in-3 vs herbs, after days of growing):
+  effectively undiscoverable. The bush now hands it over
+  directly. Seed-economy audit: acorns←oaks, flower seeds←
+  patches, berries←bushes/own rows, garden seeds←goblin loot,
+  shafts←coppice — nothing ex nihilo.
+- **Item 32 (tips panel removed):** the "Next:…" carousel is
+  deleted whole. Teaching is a one-time gold pulse on the option
+  itself at the moment it first matters — plant, water, harvest,
+  chest, board, forage, eat-when-hurt (pack button, then the Eat
+  button), first darkness (one quiet note) — remembered on the
+  device only (localStorage, the sound toggle's precedent; no
+  server storage, no new /privacy surface). Deliberately
+  unhinted: Strike/combat, boon choices, Tending, sponsoring,
+  wild planting, gifting — discoverable by play or the guide.
+
+Proof: unit suite green modulo the two known load-timing flakes
+(death-bundle, strays — both pass solo); probe-batch2732.mjs
+16/16 in a real browser (chooser focus, no auto-plant, named
+square, two-tap clear with the seed lost, drawer absences, hint
+persistence across reload). Client 234,232 of the 262,144 cap.
+One build note: a parallel-edit race briefly ate the FORAGE
+block edit mid-build; caught by the suite, re-applied, and the
+lesson stands — same-file edits go sequentially.
+
+## Item 33 — the passkey spinner (Daniel-directed) — Jan 1, ~6:55 AM EST
+
+`cd10481` shipped and spine-verified (backup
+bot_free_world.db.loop-20270101-104656). While any WebAuthn
+ceremony is in flight — register, enter, recreate — its button
+wears a flat cutout ring over a quieted label (no layout shift),
+is disabled, and a gate-wide guard means a double-tap starts
+exactly one ceremony (probe-spinner counts device calls: 1).
+Failures hand the button back with plain words ("The passkey
+prompt closed before it finished — nothing was signed…"). The
+pulse's answer carries its spinner on the note itself, which no
+longer fades mid-ceremony (probe-pulse-spin). Daniel's hero
+identical across the deploy modulo his own play — xp 34→96,
+renown 184→246 in the hour: he is playing hard this morning.
+
+## Items 28+34+35 — elbows round two, deed spinners, release-is-gone — Jan 1, ~7:05 AM EST
+
+`72d18e7` (item 28) + `97f5c4b` (items 34+35) shipped together,
+spine-verified (backup bot_free_world.db.loop-20270101-1059xx;
+served == local; neighbors green — note MyCashDot's SW is 'v65'
+now: Daniel shipped his own patch this morning; the neighbor
+check reads health, not the pinned version).
+
+- **Item 28:** the front arm's diagnosis, from the frames: every
+  paper shape wears a pEdge outline except the arms (bare pLine
+  strokes in the shirt's own green), so from the front they
+  melted into the torso and only the elbow dot showed — on the
+  belly, like a button. Fix: segments wear the edge now, and the
+  front elbow is PLACED outside the silhouette (rest −16.4u out
+  13.4u; wind-up cocked out/up beside the shoulder; drive
+  through to the shoulder–hand line). Hand endpoints unchanged.
+  Frames before/after in test/e2e/shots (elbows-r2before-*,
+  elbows-r2after-*) — Daniel's eye is the verdict.
+- **Item 34:** garden deeds spin their control + the square
+  while in flight; all deed controls refuse repeat taps; 6s
+  watchdog speaks plainly. probe-plotslow 7/7 (slowed WS:
+  double-tap = one deed, one planting, one berry).
+- **Item 35:** release removes the wild planting entirely
+  (was: orphaned in place). Label: 'Release your wild <name> —
+  it will be gone for good'; two-Use arm, like clearing.
+  probe-release 8/8 including the thirst order (a fresh planting
+  asks for water first; then the release stands).
+
+**Daniel restarted his hero himself at 5:53 AM EST** (created
+10:53:57 UTC, plot 16 re-claimed 10:54:18, starter gear, 'Go
+Jets!' survived the sweep as designed). The deploy crossed the
+restart cleanly; his xp dip 18→11 across the window is his
+level-2 threshold spent into a pending boon choice
+(pending_levels 0→1) — his to choose in the panel.
+
+## Items 36+37 — the pack scrolls; a tap away closes the panel — Jan 1, 2027
+
+`0d9097e` shipped and spine-verified.
+
+- **Item 36:** the drawer is now a flex column — header (title
+  row, facts line, xp bar, boon box) steady; everything below
+  lives in #drawerScroll (overflow-y auto, touch pan-y,
+  momentum, overscroll contained, gold top rule, styled
+  scrollbar, full 100dvh height). Honest note: in Chromium the
+  old drawer scrolled fine by wheel and touch — the restructure
+  follows Daniel's prescription structurally regardless of the
+  unreproduced phone quirk. probe-packscroll 10/10 with a
+  deliberately over-full pack at phone size: every row
+  reachable, header unmoved.
+- **Item 37:** there is no full-screen map overlay in the build
+  — only the 128px minimap; the panel opened from the map
+  corner ("☰ The Vale") is the surface with an explicit close
+  to keep, and the only reading under which every clause of
+  the item holds. A capture-phase pointerdown outside it now
+  closes it and swallows the tap (hero verified unmoved); it
+  yields while a higher overlay (menu/board/chest/garden/
+  death/start) is up; ✕ and the panel button keep their ways.
+
+## Item 38 — enemy density for the doubled country — Jan 1, 2027
+
+`bcf24e5` shipped and spine-verified. The doubling quadrupled
+the land (~6,399 → 25,596 tiles) and no count had moved.
+Raised inside the reconciled model (band scaling, company rule
+zoneTarget, sanctuary absolute, alphas singular, no spawns on
+roads/town/plots/Commons):
+
+- Open country: goblin 18→76, wolf 11→46, spider 10→42, cave
+  troll stays 2 (nook keepers, placed by hand).
+- Vale zones: Goblin Warrens 10→17 (299 tiles), Wolfwood 9→13
+  (322), Hollow Webs 9→15 (345), Troll's Hill 4→9 (~650 —
+  lair country kept thinner).
+- Town zone templates scaled ~1.7× (Howling Pines {1:10,2:8},
+  Bramble Deep {0:15,2:7}, Sunken Fen {2:13,0:7}, Crowhaunt
+  Wood {1:8,0:10}, Ashen Hollow {0:13,2:8}, Thornbrake
+  {0:10,1:8}); topUpMonsters bonus [8,5,4,0]→[32,20,18,0]
+  per extra town.
+
+Fresh boot verified: 222 total bodies (164 open roaming + 54
+zoned + 4 alphas) vs ~77 before. Open-country density: 1 per
+~624 tiles → 1 per ~154; pre-doubling was 1 per ~156 —
+restored, and a touch more. Spawn-model test re-pinned
+(Warrens 17; two heroes raise toward 26).
+
+## Item 29 — the river, round two — Jan 1, 2027
+
+`1a31a3a` shipped and spine-verified. The gate-art river head
+moved from (548,84) — above the far-hills ridge, spearing into
+the sky — to enter from the right edge ON the ground line:
+riverPts [[652,116],[598,124],[536,133],[480,139],[452,162],
+[434,192]], sand widths [6,8,11,14,19,25], water
+[3,4.5,7,10,15,21]; the bridge crossing at (480,139) is
+unchanged, the foreground widening kept, sparkles generalized
+to all segments, wolf eyes shifted left to the bank. Frames:
+gateart-desktop.png (before) vs gateart-r2-desktop.png /
+gateart-r2-phone.png (after). Daniel's eye is the verdict.
+
+## Item 39 — the chosen garden square wears a frame — Jan 1, 2027
+
+`95a74c7` shipped and spine-verified (backup
+bot_free_world.db.loop-20270101-110603; hero rows byte-
+identical across the deploy; served == local at 243,549
+bytes; neighbors green, MyCashDot SW 'v65'). Before: .gsq.sel
+was a 2px gold outline that vanished at a glance, worse on
+phone. Now: 3px gold frame, cream inner line, a gentle 1.7s
+breathing halo (the kit's pulse language), and a gold corner
+tab — all on the square's edge, so the plant it frames is
+never covered. Before/after frames at desktop and phone:
+gardensel-before-* / gardensel-after-* in test/e2e/shots.
+
+## Item 40 — HOLD (Daniel, Jan 1, 2027, ~6:04 AM EST)
+
+Randomized dungeons, as directed, then HELD at Daniel's word
+minutes later: "hold on, I'm chewing on this." No design doc,
+no code, no world-gen was started.
+
+**Update, Jan 1, 2027, ~6:11 AM EST:** Daniel set the item
+aside — "Forget about dungeons for now." It is parked, full
+stop: no work of any kind, and in the final reckoning it is
+listed only as set aside at his word — not as an open item or
+a judgment call awaiting him. It does not resurface unless
+Daniel reopens it himself.
+
+## Jan 1, 2027, morning–midday — the second half of the loop
+
+- **Chest pack-truth fix (found by playing)** — e766a88. Giving
+  produce to a chest (or taking it) never refreshed the pack's
+  own telling, because chestGive/chestTake skipped sendInv and
+  produce lives only in the inv feed. Both deeds now refresh.
+  Guard test fails on the old code, passes with the fix.
+- **Item 41 — faces, thicker ink** — bad4702. Brows and the
+  fighting mouth 1.15u→1.6u, resting smile 0.95u→1.4u, pupils
+  1.15u→1.35u. Before/after parade frames at desktop and phone;
+  Daniel's eye is the verdict.
+- **Item 44 — production cleanup** (no code). Identification
+  rule, verified against the code first: plantings with
+  plot_id = -1 AND planter_id IS NULL are released-but-persisted
+  (the pre-35 release orphaned in place; the hero restart sweep
+  leaves the same shape; a still-tended wild planting always
+  carries its planter's id). Backup
+  bot_free_world.db.loop-20270101-113423 first (hero verified
+  inside). Production held 12 plantings: Daniel's 10 on plot 16
+  + 2 wild orphans (a 'garden' at 54,96 and 'flowers' at 48,25).
+  Deleted exactly those 2 with the app stopped ~15s; 0 orphans
+  after; hero rows unchanged (only his own movement between
+  captures — he was playing).
+- **Item 42 — the 500-hero perf test** — fd12731 + b3affd3.
+  Full report: hidden_files/item42-perf-report.md. The game
+  does NOT die at 500 (0 dropped sockets, 0 pulse deaths); it
+  bends on one core. Fix #1: homesteads ride the feed on change
+  (73% of every state message, resent 10×/s — bandwidth halved).
+  Fix #2: AOI bucketing, measured neutral, kept. Fix #3, from a
+  CPU profile: forage rows/cells built once per rebuild (they
+  were rebuilt whole-world every tick, and every hero's prompt
+  scanned every node — a third of all CPU), town-ground keys
+  made integers. Full 10 Hz now holds to ~150 heroes; 500 runs
+  at 2.8 msg/s (was 1.45). Unfixed, named: town founding's ~0.4s
+  grid copy; the single-process tick itself past ~300.
+- **Item 43 — watering, readable** — b3affd3. The rule, as the
+  code always had it: growth accrues only while a plant has
+  drink; a deep drink is 24h and REPLACES (never stacks); the
+  whole-garden drink is 12h with max semantics; isThirsty is
+  <12h. None of that was visible. Now: feed carries hours of
+  drink left; squares read by depth in words; the Water buttons
+  say on their faces when a drink is full and how many squares
+  will actually drink; wet squares wear damp earth in sheet and
+  world. Probe-water 18/18, before/after frames.
+- **Item 45 — the Heal button** — b3affd3. Above Strike, only
+  when hurt and stocked; names its item with its heal; eats
+  least valuable first (berries +4, honeycomb +8, herb bundle
+  +12) through the server's own eat path. Probe-heal: real
+  wound, real +4, exact pouch count.
+- **Item 46 — graceful updates** — b3affd3. POST
+  /internal/update, credential from the environment, 404 to
+  everyone else: the world freezes, pulses and resume bridges
+  stretch five minutes, positions save, heroes are told the
+  Vale is being renewed; clients whose world goes quiet reload
+  and land where they stood. Probe-update all-pass; ~11s
+  door-to-door with a 5s stand-in build. UPDATE_TOKEN placed in
+  the droplet .env by the loop at Daniel's direction (.env md5
+  now bd5e2d5d8f8e6a96c23c101c5ed96a3d). Every deploy from the
+  NEXT one on begins with the trigger.
+- **Item 47 — the name fence** — b3affd3. Filter at register,
+  recreate, and the sponsor byline: profanity/slurs/blasphemy
+  refused with kind words; leet/spacing/camel tolerant;
+  whole-word only (Cassandra, Dickens, Scunthorpe, Godfrey
+  pass); reverence names refused on the whole name. Flag path:
+  tap a hero → their card → two-tap flag → /author, where the
+  author's (fenced) rename is the only remedy; flags resolve;
+  live names update in place. /privacy line added.
+  namefence.test.js 2/2, probe-namecard 9/9. Retroactive check
+  over production: one hero, "Daniel" — passes; nobody renamed.
+- **COMMONS_D flake, root-caused** — b3affd3. The doubling
+  widened the Commons (COMMONS_D 15→21 in 8879b72); the garden
+  territory test kept the old bound. The test now imports the
+  server's own constant. 4/4 solo passes; the pristine tree
+  failed it 2 of 3 runs before the fix.
+- Batch deploy b3affd3 (bootstrap — the courtesy cannot
+  announce itself before it exists): backup
+  bot_free_world.db.loop-20270101-125428, hero byte-identical,
+  served == local (253,681 bytes), neighbors green.

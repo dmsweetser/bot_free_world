@@ -107,23 +107,35 @@ test('the exclusives: one weapon and one armor per class, marked, top-tier, in t
 
 test('boons remapped: each class offers a pair at every rung to 50 (item 61); every old boon still resolves', () => {
   assert.deepEqual(Object.keys(BOONS).sort(), ['gardener', 'lorekeeper', 'warden', 'wayfarer'], 'boons are keyed by class, not kit');
+  // Item 69 (Jan 1, 2027): the silent boons were removed, so a
+  // rung may now offer two, one, or — where both were silence —
+  // none, and say so. Offered counts per class after removal:
+  const OFFERED = { wayfarer: 93, warden: 95, lorekeeper: 87, gardener: 86 };
   for (const [cls, levels] of Object.entries(BOONS)) {
     assert.equal(levels.length, 49, `${cls}: boon years 2 through 50 — nine from Dec 31, 2026, forty more from item 61`);
-    for (const pair of levels) assert.equal(pair.length, 2, `${cls}: one of two, each time`);
+    for (const pair of levels) assert.ok(pair.length >= 0 && pair.length <= 2, `${cls}: a rung offers what honestly remains`);
     const ids = levels.flatMap((pair) => pair.map((b) => b.id));
-    assert.equal(new Set(ids).size, 98, `${cls}: no boon is offered twice on one ladder`);
+    assert.equal(new Set(ids).size, OFFERED[cls], `${cls}: no boon is offered twice on one ladder`);
   }
   assert.deepEqual(BOONS.wayfarer[0].map((b) => b.id), ['roadwise', 'sure-shot']);
   assert.deepEqual(BOONS.warden[0].map((b) => b.id), ['briar-swing', 'patrol-step']);
-  assert.deepEqual(BOONS.lorekeeper[0].map((b) => b.id), ['well-remembered', 'star-sight']);
-  assert.deepEqual(BOONS.gardener[0].map((b) => b.id), ['orchard-hand', 'green-fingers']);
-  // The archive keeps the kit era's 48 AND the high rungs' 24 —
-  // earned ones (roads-end, untroubled, night-walker…) resolve
-  // forever — and item 61's long ladder adds its 320.
-  assert.equal(ALL_BOONS.length, 392);
-  assert.equal(Object.keys(BOON_BY_ID).length, 392);
-  for (const id of ['roads-end', 'untroubled', 'night-walker', 'trailcraft', 'fletcher', 'sowers-blessing']) {
+  // Item 69: lorekeeper's first rung keeps only Star-Sight
+  // (Well-Remembered was silent); the gardener's first rung is
+  // bare — both its boons were silence.
+  assert.deepEqual(BOONS.lorekeeper[0].map((b) => b.id), ['star-sight']);
+  assert.deepEqual(BOONS.gardener[0].map((b) => b.id), []);
+  // The book after item 69: 392 − the 31 silent boons Daniel
+  // ordered removed. (The kit era's truly-working archive —
+  // roads-end and its kin — still resolves for heroes who hold
+  // them; untroubled, night-walker, trailcraft, fletcher, and
+  // sowers-blessing were among the silent, and are gone.)
+  assert.equal(ALL_BOONS.length, 361);
+  assert.equal(Object.keys(BOON_BY_ID).length, 361);
+  for (const id of ['roads-end']) {
     assert.ok(BOON_BY_ID[id], `${id} still resolves`);
+  }
+  for (const id of ['untroubled', 'night-walker', 'trailcraft', 'fletcher', 'sowers-blessing']) {
+    assert.equal(BOON_BY_ID[id], undefined, `${id} was silent, and is removed`);
   }
   // Star-Sight carries the wider ring now (fx.ring) — the
   // Star-reader's tool, folded into its boon.

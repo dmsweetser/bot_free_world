@@ -1,0 +1,12 @@
+PASS  towns: the newcomer woke in the new town, east of the wilds (x=237.5)
+PASS  towns: a berry bush grows in the new town
+PASS  towns: gathered garden seeds in the new town
+PASS  towns: the chest names its town — Miller's Hollow — the community chest
+PASS  towns: gave a seed to the new town’s chest; the ledger names the giver
+PASS  towns: the road crossed the wilds strip on foot
+PASS  towns: screenshot taken on the road
+PASS  towns: the HUD names the Vale on arrival
+PASS  towns: the shared board opened at the Vale’s post
+PASS  towns: no page errors
+
+E2E (towns only): all checks passed

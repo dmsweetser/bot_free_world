@@ -300,16 +300,18 @@ test('grandfathered boons: what was earned under the old kit law keeps its effec
   // including ones the class tables no longer offer at all.
   handle.store.setCharacter(p.id, {
     level: 4, xp: 0, renown: 0,
-    boons: ['the-hedge-holds', 'wrath-of-thorns', 'roads-end', 'untroubled'],
+    boons: ['the-hedge-holds', 'wrath-of-thorns', 'roads-end'],
     pending: 0,
   });
   // fxOf reads the archive, not the offer tables: every earned
-  // boon still counts, offered or not.
-  const fx = handle.internals.fxOf({ boons: ['the-hedge-holds', 'wrath-of-thorns', 'roads-end', 'untroubled'] });
+  // boon still counts, offered or not. (Untroubled once stood
+  // here as the fourth — it was a silent boon, deter having no
+  // consumer anywhere, and item 69 removed it from the book
+  // entirely; nothing it "did" is lost, for it did nothing.)
+  const fx = handle.internals.fxOf({ boons: ['the-hedge-holds', 'wrath-of-thorns', 'roads-end'] });
   assert.equal(fx.ward, 3, 'The Hedge Holds still wards');
   assert.equal(fx.haste, 0.25, 'Wrath of Thorns still hastens');
   assert.equal(fx.bow, 2, 'Road’s End still grants its bow reach — though no table offers it now');
-  assert.equal(fx.deter, 2, 'Untroubled still deters');
 });
 
 test('named country: zones stock their own tables, alphas hold their lairs, roads stay safe', async (t) => {

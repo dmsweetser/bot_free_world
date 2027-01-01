@@ -1,0 +1,17 @@
+PASS  bundle: the hero carries a seed worth spilling
+NOTE  bundle seek 0: hero at 88.4,65.5 hp 26; nearest beast none in feed
+NOTE  bundle seek walk (west) failed: walkTo 9.5,138.5: timed out
+NOTE  bundle seek 1: hero at 55.7,81.4 hp 26; nearest beast none in feed
+NOTE  bundle seek walk (west) failed: walkTo 9.5,138.5: timed out
+NOTE  bundle seek 2: hero at 18.8,91.6 hp 26; nearest beast none in feed
+NOTE  bundle seek 3: hero at 9.4,138.5 hp 11; nearest beast 0.4 tiles
+PASS  bundle: the hero fell in the wild country
+NOTE  bundle: the death screen says: "You have fallen You fell in Wolfwood.What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there until someone gathers it: you, o"
+NOTE  bundle: woke at 78.5,81.5 (The Vale); garden seeds in pouch after the fall: 0
+NOTE  bundle: the fall was at tile 9,138
+PASS  bundle: the fallen bundle waits where the hero fell, and offers itself
+LOOP ENDINGS crashed: page.waitForFunction: Timeout 8000ms exceeded.
+    at main (/home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:305:18) {
+  log: [],
+  name: 'TimeoutError'
+}

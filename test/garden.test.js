@@ -483,10 +483,11 @@ test('wild planting: open ground, breathing room, the measure by level, and rele
   assert.equal(wildCapFor(30), 24);
 
   // Plant on open ground in the wilds: it is hers, and it knows its
-  // home town.
+  // home town. (Item 65: Use opens the chooser; the pick plants.)
   const s1 = wildSpot(handle);
   Object.assign(w.p, { x: s1.x + 0.5, y: s1.y + 0.5 });
   await sleep(300); act(w.conn);
+  await sleep(300); send(w.conn, { t: 'wildplant', seed: 'sapling' });
   await waitFor(() => st.plantingAt(s1.x, s1.y));
   const first = st.plantingAt(s1.x, s1.y);
   assert.equal(first.plot_id, -1);
@@ -501,6 +502,7 @@ test('wild planting: open ground, breathing room, the measure by level, and rele
   assert.ok(beside, 'an adjacent open tile exists');
   Object.assign(w.p, { x: beside.x + 0.5, y: beside.y + 0.5 });
   await sleep(300); act(w.conn);
+  await sleep(300); send(w.conn, { t: 'wildplant', seed: 'sapling' });
   await sleep(400);
   assert.equal(st.allPlantings().filter((pl) => pl.plot_id === -1).length, 1, 'nothing was planted in the shadow of another');
   assert.ok(notes(w.conn).some((n) => n.includes('breathing room')), 'the refusal speaks of breathing room');
@@ -528,6 +530,7 @@ test('wild planting: open ground, breathing room, the measure by level, and rele
   // A level widens the measure: the same ground accepts her seed now.
   w.p.level = 2;
   await sleep(300); act(w.conn);
+  await sleep(300); send(w.conn, { t: 'wildplant', seed: 'sapling' });
   await waitFor(() => st.plantingAt(s7.x, s7.y));
   assert.equal(st.countWildPlantings(w.p.id), 7);
 

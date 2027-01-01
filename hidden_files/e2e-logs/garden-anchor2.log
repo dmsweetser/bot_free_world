@@ -1,0 +1,9 @@
+PASS  garden: claimed a homestead
+PASS  garden: a great oak stands in the Vale
+PASS  garden: foraged an acorn for the wild planting
+PASS  garden: a berry bush offered its seeds
+PASS  garden: foraged garden seeds for the plot
+E2E crashed: Error: walkTo 80.5,93.5 timed out at 86.2,77.3 diag={"vis":"visible","hidden":false,"note":"You gather 2 garden seeds from the berry bush.","deathUp":false,"hp":24}
+    at walkTo (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:207:15)
+    at async gardenJourney (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1609:5)
+    at async main (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1763:11)

@@ -1,0 +1,1 @@
+PLAYERS [{"id":1,"name":"Daniel","color":208,"class":"gardener","level":1,"xp":18,"renown":18,"weapon_tier":0,"armor_tier":0,"acorns":0,"created_at":"2027-01-01 10:53:57","acorn_pouch":null,"spawned":1,"kit":null,"boons":"[]","pending_levels":0,"weapon_item":1,"armor_item":2,"gear_v1":0,"last_x":86.10643971941954,"last_y":73.16774336898743,"overflow":0}]
