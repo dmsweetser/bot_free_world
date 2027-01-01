@@ -10,3 +10,150 @@ bytes of 262,144 (64,704 headroom). Unit suite 118/118 green before
 Run 1.
 
 ## Run 1 — baseline (started Dec 31, 2026)
+
+## The loop so far — consolidated record (written Dec 31, ~9:00 PM EST)
+
+### Loop-found fixes shipped during play cycles
+- `1fd8baf` harness repairs (loop rigs only).
+- `ea5e557` grass quilt fix — grass base tones narrowed (#375a35→#486c47), moss
+  ellipses softened; the town green read patchy at game zoom.
+- `6a7dd07` fallen bundles were invisible to other clients — the server now
+  pushes the object list on bundle fall and gather (`broadcastObjects()`);
+  proven in-client: the bundle appeared in OBJL as kind 8 with its name.
+- `1adfec3` harness commit.
+
+### Loop play results
+- loop-play run 5 (pre-doubling world): ALL ACTS PASSED — Leg 0 gate
+  desktop+phone; Leg 2 board pin + chest round-trip + plot claim + name
+  "Loop Cottage"; Leg 9 Widow's Tower cache + the Stone's exact text +
+  reading changes nothing; Leg 7 Old Grubjaw killed (~4 s with staged
+  end-game steel; renown 10→30; hero left at hp 19).
+- loop-play run 6 (Dec 31, ~9:05 PM, DOUBLED world): ALL ACTS PASSED —
+  first full clean run on v3 geometry. Harness stands are now derived
+  from the world itself (board = 'P' tile, chest = object kind 0, plot =
+  a 5×4 'p' block) instead of memorized coordinates; the sponsor form
+  needed its one quiet button clicked first (item 3's shape, harness
+  caught up). Leg 7: Grubjaw killed ~3 s with staged steel, renown
+  10→35, hero hp 60.
+- loop-endings: the bundle arc's hard parts proven repeatedly (fall,
+  death screen, wake at green, bundle in OBJL by name); the full
+  one-run pass (bundle gather + Leg 11 restart + Leg 12 delete) was
+  still owed at the doubling. Root cause of the return-walk failure
+  found Dec 31 evening: the harness's pathfinder treated EVERY object
+  as solid — including the fallen bundle itself (kind 8), so the
+  bundle's own tile was unroutable once the broadcast fix put it in
+  OBJL. Bundles (8) and lanterns (9) are stood among, never solid —
+  pathfinder fixed in all three harnesses; the stale Wolfwood "heart"
+  coordinate now reads the lair from OBJL. Re-run in flight.
+- Full unit suite: 126 tests after the doubling (was 125). Known
+  load-flakes on this 1.5-CPU VM: long tests (death-bundle, spawn
+  model, garden founding) occasionally fail under full-suite parallel
+  load and pass solo — verified pattern, re-run before believing.
+
+### Daniel-found items 1–21 — all shipped (details in the final report)
+1 backs `dbba747` · 2 bundle presence `5f59768` · 3 board notices-first
+`a486bf7` · 4+healing produce heals `7ebbd54` · 5 garden square-first
+`40f6300` · 6 Light One copy law `664be35` · 7+9+13+14 world round
+`15d8567` · 8+21 icons/ranged/sorting `6dce156` · 10 the doubling
+`8879b72` · 11+12 faces/elbows `dbba747` · 15 perpetual sponsored +
+"Go Jets!" seed `225c7be` · 16 sound `50cc489` · 17 PWA install
+`f1df694` · 18 impressions `c5b4429` · 19+ladder Tending `51532b9` ·
+20 board two chambers, newest first `68c2971`.
+PRIORITY BUG (Start over dead for Daniel): `2e88167` — sponsored posts
+survive restart/delete (they are the sponsor's property, bought for
+good); failures now speak plainly; confirmation scrolls into view.
+PROOF FROM DANIEL'S OWN HAND: at 01:42 UTC Jan 1 he started over
+himself (new L1 Gardener, color 222) — and "Go Jets!" is still live
+on the board under his name. The fix held in production.
+Also shipped: `9c122f0` Tending lanterns drawn (kind-9 lamp post —
+before, a flourished town's lanterns lit the ground but drew nothing).
+
+### Observations banked (not fixes)
+- The Goblin Warrens are surprisingly floral; a wolf stood calmly in
+  the fellowship hollow beside the Stone (not a sanctuary violation —
+  the hollow is not town ground); alpha visibility requires standing
+  within the hero's own light ring (fog honesty working as designed).
+- Death screen "missing space" scare was a textContent scrape
+  artifact, not a bug.
+- Daniel restarted his hero himself after the reset fix (see above) —
+  his current hero: L1 Gardener "Daniel", color 222, fresh gear
+  (weapon_item 1, armor_item 2), overflow 0, no plot claimed yet as of
+  the lantern deploy snapshot. All drift in his rows is his own play.
+
+### Window
+Extended by Daniel to a full 24 hours: until ~6:06 PM EST, Jan 1,
+2027. SHOW, DON'T TELL is standing law for the remaining cycles —
+guide conversion is next after the endings re-run.
+
+## Evening session — Dec 31, ~9:00 PM → Jan 1, ~2:30 AM EST
+
+### Game fixes shipped
+- `86afcbb` **Start over left the menu standing over the welcome.**
+  The 'restarted' handler showed the gate but never closed the ☰
+  menu overlay; after re-creating his hero, a player met the guide
+  covering the "Into the Vale" card, and the overlay swallowed the
+  tap. (Delete reloads the page, so only start-over showed it.)
+  Found by loop-endings leg 11 re-entering exactly as a player
+  does. One line: the handler closes the menu as it leaves.
+- `b6202aa` **Show, don't tell — the field guide.** Key-cap chips
+  for the controls; the gradient and the company law split into
+  short paragraphs of their own; the Tending paragraph now points
+  at the chest (which shows the Tending, its growth, and what's
+  next) instead of describing flourishes; the garden section drops
+  what the garden panel says at the moment of use; gear drops the
+  repeated arrow sentence. Every directed truth kept.
+
+### Harness education (no game change) — `11323b8`, `02de5c9`, + rekey
+- Stands are derived from the world (board = 'P' tile, chest =
+  object kind 0, plots = 'p' blocks, lairs named in OBJL) — the
+  doubled world moved every memorized coordinate. The Vale's
+  layout is seed-fixed (VALE_WORLD_SEED 20261231) but NOT a pure
+  translation of the old one: territory generation eats rng in
+  proportion to its size, so plot shuffles land differently.
+  Specific plot targets now use the true v3 rects (plot 0 at
+  (78,91), plot 5 (87,91), plot 1 (72,91)).
+- planPath is two-pass: four directions first (roads), eight only
+  when sealed in. All-diagonal planning shortcut a forest maze
+  west of Miller's Hollow and cost the road-walk 150 s; four-only
+  planning sealed a hero inside a diagonal pocket east of town.
+- The lair's own tile is solid (an object stands there): aiming a
+  walk AT the mound reads "no route" forever. Aim beside it.
+- **The frozen-hero mechanism, found at last:** a held key is a
+  promise the page can quietly break — blur suspends steering, a
+  hidden beat clears the client's key set — while the walker's own
+  ledger still says "down". On a long straight road there is no
+  direction change to re-send, so the hero freezes mid-country,
+  hp nicked, nothing near him. It explained stalls in all three
+  harnesses (towns road ×2, garden home-walk, endings seeks).
+  Fix: every walker re-presses its held keys every 2 s.
+- The bundle leg's death hunt now seeks the NEAREST beast in
+  chunks (the old staging marched a defenseless walker the whole
+  road to the Wolfwood; he died mid-road, woke inside the same
+  walk, and died again with an empty pouch — the leg was reading
+  the second death). The seeded bundle is picked as the one
+  farthest from the green when two bear his name. The return walk
+  treats a fall on the road as weather: dismiss and walk again.
+- The darkness journey's Warrens road goes west of the Troll's
+  Hill and up the quiet column; the straight line besieges
+  Marches goblins at level 1.
+
+### Verification state at ~2:30 AM EST
+- loop-play: ALL ACTS PASSED on the doubled world (run 6).
+- loop-endings: ALL ACTS PASSED (run 11) — bundle arc, leg 11
+  start-over, leg 12 delete, first full clean endings run ever.
+- Full E2E by journey: desktop+touch ✓ (full run 3), towns ✓
+  (12/12 solo), phasec ✓ except the known intermittent knife
+  check, darkness ✓ (23/23 solo), camera ✓ (7/7), garden ✓
+  (solo re-run), pwa ✓ (8/8). Full-suite confirmation run 5 in
+  flight with the rekey fix in all walkers.
+- Unit suite: 126 tests (flake pattern unchanged: long tests
+  occasionally fail under parallel load, pass solo).
+
+### Observations banked
+- A hero took exactly one bite (hp 30→26) on nearly every long
+  approach — the country just off the road is honestly inhabited.
+- One garden home-walk stalled 40 s at the green's edge in run 1
+  and passed clean on re-run: a beast body-block + corner
+  geometry aligning badly is the best explanation; an in-game
+  "unstick" nudge stays a candidate for Daniel's judgment, not
+  built on one ambiguous sample.
