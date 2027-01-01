@@ -444,11 +444,11 @@ const SEED_WHERE = {
   berries: 'The berry bushes in the wilds bear them — and your own rows yield them.',
   arrow: 'Cut straight shafts at a coppice in the wilds — or find them on goblins and wolves.',
 };
-const PLANT_LABEL = { sapling: 'a sapling', garden: 'a berry row', flowers: 'flowers', berries: 'a berry row' };
+const PLANT_LABEL = { sapling: 'a sapling', garden: 'a blueberry bush', flowers: 'flowers', berries: 'a blueberry bush' };
 // What a planting is CALLED when the game speaks of it (item 27,
 // Daniel, Jan 1, 2027: "it doesn't say what each plant is" — a
 // 'garden' planting is a berry row, and now says so).
-const PLANT_NAME = { sapling: 'sapling', garden: 'berry row', flowers: 'flowers' };
+const PLANT_NAME = { sapling: 'sapling', garden: 'blueberry bush', flowers: 'flowers' };
 // What each plantable good GROWS: a berry plants a berry row, for a
 // berry carries its seeds (item 31). Keys are pouch goods; values
 // are planting types.
@@ -4089,9 +4089,9 @@ function createServer(overrides = {}) {
         sendNote(p, item === 'acorn'
           ? 'A golden acorn has fallen from your tree — ripe for the giving.'
           : item === 'berries'
-            ? `Your garden row has yielded ${n > 1 ? 'two baskets' : 'a basket'} of berries — fruit for giving.`
+            ? `Your blueberry bush has yielded ${n > 1 ? 'two baskets' : 'a basket'} of berries — fruit for giving.`
             : item === 'herbs'
-              ? 'Your garden row has yielded a bundle of herbs — a cook’s and a healer’s gift.'
+              ? 'Your blueberry bush has yielded a bundle of herbs — a cook’s and a healer’s gift.'
               : item === 'honeycomb'
                 ? 'Your flowers have yielded a piece of honeycomb — the bees pay their rent.'
                 : 'Your flowers have yielded cut blooms — beauty for giving.');

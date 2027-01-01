@@ -271,11 +271,12 @@ no false rejections where it doesn't.
 The entire browser client — gate, renderer, HUD, board panel, pulse
 answering — is **one self-contained HTML file** (`public/index.html`,
 inline CSS + JS, no assets, every sprite drawn in code with canvas),
-with a hard budget of **262,144 bytes (256 KB)**, enforced by an
+with a hard budget of **524,288 bytes (512 KB)**, enforced by an
 automated test. (The budget was 32 KB in
 the first build; Daniel raised it to 128 KB and then to 256 KB on
 Dec 31, 2026 so the Vale could look like a place instead of a
-diagram. Still one file, still no external art.)
+diagram, and to 512 KB on Jan 1, 2027. Still one file, still no
+external art.)
 
 The Vale is also installable as a PWA: a `manifest.webmanifest`,
 icons rendered from the client's own code-drawn tree (see

@@ -75,7 +75,7 @@ try {
   const info0 = await page.textContent('#gMsg');
   ok(/open earth/.test(info0), 'item 27: the focused square reads as open earth (nothing auto-planted): ' + info0.trim());
   const berryBtn = await page.textContent('#gSeeds [data-s="berries"]');
-  ok(/berry row \(from a berry\) · you hold 2/i.test(berryBtn), 'item 31: the chooser lists berries with their count: ' + berryBtn.trim());
+  ok(/blueberry bush \(from a berry\) · you hold 2/i.test(berryBtn), 'item 31+54: the chooser lists berries with their count: ' + berryBtn.trim());
   const hints1 = await page.evaluate(() => localStorage.getItem('bfw-hints') || '');
   ok(/plant/.test(hints1), 'item 32: the plant hint is remembered on the device');
 
@@ -83,7 +83,7 @@ try {
   await page.click('#gSeeds [data-s="berries"]');
   await sleep(700);
   const info1 = await page.textContent('#gMsg');
-  ok(/Berry row/.test(info1), 'item 27+31: the planted square is NAMED: ' + info1.trim());
+  ok(/Blueberry bush/.test(info1), 'item 27+31: the planted square is NAMED: ' + info1.trim());
   // Select another free square so the chooser shows, as a player
   // would see it, then read the count there.
   await page.evaluate(() => { document.querySelectorAll('#gGrid .gsq')[0].click(); });
@@ -102,7 +102,7 @@ try {
   const armed = await page.textContent('#gClear');
   ok(/tap again/.test(armed), 'item 27: the first tap arms, it does not clear: ' + armed.trim());
   const infoMid = await page.textContent('#gMsg');
-  ok(/Berry row/.test(infoMid), 'item 27: still planted after one tap');
+  ok(/Blueberry bush/.test(infoMid), 'item 27: still planted after one tap');
   await page.click('#gClear');
   await sleep(700);
   const info2 = await page.textContent('#gMsg');
