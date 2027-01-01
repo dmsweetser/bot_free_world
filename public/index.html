@@ -1203,7 +1203,7 @@ function gearStats(idx){const w=WCAT[idx];if(!w)return'';
   const f=heftFracC(w[7],w[8],myCls),eff=Math.round(w[2]*f);
   const dmg=(w[2]>0?('damage +'+w[2]):'no damage bonus')+(myCls&&f<1?` → +${eff} in your hands`:'');
   const tail=w[8]?`${CN[w[8]]} only`:`${w[7]} heft`;
-  return w[5]?`${dmg} · range ${w[4]} · ${pace}${w[6]?' · spends arrows':' · stones lie free'} · ${tail}`:`${dmg} · reach ${w[4]} · ${pace} · ${tail}`}
+  return w[5]?`${dmg} · range ${w[4]} · ${pace}${w[6]?' · spends arrows':' · stones lie free'} · ${tail}`:`${dmg} · reach ${Math.round((w[4]+0.25)*100)/100} · ${pace} · ${tail}`}
 function armorLine(idx){const a=ACAT[idx];if(!a)return'';
   const f=heftFracC(a[3],a[4],myCls),eff=Math.round(a[1]*f);
   const prot='Protection '+a[1]+(myCls&&f<1?` → ${eff} in your hands`:'');
@@ -1256,7 +1256,7 @@ function gearEff(kind,idx){ // the number that truly serves in YOUR hands
   const a=ACAT[idx];return a?Math.round(a[1]*heftFracC(a[3],a[4],myCls)):0}
 function gearCompact(kind,idx,arrows){ // icon + name + ONE number line
   if(kind===0){const w=WCAT[idx];if(!w)return'';const eff=gearEff(0,idx);
-    return w[5]?`+${eff} · range ${w[4]}${w[6]?(arrows==null?'':` · arrows ${arrows}`):' · stones free'}`:`+${eff} · reach ${w[4]}`}
+    return w[5]?`+${eff} · range ${w[4]}${w[6]?(arrows==null?'':` · arrows ${arrows}`):' · stones free'}`:`+${eff} · reach ${Math.round((w[4]+0.25)*100)/100}`}
   const a=ACAT[idx];return a?`prot ${gearEff(1,idx)}`:''}
 function iconFor(kind,idx){return iconURL(kind===0?(WCAT[idx]?WCAT[idx][1]:'blade'):('armor'+idx))}
 // Item 45 (Daniel, Jan 1, 2027): a Heal button above Strike,
@@ -2584,11 +2584,12 @@ if(kind==='sling'){
   cx.restore();return;
 }
 const sw=o.swing||0;
-// The drawn sweep is the server's arc law made visible: a blow
-// covers ±60° about the facing — what the sweep passes over, the
-// blow can reach; what it never touches, it cannot. (The server's
-// ARC_DOT is this same cone's cosine.)
-const ARC=Math.PI/3;
+// The drawn sweep is the server's arc law made visible: a
+// hero's blow covers ±70° about the facing — what the sweep
+// passes over, the blow can reach; what it never touches, it
+// cannot. (The server's HERO_ARC_DOT is this cone's cosine;
+// item 51 widened the hero's arc from the beasts' ±60°.)
+const ARC=7*Math.PI/18;
 if(sw>0){ // the sweep itself: a bright core inside a widening wake
   cx.save();cx.translate(sx,sy-16*u+bob);
   const a0=baseA-ARC+2*ARC*Math.max(0,sw-0.35),a1=baseA-ARC+2*ARC*sw;

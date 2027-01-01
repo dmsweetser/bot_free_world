@@ -1,8 +1,12 @@
 'use strict';
 // The combat & camera round (Daniel, Dec 31, 2026): three rulings.
 // (1) Attacks are directional — a blow lands only on what stands
-// in the arc the striker faces (±60°), for a hero's swing and a
-// monster's bite alike; nothing behind the striker is ever hit.
+// in the arc the striker faces; nothing behind the striker is
+// ever hit at honest distance. (Item 51, Jan 1, 2027, amended
+// the geometry: the hero's arc is ±70° with a longer reach, a
+// beast's bite stays ±60° and must be nearly on you, and at
+// point-blank a hit is a hit for both sides — see
+// combat-geometry.test.js.)
 // (2) The camera always centers on the character (pinned in the
 // client source here; proven on the real screen in the E2E).
 // (3) No bad guys in town — town ground is absolute sanctuary:
@@ -17,7 +21,7 @@ const path = require('node:path');
 const {
   makeCredential, registerPlayer, tryConnect, waitFor, startTestServer,
 } = require('./helper');
-const { ARC_DOT } = require('../server');
+const { ARC_DOT, HERO_ARC_DOT } = require('../server');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const notes = (conn) => conn.msgs.filter((m) => m.t === 'note').map((m) => m.text);
@@ -54,9 +58,10 @@ async function joinHero(t, name, cls = 'wayfarer') {
 
 const strike = (conn, p) => { p.atkCdUntil = 0; conn.ws.send(JSON.stringify({ t: 'hit' })); };
 
-test('the arc is ±60° — its cosine is the law the server and the drawing share', () => {
+test('the arcs: a beast bites at ±60°, a hero swings at ±70° — the drawing shares the hero’s cone (item 51)', () => {
   assert.equal(ARC_DOT, 0.5);
   assert.ok(Math.abs(Math.cos(Math.PI / 3) - ARC_DOT) < 1e-9);
+  assert.ok(Math.abs(Math.cos(7 * Math.PI / 18) - HERO_ARC_DOT) < 0.001, 'the hero’s cone is ±70°');
 });
 
 test('directional: a swing lands only inside the facing arc', async (t) => {
@@ -71,7 +76,7 @@ test('directional: a swing lands only inside the facing arc', async (t) => {
     [0.71, -0.71, true, 'at 45° off the facing, inside the cone, is struck'],
     [0, -1.0, false, 'square on the flank (90°) is outside the cone'],
     [-1.0, 0, false, 'dead behind is never struck'],
-    [-0.5, 0, false, 'at the back, point-blank, is still never struck — no elbow mercy'],
+    [-0.5, 0, true, 'at the back, point-blank, the blow lands — grappling has no facing (item 51)'],
     [-0.71, 0.71, false, 'behind and off the shoulder is never struck'],
   ];
   for (const [dx, dy, lands, why] of cases) {
@@ -271,8 +276,8 @@ test('the camera law is written in the client: the hero is the center, the rim i
   assert.ok(!html.includes('clamp(myPos.x'), 'the old edge-clamped camera is gone');
   // Beyond the world’s edge, the unseen dark is what shows.
   assert.ok(html.includes("cx.fillStyle='#04050a';cx.fillRect(0,0,VW,VH)"), 'the ground beneath the world is the unseen dark');
-  // The drawn sweep is the server’s ±60° cone, no wider.
-  assert.ok(html.includes('const ARC=Math.PI/3'), 'the sweep is drawn at ±60°');
+  // The drawn sweep is the server’s hero cone, ±70°, no wider (item 51).
+  assert.ok(html.includes('const ARC=7*Math.PI/18'), 'the sweep is drawn at the hero’s ±70°');
   assert.ok(html.includes('baseA-ARC+2*ARC*sw'), 'the blade travels exactly the cone');
 });
 

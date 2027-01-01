@@ -27,15 +27,24 @@ const { b64uEncode, b64uDecode } = require('./lib/b64u');
 const wa = require('./lib/webauthn');
 
 const TICK_MS = 100; // 10 Hz simulation
-// Daniel's law (Dec 31, 2026): attacks are directional. A blow
-// lands only on what stands in the arc the striker faces — within
-// the weapon's reach, and within ±60° of the facing. Nothing
-// behind the striker is ever hit: no exceptions, and no
-// point-blank mercy for a foe at the striker's back. The law is
-// the same for a hero's swing and a monster's bite, and the
-// client's drawn sweep covers exactly this cone, so what a
-// player sees is what the server judges.
-const ARC_DOT = 0.5; // cos(60°): the half-angle of every blow's arc
+// Daniel's law (Dec 31, 2026), amended by his item 51 (Jan 1,
+// 2027): attacks are directional — a blow lands only on what
+// stands in the arc the striker faces, within reach. Nothing
+// behind the striker is hit at honest distance. But the two
+// sides no longer mirror: a hero's swing is the generous one
+// (his arm adds a quarter-tile to every weapon's reach, and his
+// arc runs ±70°), while a beast's bite is the stingy one (±60°,
+// and it must be nearly on you — 1.05 tiles — to land). And at
+// point-blank, inside half a tile where bodies grapple and a
+// direction has no meaning, a hit is a hit for both sides:
+// facing or no facing. The client's drawn sweep covers the
+// hero's cone exactly, so what a player sees is what the
+// server judges.
+const ARC_DOT = 0.5; // cos(60°): the half-angle of a beast's bite
+const HERO_ARC_DOT = 0.342; // cos(70°): the half-angle of a hero's swing
+const HERO_REACH_BONUS = 0.25; // the hero's arm, added to every melee reach
+const BITE_RANGE = 1.05; // a beast must be nearly on you to bite you
+const POINT_BLANK = 0.55; // inside this, a hit is a hit — no facing asked
 const TICKET_TTL_MS = 60_000; // entry tickets: single-use, 60 seconds
 const CHALLENGE_TTL_MS = 5 * 60_000; // register/enter/author ceremonies
 const PULSE_INTERVAL_MS = 5 * 60_000; // presence pulse cadence (default 5 min)
@@ -3628,7 +3637,7 @@ function createServer(overrides = {}) {
   // striker's own spot has no direction to miss by.
   function arcDot(fx, fy, dx, dy) {
     const d = Math.hypot(dx, dy);
-    if (d <= 0.01) return 1;
+    if (d <= POINT_BLANK) return 1; // grappling distance: no direction to miss by (item 51)
     let fl = Math.hypot(fx, fy);
     if (fl <= 0.01) { fx = 0; fy = 1; fl = 1; } // an unformed facing faces south, as at spawn
     return (dx * fx + dy * fy) / (d * fl);
@@ -3663,13 +3672,14 @@ function createServer(overrides = {}) {
     // monster inside the facing cone can be struck at all. Among
     // those the swing takes the nearest, the truest-aimed first.
     let target = null, bestScore = Infinity;
+    const effReach = w.reach + HERO_REACH_BONUS; // the weapon, plus the hero's arm (item 51)
     for (const m of monsters) {
       if (m.deadUntil > now) continue;
       const dx = m.x - p.x, dy = m.y - p.y;
       const d = Math.hypot(dx, dy);
-      if (d > w.reach) continue;
+      if (d > effReach) continue;
       const dot = arcDot(p.face.x, p.face.y, dx, dy);
-      if (dot < ARC_DOT) continue; // outside the arc — behind you, it is simply not hit
+      if (dot < HERO_ARC_DOT) continue; // outside the arc — behind you, it is simply not hit
       const score = d - dot * 0.25;
       if (score < bestScore) { bestScore = score; target = m; }
     }
@@ -4931,7 +4941,7 @@ function createServer(overrides = {}) {
       if (now >= m.biteCdUntil) {
         for (const p of players.values()) {
           const dx = p.x - m.x, dy = p.y - m.y;
-          if (dx * dx + dy * dy > 1.3 * 1.3) continue;
+          if (dx * dx + dy * dy > BITE_RANGE * BITE_RANGE) continue; // nearly on you, or no bite (item 51)
           if (isTownGround(Math.floor(p.x), Math.floor(p.y))) continue; // sanctuary: no bad guys in town
           if (arcDot(m.fx, m.fy, dx, dy) < ARC_DOT) continue; // behind the beast, its teeth find nothing
           p.hp -= Math.max(1, (m.atk ?? spec.atk) + (m.alpha ? 3 : 0) - effDef(p));
@@ -5368,6 +5378,7 @@ module.exports = {
   TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,
   BELT, TERR_W, TERR_H, COMMONS_D, WILDS_D, wildCapFor,
   ARC_DOT,
+  HERO_ARC_DOT,
   TICKET_TTL_MS, PULSE_INTERVAL_MS, PULSE_TIMEOUT_MS,
   PULSE_DANGER_MS, PULSE_RECHECK_MS, PULSE_DEFER_CAP_MS,
   RESUME_GRACE_MS,
