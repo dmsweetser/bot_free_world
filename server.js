@@ -65,7 +65,9 @@ const PULSE_DEFER_CAP_MS = 3 * 60_000; // the longest a pulse may be held back
 const RESUME_GRACE_MS = 60_000; // grace past the pulse deadline before the bridge lapses
 const GATE_HOLD_MS = 3_000; // both stones held this long…
 const GATE_OPEN_MS = 15_000; // …opens the way this long
-const AD_RUN_MS = 7 * 24 * 3600_000; // approved notices run 7 days
+// Sponsored notices run FOR GOOD once paid (Daniel's ruling,
+// Dec 31, 2026): one payment, no expiry. There is no run-length
+// constant anymore because there is no run length.
 
 // ---------------------------------------------------------------------------
 // The Darkness (see DARKNESS-DESIGN.md). Two laws govern everything
@@ -2355,8 +2357,8 @@ function createServer(overrides = {}) {
       const obj = event.data.object || {};
       const ad = store.getAd(Number(obj.metadata?.ad_id));
       if (ad && ad.status === 'payment_requested' && (!ad.stripe_session || ad.stripe_session === obj.id)) {
-        store.adPaid(ad.id, Date.now(), Date.now() + AD_RUN_MS);
-        console.log(`[stripe] notice ${ad.id} is paid (session ${obj.id}) — it is on the board for 7 days.`);
+        store.adPaid(ad.id, Date.now());
+        console.log(`[stripe] notice ${ad.id} is paid (session ${obj.id}) — it is on the board for good.`);
       }
     } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
       // Money trouble is the author's to judge — log it, unpost nothing.
@@ -2646,7 +2648,7 @@ function createServer(overrides = {}) {
     next();
   }
   const adView = (a) => ({
-    id: a.id, by: a.player_name, contact: a.contact || null, hero: a.player_id > 0,
+    id: a.id, by: a.player_name, author: a.author || a.player_name, contact: a.contact || null, hero: a.player_id > 0,
     text: a.text, status: a.status, submitted_at: a.submitted_at, decided_at: a.decided_at,
     paid_at: a.paid_at, run_until: a.run_until, stripe_url: a.stripe_url || null,
   });
@@ -2692,7 +2694,7 @@ function createServer(overrides = {}) {
   // The pipeline, driven by the author's hand: approve (which asks
   // for payment — minting a Stripe checkout link when Stripe is
   // configured and priced), mark payment received (which posts the
-  // notice for 7 days), or reject. The webhook can speak the "paid"
+  // notice for good), or reject. The webhook can speak the "paid"
   // word too; both roads end at the same posting.
   app.post('/author/api/decide', requireAuthor, async (req, res) => {
     const ad = store.getAd(Number(req.body?.id));
@@ -2729,7 +2731,7 @@ function createServer(overrides = {}) {
     }
     if (action === 'paid') {
       if (ad.status !== 'payment_requested') return res.status(409).json({ error: 'That notice is not awaiting payment.' });
-      return res.json({ ad: adView(store.adPaid(ad.id, now, now + AD_RUN_MS)) });
+      return res.json({ ad: adView(store.adPaid(ad.id, now)) });
     }
     if (action === 'reject') {
       if (ad.status !== 'pending_review' && ad.status !== 'payment_requested') {
@@ -3823,7 +3825,7 @@ function createServer(overrides = {}) {
     store.setWorldMeta('notices', JSON.stringify(worldNotices));
   }
   function sendBoard(p) {
-    const ads = store.liveAds(Date.now()).map((a) => ({ text: a.text, by: a.player_name }));
+    const ads = store.liveAds().map((a) => ({ text: a.text, by: a.author || a.player_name, date: a.paid_at || a.submitted_at }));
     const news = worldNotices.map((n) => n.text);
     if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'board', ads, news }));
   }
@@ -3834,7 +3836,7 @@ function createServer(overrides = {}) {
     if (URL_RE.test(t)) return reply('Notices are words only — no links, ever.');
     if (store.pendingAdCount(p.id) >= 3) return reply('Three of your notices already await the author.');
     store.addAd(p.id, p.name, null, t, Date.now());
-    reply('Thank you. Your notice is with the author, who reviews each one by hand. If he approves it, payment is arranged; once it lands, your notice runs on the board for 7 days.');
+    reply('Thank you. Your notice is with the author, who reviews each one by hand. If he approves it, payment is arranged; once it lands, your notice runs on the board for good — one payment, and it stays.');
   }
 
   // -- the presence pulse ------------------------------------------------------------

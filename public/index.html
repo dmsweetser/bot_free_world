@@ -251,7 +251,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div style="border-top:1px solid #a8873c;margin:12px 0 8px"></div>
   <div class="row"><button id="adsponsor">Sponsor a notice</button></div>
   <div id="sponsorBox" style="display:none">
-    <div class="small" style="margin:6px 0">Sponsored notices are text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for 7 days. Anyone may also offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
+    <div class="small" style="margin:6px 0">Sponsored notices are text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for good — one payment, and it stays. Anyone may also offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
     <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
     <div id="admsg" class="small"></div>
   </div>
@@ -796,7 +796,7 @@ function drawAds(){ // the notices ARE the board: the Vale's own
   // news first, then every sponsored notice, all of them, no
   // rotation hiding any away (Daniel, Dec 31, 2026).
   const newsHtml=boardNews.length?boardNews.map(n=>`<div class="ad"><b style="color:#8a6d1f">NEWS OF THE VALE</b><br>${escHtml(n)}</div>`).join(''):'';
-  const adHtml=ads.length?ads.map(a=>`<div class="ad"><b>SPONSORED</b><br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):'';
+  const adHtml=ads.length?ads.map(a=>`<div class="ad"><b>SPONSORED</b>${a.date?` · <span class="small">${new Date(a.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</span>`:''}<br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):'';
   $('ads').innerHTML=newsHtml+adHtml||'<div class="small">No notices pinned just now.</div>'}
 
 // The full-screen garden view (Dec 31, 2026 rebuild round): the

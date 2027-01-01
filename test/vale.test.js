@@ -256,13 +256,12 @@ test('notice board: the pipeline — review, then payment, and only then the boa
   await sleep(300);
   const mid = [...a.conn.msgs].reverse().find((m) => m.t === 'board');
   assert.equal(mid.ads.length, 0, 'an approved-but-unpaid notice is not on the board');
-  // The author's mark that payment landed posts it, for 7 days…
+  // The author's mark that payment landed posts it, for good…
   assert.equal((await decideAs('paid')).status, 200);
   const decidedAd = handle.store.getAd(ad.id);
   assert.equal(decidedAd.status, 'live');
   assert.ok(decidedAd.paid_at > 0, 'the payment moment is on record');
-  assert.ok(decidedAd.run_until > Date.now(), 'paid notices get a 7-day run window');
-  assert.ok(decidedAd.run_until <= Date.now() + 7 * 24 * 3600_000 + 5000);
+  assert.equal(decidedAd.run_until, null, 'paid notices run for good — no end date (Dec 31, 2026 ruling)');
   // …and only now does the board show it, labeled with the sponsor.
   a.conn.ws.send(JSON.stringify({ t: 'board' }));
   await waitFor(() => {

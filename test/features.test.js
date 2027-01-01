@@ -349,12 +349,16 @@ test('the pipeline without Stripe: public offer, review, approval, the author’
   assert.equal(row.status, 'payment_requested');
   assert.equal(row.stripe_url, null);
   assert.equal(handle.store.liveAds(Date.now()).length, 0);
-  // The author's mark posts it for 7 days.
+  // The author's mark posts it — for good, now (Daniel's ruling,
+  // Dec 31, 2026): one payment, no expiry, and the notice carries
+  // its author as a kept fact of its own.
   assert.equal((await decide(base, login.token, ad.id, 'paid')).status, 200);
   row = handle.store.getAd(ad.id);
   assert.equal(row.status, 'live');
-  assert.ok(row.paid_at > 0 && row.run_until > Date.now());
-  assert.equal(handle.store.liveAds(Date.now()).length, 1);
+  assert.ok(row.paid_at > 0);
+  assert.equal(row.run_until, null, 'a live notice has no end date anymore');
+  assert.equal(row.author, 'Pie Shop', 'the name it carries is its author');
+  assert.equal(handle.store.liveAds().length, 1);
   // Rejection works from review, and from awaiting payment.
   const two = await post(base, '/ads/submit', { name: 'Two', contact: 'two@example.com', text: 'Second notice' });
   assert.equal((await decide(base, login.token, two.json.id, 'reject')).status, 200);
@@ -363,11 +367,12 @@ test('the pipeline without Stripe: public offer, review, approval, the author’
   await decide(base, login.token, three.json.id, 'approve');
   assert.equal((await decide(base, login.token, three.json.id, 'reject')).status, 200);
   assert.equal(handle.store.getAd(three.json.id).status, 'rejected');
-  // Expired notices fall off the board and say so.
+  // A notice paid long ago is STILL on the board — perpetual is
+  // the law now; nothing falls off for age.
   const old = handle.store.addAd(0, 'Old', 'old@example.com', 'Yesterday’s notice', Date.now() - 8 * 24 * 3600_000);
-  handle.store.adPaid(old.id, Date.now() - 8 * 24 * 3600_000, Date.now() - 1000);
-  assert.equal(handle.store.liveAds(Date.now()).some((x) => x.id === old.id), false);
-  assert.equal(handle.store.getAd(old.id).status, 'expired');
+  handle.store.adPaid(old.id, Date.now() - 8 * 24 * 3600_000);
+  assert.equal(handle.store.liveAds().some((x) => x.id === old.id), true, 'paid once, posted for good');
+  assert.equal(handle.store.getAd(old.id).status, 'live');
 });
 
 // A stub Stripe whose webhook check does the genuine HMAC work —
@@ -445,10 +450,11 @@ test('the pipeline with Stripe: approval mints the link; the webhook’s word po
   assert.equal((await hook(payload, WH_SECRET)).status, 200);
   const paid = handle.store.getAd(adId);
   assert.equal(paid.status, 'live');
-  assert.ok(paid.paid_at > 0 && paid.run_until > Date.now());
+  assert.ok(paid.paid_at > 0);
+  assert.equal(paid.run_until, null, 'perpetual: no end date is set');
   // A duplicate delivery changes nothing — webhooks repeat.
   assert.equal((await hook(payload, WH_SECRET)).status, 200);
-  assert.equal(handle.store.getAd(adId).run_until, paid.run_until, 'idempotent: the run is not extended by an echo');
+  assert.equal(handle.store.getAd(adId).paid_at, paid.paid_at, 'idempotent: the payment moment is not rewritten by an echo');
   // A refund is logged, never an automatic unposting.
   const refund = JSON.stringify({ id: 'evt_2', type: 'charge.refunded', data: { object: { id: 'ch_1' } } });
   assert.equal((await hook(refund, WH_SECRET)).status, 200);

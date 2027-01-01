@@ -27,21 +27,21 @@ a{color:#8a6d1f;font-weight:600}
 <div class="sheet">
 <h1>Sponsor a notice</h1>
 <div class="sub">Bot-Free World · the Vale</div>
-<p>One notice board serves the whole world, standing at every town's green. Notices are <b>sponsored</b> and <b>text only</b> — up to 140 characters, no links, ever — and each one is labeled “Sponsored” with the name you give here.</p>
+<p>One notice board serves the whole world, standing at every town's green. Notices are <b>sponsored</b> and <b>text only</b> — up to 140 characters, no links, ever — and each one is labeled “Sponsored” with your name as its author and the date it went up.</p>
 <h2>How it works</h2>
 <ol>
 <li><b>You offer a notice</b> with the form below. Nothing is posted yet.</li>
 <li><b>The author reviews it by hand.</b> Every notice is read by a person; most are answered within a day or two.</li>
 <li><b>If it's approved, a payment link is emailed to you</b> — a Stripe checkout page made for your notice alone.</li>
-<li><b>When payment lands, your notice goes up</b> on the board for 7 days, and comes down on its own after that.</li>
+<li><b>When payment lands, your notice goes up</b> on the board — and stays. One payment, for good: it does not expire and does not come down.</li>
 </ol>
 <p class="small">Payment itself is handled by Stripe; this site never sees your card. What we keep about a submission — your notice, your name, your email, and its place in the line above — is written down in full on the <a href="/privacy">privacy page</a>.</p>
 
 <form id="f">
 <label for="text">Your notice (up to 140 characters)</label>
 <textarea id="text" rows="3" maxlength="140" required placeholder="Words only — no links"></textarea>
-<label for="name">The name it carries</label>
-<input id="name" maxlength="24" required placeholder="Shown with the notice, as its sponsor">
+<label for="name">Your name, as the notice’s author</label>
+<input id="name" maxlength="24" required placeholder="Shown with the notice as its author">
 <label for="contact">Your email — where the payment link goes</label>
 <input id="contact" type="email" maxlength="120" required placeholder="you@example.com">
 <button type="submit">Offer this notice</button>
@@ -56,7 +56,7 @@ a{color:#8a6d1f;font-weight:600}
 const $=i=>document.getElementById(i);
 // Arriving back from a checkout page: say what happened, plainly.
 const q=new URLSearchParams(location.search);
-if(q.get('paid')==='1'){$('msg').textContent='Thank you — Stripe has your payment. As soon as it confirms, your notice goes up on the board for 7 days.'}
+if(q.get('paid')==='1'){$('msg').textContent='Thank you — Stripe has your payment. As soon as it confirms, your notice goes up on the board for good.'}
 if(q.get('paid')==='0'){$('msg').textContent='That checkout was left unfinished — no payment was taken. Your notice still waits with the author; the payment link in your email will work when you’re ready.'}
 $('f').addEventListener('submit',async(ev)=>{
   ev.preventDefault();$('err').textContent='';$('msg').textContent='';
@@ -65,7 +65,7 @@ $('f').addEventListener('submit',async(ev)=>{
     const o=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(o.error||('HTTP '+r.status));
     $('f').reset();
-    $('msg').textContent='Thank you — your notice is with the author. He reviews each one by hand; if yours is approved, a payment link will arrive at your email, and once payment lands your notice runs on the board for 7 days.';
+    $('msg').textContent='Thank you — your notice is with the author. He reviews each one by hand; if yours is approved, a payment link will arrive at your email, and once payment lands your notice runs on the board for good — one payment, and it stays.';
   }catch(err){$('err').textContent=err.message}
 });
 </script>

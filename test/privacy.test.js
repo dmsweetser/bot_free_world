@@ -36,7 +36,9 @@ test('the policy names the new keeping: the last place stood, and the notice pip
   assert.ok(txt.includes('the last place your hero stood'), 'position keeping is disclosed');
   assert.ok(txt.includes('Stripe'), 'the notice pipeline names Stripe');
   assert.ok(txt.includes('checkout session'), 'the kept session identifier is disclosed');
-  assert.ok(txt.includes('awaiting review, awaiting payment, live, expired, or rejected'), 'the pipeline states are named');
+  assert.ok(txt.includes('awaiting review, awaiting payment, live, or rejected'), 'the pipeline states are named');
+  assert.ok(txt.includes('author name the notice carries'), 'the author byline keeping is disclosed');
+  assert.ok(txt.includes('a live notice runs for good'), 'the perpetual run is disclosed');
 });
 
 test('deletion is the hero’s own button — no ask-the-author route remains', async (t) => {
