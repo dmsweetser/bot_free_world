@@ -2071,6 +2071,22 @@ function drawObj(o,now){
       const twd=cx.measureText(bt).width;
       cx.fillStyle='rgba(12,14,8,0.62)';cx.beginPath();cx.roundRect(px+TILE/2-twd/2-5,py+bob-14,twd+10,15,6);cx.fill();
       cx.fillStyle='#ffe9a8';cx.fillText(bt,px+TILE/2,py+bob-2)}}
+  else if(kind===9){ // a Tending lantern: a cutout lamp post on the
+    // green — dark post, a crossbar, the lamp itself warm in its
+    // glass. Its light on the ground is the server's (a small
+    // permanent disc); the halo here is paint, like the bundle's.
+    const flick=0.16+0.05*Math.sin(now*0.003+h*40)+0.03*Math.sin(now*0.011+h*17);
+    const halo=cx.createRadialGradient(px+TILE/2,py+TILE*0.42,TILE*0.1,px+TILE/2,py+TILE*0.42,TILE*1.05);
+    halo.addColorStop(0,`rgba(255,205,110,${flick})`);halo.addColorStop(1,'rgba(255,205,110,0)');
+    cx.fillStyle=halo;cx.beginPath();cx.arc(px+TILE/2,py+TILE*0.42,TILE*1.05,0,7);cx.fill();
+    pLine(cx,px+TILE*0.5,py+TILE*0.98,px+TILE*0.5,py+TILE*0.22,'#3d2c1c',5);
+    pLine(cx,px+TILE*0.5,py+TILE*0.24,px+TILE*0.66,py+TILE*0.24,'#3d2c1c',4);
+    pLine(cx,px+TILE*0.66,py+TILE*0.24,px+TILE*0.66,py+TILE*0.32,'#3d2c1c',2.4);
+    cx.fillStyle='#2c2119';cx.beginPath();cx.roundRect(px+TILE*0.575,py+TILE*0.32,TILE*0.17,TILE*0.21,3);cx.fill();
+    cx.fillStyle='#ffd873';cx.beginPath();cx.roundRect(px+TILE*0.6,py+TILE*0.35,TILE*0.12,TILE*0.15,2);cx.fill();
+    dot(px+TILE*0.66,py+TILE*0.425,2.1,'#fff3c4');
+    pCirc(cx,px+TILE*0.66,py+TILE*0.3,3.4,'#574433');
+  }
   else cx.drawImage(spr.tower,px+sw,py-TILE*0.75,TILE,TILE*1.75);
 }
 // Sparkle (Daniel, Dec 31, 2026): a tended plant catches the
