@@ -105,22 +105,23 @@ test('the exclusives: one weapon and one armor per class, marked, top-tier, in t
   }
 });
 
-test('boons remapped: each class offers nine pairs up the ladder; every old boon still resolves', () => {
+test('boons remapped: each class offers a pair at every rung to 50 (item 61); every old boon still resolves', () => {
   assert.deepEqual(Object.keys(BOONS).sort(), ['gardener', 'lorekeeper', 'warden', 'wayfarer'], 'boons are keyed by class, not kit');
   for (const [cls, levels] of Object.entries(BOONS)) {
-    assert.equal(levels.length, 9, `${cls}: boon years 2 through 10 — the ladder as lengthened Dec 31, 2026`);
+    assert.equal(levels.length, 49, `${cls}: boon years 2 through 50 — nine from Dec 31, 2026, forty more from item 61`);
     for (const pair of levels) assert.equal(pair.length, 2, `${cls}: one of two, each time`);
     const ids = levels.flatMap((pair) => pair.map((b) => b.id));
-    assert.equal(new Set(ids).size, 18, `${cls}: no boon is offered twice on one ladder`);
+    assert.equal(new Set(ids).size, 98, `${cls}: no boon is offered twice on one ladder`);
   }
   assert.deepEqual(BOONS.wayfarer[0].map((b) => b.id), ['roadwise', 'sure-shot']);
   assert.deepEqual(BOONS.warden[0].map((b) => b.id), ['briar-swing', 'patrol-step']);
   assert.deepEqual(BOONS.lorekeeper[0].map((b) => b.id), ['well-remembered', 'star-sight']);
   assert.deepEqual(BOONS.gardener[0].map((b) => b.id), ['orchard-hand', 'green-fingers']);
   // The archive keeps the kit era's 48 AND the high rungs' 24 —
-  // earned ones (roads-end, untroubled, night-walker…) resolve forever.
-  assert.equal(ALL_BOONS.length, 72);
-  assert.equal(Object.keys(BOON_BY_ID).length, 72);
+  // earned ones (roads-end, untroubled, night-walker…) resolve
+  // forever — and item 61's long ladder adds its 320.
+  assert.equal(ALL_BOONS.length, 392);
+  assert.equal(Object.keys(BOON_BY_ID).length, 392);
   for (const id of ['roads-end', 'untroubled', 'night-walker', 'trailcraft', 'fletcher', 'sowers-blessing']) {
     assert.ok(BOON_BY_ID[id], `${id} still resolves`);
   }
@@ -129,11 +130,18 @@ test('boons remapped: each class offers nine pairs up the ladder; every old boon
   assert.equal(BOON_BY_ID['star-sight'].fx.ring, 1);
 });
 
-test('the ladder: ten rungs, a steepening curve, and overflow at the top for the Tending', async (t) => {
-  // The curve, in the open: 40, 110, 200, … 1160 — 4,560 in all.
-  assert.equal(MAX_LEVEL, 10);
+test('the ladder: fifty rungs (item 61), the first nine at their Dec 31 prices, overflow at the top for the Tending', async (t) => {
+  // The curve, in the open: rungs 1–9 keep 40, 110, 200, … 1160
+  // — 4,560 to level 10, exactly as before — then each rung
+  // costs 4% more than the last: 1400 at 10, ~2,072 at 20,
+  // ~6,463 at 49; 137,594 standing in all.
+  assert.equal(MAX_LEVEL, 50);
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(xpNeed), [40, 110, 200, 310, 440, 590, 760, 950, 1160]);
   assert.equal([1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((s, l) => s + xpNeed(l), 0), 4560);
+  assert.equal(xpNeed(10), 1400);
+  assert.equal(xpNeed(20), 2072);
+  assert.equal(xpNeed(49), 6463);
+  assert.equal(Array.from({ length: 49 }, (_, i) => xpNeed(i + 1)).reduce((s, n) => s + n, 0), 137594);
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const join = async (name) => {
@@ -146,7 +154,7 @@ test('the ladder: ten rungs, a steepening curve, and overflow at the top for the
   // health stop climbing, renown keeps counting.
   const e = await join('Elder Tending');
   const ep = e.p;
-  ep.level = 10; ep.pending = 0; ep.xp = 0; ep.overflow = 0;
+  ep.level = 50; ep.pending = 0; ep.xp = 0; ep.overflow = 0;
   const hpTop = handle.internals.maxHp(ep);
   // Earn the honest way: fell a goblin on its own ground (town
   // ground is sanctuary — no fighting there, by law).
@@ -159,7 +167,7 @@ test('the ladder: ten rungs, a steepening curve, and overflow at the top for the
     await sleep(300);
   }
   assert.ok(ep.overflow > 0, 'a kill at the top accrues overflow, not levels');
-  assert.equal(ep.level, 10, 'the ladder has ended — no eleventh rung');
+  assert.equal(ep.level, 50, 'the ladder has ended — no fifty-first rung');
   assert.equal(ep.xp, 0, 'nothing banks toward a level that does not exist');
   assert.ok(ep.renown > rn0, 'renown still counts at the top');
   assert.equal(handle.internals.maxHp(ep), hpTop, 'health stops climbing too');
