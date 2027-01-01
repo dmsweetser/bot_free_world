@@ -695,13 +695,23 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
     g.fillStyle='#3a6b32';g.beginPath();g.moveTo(0,152);g.quadraticCurveTo(210,116,430,146);g.quadraticCurveTo(570,162,660,144);g.lineTo(660,190);g.lineTo(0,190);g.closePath();g.fill(); // the near green
     gTree(96,102,0.5,11);gTree(624,98,0.45,12); // far trees, small in the haze
     // wolf eyes at the dark's edge, under the far right trees
-    blob(628,112,5,'rgba(255,182,62,0.14)');blob(644,112,5,'rgba(255,182,62,0.14)');
-    blob(628,112,1.5,'#ffb63e');blob(644,112,1.5,'#ffb63e');
+    blob(614,112,5,'rgba(255,182,62,0.14)');blob(630,112,5,'rgba(255,182,62,0.14)');
+    blob(614,112,1.5,'#ffb63e');blob(630,112,1.5,'#ffb63e');
     // the river (item 25, Daniel, Jan 1, 2027): no longer a
     // vertical stripe — a ribbon on an angle, a thread at the
     // horizon and a broad reach in the foreground, passing under
     // the little bridge on its way out of the country. Sand banks
     // first, then the water, then its sparkle.
+    // Round two (item 29, Daniel, later that morning): "at a
+    // deeper angle still — it goes into the air." The old head
+    // stood at (548,84), ABOVE the far-hills ridge: the thread
+    // climbed into the sky. The river now enters from the right
+    // edge ON the ground line (652,116 — in front of the far
+    // hills, below their ridge, level with the mid country) and
+    // travels mostly ACROSS the scene, dropping only as it
+    // approaches: over the bridge at (480,139) as before, then
+    // widening away into the foreground. A river vanishes along
+    // the ground or not at all.
     const ribbon=(pts,ws)=>{const L=[],R=[];
       for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[Math.max(0,i-1)],r=pts[Math.min(pts.length-1,i+1)];
         let dx=r[0]-q[0],dy=r[1]-q[1];const m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;
@@ -710,10 +720,10 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
       for(let i=1;i<L.length;i++)g.lineTo(L[i][0],L[i][1]);
       for(let i=R.length-1;i>=0;i--)g.lineTo(R[i][0],R[i][1]);
       g.closePath();g.fill()};
-    const riverPts=[[548,84],[522,108],[480,139],[450,165],[424,192]];
-    g.fillStyle='rgba(201,177,131,0.85)';ribbon(riverPts,[7,10,14,19,25]);
-    g.fillStyle='#3d5a80';ribbon(riverPts,[3.5,6,10,15,21]);
-    for(let i=0;i<7;i++){const seg=Math.min(3,Math.floor(i*0.62)),f=i*0.62-seg,a=riverPts[seg],b=riverPts[seg+1];
+    const riverPts=[[652,116],[598,124],[536,133],[480,139],[452,162],[434,192]];
+    g.fillStyle='rgba(201,177,131,0.85)';ribbon(riverPts,[6,8,11,14,19,25]);
+    g.fillStyle='#3d5a80';ribbon(riverPts,[3,4.5,7,10,15,21]);
+    for(let i=0;i<8;i++){const s=i/7*(riverPts.length-1),seg=Math.min(riverPts.length-2,Math.floor(s)),f=s-seg,a=riverPts[seg],b=riverPts[seg+1];
       const rx=a[0]+(b[0]-a[0])*f+((i*53)%9)-4,ry=a[1]+(b[1]-a[1])*f;
       g.fillStyle=`rgba(255,255,246,${0.25+0.45*Math.abs(Math.sin(t*0.0016+i*1.7))})`;g.beginPath();g.arc(rx,ry,1.3,0,7);g.fill()}
     // the path, in two reaches, and the little bridge between
