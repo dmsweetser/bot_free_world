@@ -58,6 +58,7 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #grade{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(255,176,84,.10),rgba(0,0,0,0) 34%,rgba(10,16,48,.15))}
 #vig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(22,14,2,.48) 100%)}
+#hurt{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at 50% 50%,transparent 54%,rgba(229,57,53,.9) 100%);box-shadow:inset 0 0 64px rgba(229,57,53,.65)}
 .panelbox{background:#14220e;border:2px solid #0d1409;border-radius:10px;box-shadow:4px 4px 0 rgba(6,10,4,.35)}
 #hud{position:absolute;top:10px;left:10px;z-index:5;padding:4px 9px;pointer-events:none;font-size:12.5px;max-width:47vw;display:flex;align-items:center;gap:9px}
 #hudBtn{pointer-events:auto;font-size:15px;line-height:1;padding:2px 10px 4px;background:#14220e}
@@ -248,6 +249,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="game" hidden>
 <canvas id="cv"></canvas>
 <div id="grade"></div><div id="vig"></div>
+<div id="hurt"></div>
 <div id="hud" class="panelbox">
   <div class="hearts"><span id="heartsBg"></span><i id="heartsFg"></i></div>
   <button id="hudBtn" title="You — your standing and your pack">⋯</button>
@@ -284,7 +286,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
   <h4>How to play</h4>
   <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move · <span class="key">Space</span> strike · <span class="key">E</span> use · <span class="key">1</span>–<span class="key">3</span> the seed in hand for wild planting — or click where you want to go. On touch: left thumb steers, the round buttons strike and use.</p>
-  <p>To fight from a distance, take up a bow or a sling: striking then shoots along the way you face, as far as the weapon's range says. Bows spend arrows — keep them in your pouch (cut shafts at a coppice, gather them from fallen foes and caches); a sling's stones lie free. Bows and slings sleep in caches and on the greater beasts, and a hero with no way to shoot yet finds the caches kinder to them.</p>
+  <p>To fight from a distance, take up a bow or a sling: striking then shoots along the way you face, as far as the weapon's range says. Bows spend arrows — keep them in your pouch (cut shafts at a coppice, gather them from fallen foes and caches); a sling's stones lie free. Bows and slings sleep in caches and on the greater beasts — and the road to your first one is a road, not a lottery: while you hold no bow or sling at all, the first gear any cache gives you IS a bow or a sling. After that, caches give what they give.</p>
   <p>Claim a tilled plot with Use. The ladder climbs to level 10; every level from 2 up waits in the panel until you choose its boon — one of two gifts of your calling. The climb steepens as it rises: the top is earned over many days of living here, not an evening. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
   <p>The farther from home, the harder the country bites: beasts in the deep country stand sturdier and strike harder than their cousins near the green, and they are worth more standing when they fall.</p>
   <p>And the country provides for the company it keeps: where heroes hunt together, more beasts stir and the fallen return sooner. A kill's standing is shared in full with everyone who struck the beast or stood within the fight's reach — though what it carried falls to the one who felled it. A berry bush gives its gather to each hero in turn, resting only for the one who picked it.</p>
@@ -1198,6 +1200,7 @@ $('adclose').onclick=()=>closeBoard();
 // shown plainly, never hidden. Only the marked exclusives refuse
 // another calling's hands, and their line says whose they are.
 let myCls=null; // my own calling, learned from the state feed — the pack's "in your hands" is reckoned against it
+let lastHp=null,hurtAt=0; // item 62: the last hp the state feed showed, and when the hurt flare last sounded
 function gearName(kind,idx){return kind===0?(WCAT[idx]?WCAT[idx][0]:'gear'):(ACAT[idx]?ACAT[idx][0]:'gear')}
 function gearStats(idx){const w=WCAT[idx];if(!w)return'';
   const pace=w[3]<=300?'very quick':w[3]<=420?'quick':w[3]<=560?'steady':'slow and heavy';
@@ -1418,6 +1421,11 @@ const Snd=(()=>{
     pat(){if(ctx)noise(now(),0.07,0.05,'lowpass',420,180)},
     creak(){if(ctx)tone('sawtooth',96,58,now(),0.28,0.016,300)},
     sting(){if(!ctx)return;const t=now();[62,60,57].forEach((n,i)=>tone('triangle',mf(n),mf(n),t+i*0.22,0.5,0.05,1200))},
+    // Item 62 (Daniel, Jan 1, 2027): the alert when a hit lands on
+    // YOUR hero — a low thud and a sharp tick, louder for a harder
+    // hit. It rides the same master gain as everything else, so
+    // the menu's toggle and volume rule it exactly.
+    hurt(big){if(!ctx)return;const t=now();const peak=0.10+0.13*(big||0);tone('sine',170,48,t,0.20,peak);tone('square',920,620,t,0.07,0.028+0.03*(big||0));noise(t,0.10,0.05+0.04*(big||0),'lowpass',900,240)},
     chime(){if(!ctx)return;const t=now();[69,76,81].forEach((n,i)=>bell(n,t+i*0.13,0.05))},
   };
 })();
@@ -2031,6 +2039,21 @@ function onState(){
   const n=Math.max(1,Math.ceil(me.max/10)),hearts='♥'.repeat(n);
   $('heartsBg').textContent=hearts;
   const fg=$('heartsFg');fg.textContent=hearts;fg.style.width=clamp(me.hp/me.max*100,0,100)+'%';
+  // Item 62 (Daniel, Jan 1, 2027): a hit that lands on you is
+  // FELT — the world's edges flare red and the alert sounds. The
+  // state feed's hp is the witness: a drop since the last state
+  // is a hit taken. Hits landing in the same instant arrive as
+  // one drop and make one flare at that strength; a second drop
+  // inside 300ms only deepens a flare already burning — never a
+  // machine-gun of alerts under a pack.
+  if(lastHp!==null&&me.hp<lastHp){
+    const dmg=lastHp-me.hp,strength=Math.min(1,0.38+dmg/Math.max(1,me.max)*2.4);
+    const tNow=performance.now();
+    if(tNow-hurtAt>300){hurtAt=tNow;Snd.hurt(strength)}
+    const el=$('hurt');el.style.transition='none';el.style.opacity=strength;
+    requestAnimationFrame(()=>{el.style.transition='opacity .55s ease-out';el.style.opacity=0});
+  }
+  lastHp=me.hp;
   const home=S.hs.find(h=>h[0]===me.plot);
   const sd=me.sd||[0,0,0,0];
   const wName=me.wd>=0&&WCAT[me.wd]?WCAT[me.wd][0]:'Bare hands';

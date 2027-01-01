@@ -4670,15 +4670,22 @@ function createServer(overrides = {}) {
     if (Math.random() < 0.35 * cacheMult) {
       // A cache is one of the world's finest places: now and then
       // what sleeps in the oiled cloth is a calling's marked treasure.
-      // And a hero with no way to shoot yet finds the cloth kinder
-      // to bows and slings (Daniel's ranged round, Dec 31, 2026):
-      // the first bow should be findable, not fabled — half of
-      // such a hero's cache gear is drawn from the ranged shelf.
+      // And a hero with no way to shoot yet is GUARANTEED the road
+      // (item 63, Daniel, Jan 1, 2027): the Dec 31, 2026 "kinder
+      // shelf" — half of a bowless hero's cache gear drawn ranged —
+      // still left the first bow a lottery (about one cache in five
+      // yielded one; a hero could open five caches and hold none),
+      // and the game's most active player tested it for two days
+      // and got zero. Now: while a hero holds no ranged weapon at
+      // all, the first cache gear they open IS a ranged weapon,
+      // outright — the gear roll itself (35%) is the only luck
+      // left, and it is the same luck every cache asks of everyone.
+      // Once they can shoot, caches return to the common table.
       const hasRanged = store.gearOf(p.id).some((g) => { const d = WEAPON_BY_ID[g.def]; return d && d.ranged; });
-      const defId = Math.random() < 0.12
-        ? EXCLUSIVE_IDS[Math.floor(Math.random() * EXCLUSIVE_IDS.length)]
-        : (!hasRanged && Math.random() < 0.5)
-          ? CACHE_RANGED[Math.floor(Math.random() * CACHE_RANGED.length)]
+      const defId = !hasRanged
+        ? CACHE_RANGED[Math.floor(Math.random() * CACHE_RANGED.length)]
+        : Math.random() < 0.12
+          ? EXCLUSIVE_IDS[Math.floor(Math.random() * EXCLUSIVE_IDS.length)]
           : CACHE_GEAR[Math.floor(Math.random() * CACHE_GEAR.length)];
       store.addGear(defId, { ownerId: p.id });
       sendInv(p);
