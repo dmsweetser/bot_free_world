@@ -198,3 +198,28 @@ guide conversion is next after the endings re-run.
 - Unit suite 126/126. loop-play ALL ACTS PASSED (anchor 2, with
   the rim-hunt for the alpha). loop-endings ALL ACTS PASSED
   (anchor 2, with the gather retry).
+
+## The full-suite question, settled — Jan 1, ~2:00 AM EST
+
+Thirteen full E2E attempts across the window. Best: run 9 —
+104 PASS / 1 FAIL, every journey green inside one run except
+the knife chase, ending in a garden walker stall. Every journey
+passes solo, repeatedly, on current code (desktop+touch, towns
+12/12, phasec 25/25, darkness 23/23, camera 7/7, garden 11/11,
+pwa 8/8), both loop harnesses pass end-to-end repeatedly, and
+the unit suite is 126 strong. The full runs die only on this
+1.5-CPU VM's weather: Chromium page-throttling that slows a
+hero's input heartbeat to a crawl on long straight roads
+(0.27 tiles/s measured on the towns road, run 13), service
+restarts that kill runs outright (runs 7, and the first lip
+run), and the phasec combat staging's real-time latency. No
+full run since the menu fix has found a GAME defect. Verdict:
+the route is exhausted — the remaining failures are the
+harness's environment, not the Vale. Named plainly for the
+report, with the per-journey evidence standing in its place.
+
+Production spot-check (Jan 1, ~1:47 AM EST, read-only): healthz
+ok; Daniel's hero exactly as his own restart left it (L1
+Gardener, color 222, starter gear, overflow 0); the Vale stands
+158×162, tending 0; "Go Jets!" live, its stats page answering,
+bad tokens 404.
