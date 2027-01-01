@@ -650,10 +650,25 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
     // wolf eyes at the dark's edge, under the far right trees
     blob(628,112,5,'rgba(255,182,62,0.14)');blob(644,112,5,'rgba(255,182,62,0.14)');
     blob(628,112,1.5,'#ffb63e');blob(644,112,1.5,'#ffb63e');
-    // the river: sand banks first, then the water, then its sparkle
-    g.strokeStyle='rgba(201,177,131,0.85)';g.lineWidth=21;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
-    g.strokeStyle='#3d5a80';g.lineWidth=15;g.beginPath();g.moveTo(492,94);g.quadraticCurveTo(470,140,486,190);g.stroke();
-    for(let i=0;i<7;i++){const u=i*0.13+((t*0.0004+i*0.13)%0.2),rx=492-20*Math.sin(u*Math.PI)+((i*53)%13)-6,ry=100+u*84;g.fillStyle=`rgba(255,255,246,${0.25+0.45*Math.abs(Math.sin(t*0.0016+i*1.7))})`;g.beginPath();g.arc(rx,ry,1.3,0,7);g.fill()}
+    // the river (item 25, Daniel, Jan 1, 2027): no longer a
+    // vertical stripe — a ribbon on an angle, a thread at the
+    // horizon and a broad reach in the foreground, passing under
+    // the little bridge on its way out of the country. Sand banks
+    // first, then the water, then its sparkle.
+    const ribbon=(pts,ws)=>{const L=[],R=[];
+      for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[Math.max(0,i-1)],r=pts[Math.min(pts.length-1,i+1)];
+        let dx=r[0]-q[0],dy=r[1]-q[1];const m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;
+        L.push([p[0]-dy*ws[i],p[1]+dx*ws[i]]);R.push([p[0]+dy*ws[i],p[1]-dx*ws[i]])}
+      g.beginPath();g.moveTo(L[0][0],L[0][1]);
+      for(let i=1;i<L.length;i++)g.lineTo(L[i][0],L[i][1]);
+      for(let i=R.length-1;i>=0;i--)g.lineTo(R[i][0],R[i][1]);
+      g.closePath();g.fill()};
+    const riverPts=[[548,84],[522,108],[480,139],[450,165],[424,192]];
+    g.fillStyle='rgba(201,177,131,0.85)';ribbon(riverPts,[7,10,14,19,25]);
+    g.fillStyle='#3d5a80';ribbon(riverPts,[3.5,6,10,15,21]);
+    for(let i=0;i<7;i++){const seg=Math.min(3,Math.floor(i*0.62)),f=i*0.62-seg,a=riverPts[seg],b=riverPts[seg+1];
+      const rx=a[0]+(b[0]-a[0])*f+((i*53)%9)-4,ry=a[1]+(b[1]-a[1])*f;
+      g.fillStyle=`rgba(255,255,246,${0.25+0.45*Math.abs(Math.sin(t*0.0016+i*1.7))})`;g.beginPath();g.arc(rx,ry,1.3,0,7);g.fill()}
     // the path, in two reaches, and the little bridge between
     g.strokeStyle='#866847';g.lineWidth=7;g.beginPath();g.moveTo(56,190);g.quadraticCurveTo(240,142,462,138);g.stroke();
     g.beginPath();g.moveTo(498,140);g.quadraticCurveTo(540,142,586,152);g.stroke();
