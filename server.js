@@ -3273,6 +3273,41 @@ function createServer(overrides = {}) {
     sendInv(p);
   }
 
+  // Throwing away (Daniel, Jan 1, 2027): a pack good can be
+  // discarded from the pack — destroyed, gone for good, NOT
+  // dropped on the ground (no bundle, no spill, nothing left
+  // behind). The whole stack goes at once, and the client's
+  // two-tap arm makes the permanence plain before the deed is
+  // ever sent; the server is the authority all the same. Scope
+  // is the pack's goods — produce, seeds, cuttings, arrows,
+  // golden acorns. Gear is NOT throwable: an exclusive travels
+  // by gift through the town chest, and the rest stays earned.
+  // Nothing is logged and nothing new is stored — a row is
+  // removed, and the pack refreshes with the deed.
+  const TOSS_ITEMS = ['arrow', 'sapling', 'garden', 'flowers', 'acorn', 'berries', 'blooms', 'herbs', 'honeycomb'];
+  function tossItem(p, item, now) {
+    if (!parseCut(item) && !TOSS_ITEMS.includes(item)) {
+      return sendNote(p, 'That is not thrown away. Goods go; gear stays — an exclusive travels by gift through the town chest.');
+    }
+    if (now < p.actCdUntil) return;
+    p.actCdUntil = now + 250;
+    if (item === 'acorn') {
+      const n = store.pouchAcorns(p.id);
+      if (!n) return sendNote(p, 'No golden acorns in your pouch to throw away.');
+      store.clearPouchAcorns(p.id); // the spendable pouch empties; the lifetime count is history, not goods
+      p.pouch = 0;
+      sendNote(p, `You throw away ${n > 1 ? `all ${n} ` : ''}${itemNoun('acorn', n)} — gone for good.`);
+    } else {
+      const n = store.stackCount(p.id, item);
+      if (!n) return sendNote(p, `No ${itemNoun(item, 2)} in your pack to throw away.`);
+      store.dropStack(p.id, item);
+      p.seeds = store.seedsOf(p.id);
+      p.arrows = store.stackCount(p.id, 'arrow');
+      sendNote(p, `You throw away ${n > 1 ? `all ${n} ` : ''}${itemNoun(item, n)} — gone for good.`);
+    }
+    sendInv(p); // the pack tells the truth at once, as at the chest
+  }
+
   // Equip or put away a piece of gear. Universal gear never refuses
   // a hand — the heft law decides how well it serves (effAtk/effDef),
   // and the pack shows the effective number. Only the EXCLUSIVES
@@ -4243,6 +4278,8 @@ function createServer(overrides = {}) {
       equipItem(p, msg.id);
     } else if (msg.t === 'eat') {
       eatItem(p, String(msg.item || ''), now);
+    } else if (msg.t === 'toss') {
+      tossItem(p, String(msg.item || ''), now);
     } else if (msg.t === 'boon') {
       chooseBoon(p, Number(msg.i) || 0);
     } else if (msg.t === 'chestgivegear') {

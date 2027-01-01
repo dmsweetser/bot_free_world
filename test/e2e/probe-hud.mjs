@@ -7,7 +7,11 @@
 // 36) and the tap-away-to-close is kept (item 37). The Menu and
 // Close buttons live in the tab row, at hand from either tab.
 // The right side of the screen belongs to the world again.
-// Frames: hud-{rest,open,open-pack}-{phone,desktop}.png
+// The probe also covers throwing away (Daniel, Jan 1, 2027):
+// on the Pack tab, a good's Throw away button arms on the
+// first tap — face stating what, how many, and for good — and
+// destroys the whole stack on the second.
+// Frames: hud-{rest,open,open-pack,toss-armed}-{phone,desktop}.png
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -153,6 +157,30 @@ try {
     return btns.length;
   });
   ok(ate === true, 'pack item actions (Eat) live and wired in the Pack tab');
+
+  // ---- throw away: first tap arms, second tap destroys ----
+  const armState = await P.page.evaluate(() => {
+    const b = document.querySelector('[data-toss="berries"]');
+    return b ? { face: b.dataset.confirm, arrows: document.querySelector('[data-toss="arrow"]')?.dataset.confirm || null } : null;
+  });
+  ok(!!armState, 'throw-away rides the berries row in the Pack tab');
+  ok(armState && /Throw away all 40 arrows — for good\?/.test(armState.arrows || ''), 'the arrows confirm names the whole stack and its end');
+  await P.page.tap('[data-toss="berries"]');
+  await sleep(300);
+  const armed = await P.page.evaluate(() => {
+    const b = document.querySelector('[data-toss="berries"]');
+    return b ? { armed: b.classList.contains('armed'), text: b.textContent, still: (typeof INV !== 'undefined' && INV && INV.stack.berries) } : null;
+  });
+  ok(armed && armed.armed && /Throw away all 14 baskets of berries — for good\?/.test(armed.text), 'first tap arms the button — its face states what, how many, and for good');
+  ok(armed && armed.still === 14, 'an armed tap destroys nothing yet');
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-toss-armed-phone.png' });
+  await P.page.tap('[data-toss="berries"]');
+  await P.page.waitForFunction(() => typeof INV !== 'undefined' && INV && INV.stack.berries === 0, null, { timeout: 5000 });
+  const tossed = await P.page.evaluate(() => ({
+    btnGone: !document.querySelector('[data-toss="berries"]'),
+    rowZero: (document.getElementById('invBox').textContent.match(/Baskets of berries ×0/) || []).length === 1,
+  }));
+  ok(tossed.btnGone && tossed.rowZero, 'second tap destroys the whole stack — the pack tells the truth at once');
 
   // ---- Close rides the tab row: it works from the Pack tab ----
   await P.page.tap('#hudX');

@@ -192,6 +192,7 @@ body.touch #heroCard{bottom:calc(env(safe-area-inset-bottom) + 224px)}
 #hcMeta{font-size:12.5px;color:#6d5c33;margin:1px 0 8px}
 #hcFlag{background:#fff7df;border:1.5px solid #8a6d2f;color:#5b4512;border-radius:9px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer}
 #hcFlag.armed{background:#a33327;border-color:#5f1a10;color:#ffe9d9}
+.tossBtn.armed{background:#a33327;border-color:#5f1a10;color:#ffe9d9}
 #hcFlag:disabled{opacity:.65;cursor:default}
 #hcClose{background:none;border:none;color:#6d5c33;font-size:12.5px;text-decoration:underline;cursor:pointer;margin-top:5px;padding:2px 6px}
 #deathCard{border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
@@ -1385,19 +1386,54 @@ function refreshHeal(){
   b.style.display='flex';
   b.innerHTML='<img class="ic" alt="" src="'+iconURL(pick[0])+'">Eat '+pick[1]+' +'+pick[2];
 }
+// Throwing away (Daniel, Jan 1, 2027): every pack good carries
+// a Throw away button where the item's other actions live. The
+// deed is forever — the whole stack, destroyed, nothing dropped
+// — so the button arms first: its face becomes the whole truth
+// (what, how many, for good), and only a second tap sends it.
+// Gear carries no such button: gear is not thrown away — an
+// exclusive travels by gift through the town chest.
+const TOSS_NOUN={arrow:['arrow','arrows'],acorn:['golden acorn','golden acorns'],sapling:['acorn (sapling seed)','acorns (sapling seed)'],garden:['garden seed','garden seeds'],flowers:['flower seed','flower seeds'],blooms:['cut blooms','cut blooms'],berries:['basket of berries','baskets of berries'],herbs:['herb bundle','herb bundles'],honeycomb:['honeycomb','honeycomb']};
+let tossArmKey=null,tossArmUntil=0,tossArmTimer=null;
+function tossBtn(key,n,noun){
+  if(!n||n<1)return'';
+  const nm=noun||TOSS_NOUN[key]||[key,key];
+  const face=n>1?`Throw away all ${n} ${nm[1]} — for good?`:`Throw away the ${nm[0]} — for good?`;
+  const armed=tossArmKey===key&&Date.now()<tossArmUntil;
+  return`<button class="tossBtn${armed?' armed':''}" data-toss="${key}" data-confirm="${face}">${armed?face:'Throw away'}</button>`;
+}
+function armOrToss(b){
+  const key=b.dataset.toss;
+  if(tossArmKey===key&&Date.now()<tossArmUntil){
+    tossArmKey=null;if(tossArmTimer)clearTimeout(tossArmTimer);
+    send({t:'toss',item:key});
+    return;
+  }
+  tossArmKey=key;tossArmUntil=Date.now()+4500;
+  document.querySelectorAll('#invBox .tossBtn').forEach(x=>{
+    const on=x===b;
+    x.classList.toggle('armed',on);
+    x.textContent=on?x.dataset.confirm:'Throw away';
+  });
+  if(tossArmTimer)clearTimeout(tossArmTimer);
+  tossArmTimer=setTimeout(()=>{
+    tossArmKey=null;
+    document.querySelectorAll('#invBox .tossBtn.armed').forEach(x=>{x.classList.remove('armed');x.textContent='Throw away'});
+  },4600);
+}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
   const ic=(k)=>`<img class="ics" src="${iconURL(k)}" alt="">`;
-  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0} — plant one to grow a golden oak, a landmark for good, or leave it in the chest as a gift; it is never money<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
+  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0}${tossBtn('arrow',st.arrow||0)} · ${ic('acorn')} Golden acorns ×${st.acorn||0}${tossBtn('acorn',st.acorn||0)} — plant one to grow a golden oak, a landmark for good, or leave it in the chest as a gift; it is never money<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>${tossBtn(k,st[k]||0)}`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving${tossBtn('blooms',st.blooms||0)}</div>`+
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const c of (INV.cuts||[])){
-    h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it where you stand — the planting chooser offers it, in the garden and in the wild — or give it at the town chest</span></span></div>`;
+    h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it where you stand — the planting chooser offers it, in the garden and in the wild — or give it at the town chest</span></span><span class="cb">${tossBtn(c.key,c.n,[escHtml(c.name),escHtml(c.name)+'s'])}</span></div>`;
   }
   for(const[item,nm,heal]of[['berries','Baskets of berries',4],['herbs','Herb bundles',12],['honeycomb','Honeycomb',8]]){
     const n=st[item]||0;
     h+=`<div class="crow"><span><img class="ic" src="${iconURL(item)}" alt=""> ${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health${item==='berries'?' · or plant one on a plot square — a berry grows a blueberry bush':''}</span></span>`+
-       (n>0?`<span class="cb"><button class="eatBtn" data-eat="${item}">Eat · +${heal}</button></span>`:'')+`</div>`;
+       (n>0?`<span class="cb"><button class="eatBtn" data-eat="${item}">Eat · +${heal}</button>${tossBtn(item,n)}</span>`:'')+`</div>`;
   }
   // Gear sorts itself by what it does IN YOUR HANDS (Daniel, Dec
   // 31, 2026): weapons first, then armor, best effective number
@@ -1421,6 +1457,7 @@ function renderInv(){
 
   box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
+  box.querySelectorAll('[data-toss]').forEach(b=>b.onclick=()=>armOrToss(b));
   if(S&&S.me&&S.me.hp<S.me.max){const eb=box.querySelector('.eatBtn');if(eb)Hints.fire('eat',eb)} // first hurt with food aboard: the Eat option carries the eye (item 32)
   box.querySelectorAll('[data-det]').forEach(s=>s.onclick=()=>{const d=$('det'+s.dataset.det);if(d)d.style.display=d.style.display==='none'?'block':'none'});
   refreshHeal(); // the pouch changed — the Heal button above Strike re-reads it (item 45)
