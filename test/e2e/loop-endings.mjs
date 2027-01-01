@@ -53,31 +53,38 @@ async function registerAndEnter(page, name, cls) {
   await page.waitForFunction(() => typeof myPos !== 'undefined' && myPos !== null && typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
 }
 async function planPath(page, tx, ty) {
-  // Eight directions, not four: the hero moves continuously and
-  // slips through diagonal corners between trees (the server checks
-  // his center tile), so a 4-dir map seals pockets he can plainly
-  // stand in — a run's hero gathered in such a pocket east of town
-  // and every plan home read "no route" (Dec 31 loop, run 7).
+  // Two passes. Four directions first — roads and open ground, the
+  // routes a player reads — because an all-diagonal map shortcuts
+  // through dense forest, where the circle-collision walker crawls
+  // (the towns road-walk lost 150 s in a tree maze west of Miller's
+  // Hollow). Eight directions only as the fallback: the hero moves
+  // continuously and slips diagonal corners between trees, so a
+  // pocket a 4-dir map calls sealed can still be stood in and left
+  // (run 7's gathered hero, Dec 31 loop).
   return page.evaluate(([gx, gy]) => {
     const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
     const SOLID_OBJ = new Set(OBJL.filter((o) => o[0] !== 8 && o[0] !== 9).map((o) => o[1] + ',' + o[2])); // bundles (8) and lanterns (9) are stood among, never solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
-    const prev = new Map([[key(sx, sy), null]]);
-    const q = [[sx, sy]];
-    while (q.length) {
-      const [x, y] = q.shift();
-      if (x === gx && y === gy) break;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const nx = x + dx, ny = y + dy, k = key(nx, ny);
-        if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+    const bfs = (DIRS) => {
+      const prev = new Map([[key(sx, sy), null]]);
+      const q = [[sx, sy]];
+      while (q.length) {
+        const [x, y] = q.shift();
+        if (x === gx && y === gy) break;
+        for (const [dx, dy] of DIRS) {
+          const nx = x + dx, ny = y + dy, k = key(nx, ny);
+          if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+        }
       }
-    }
-    if (!prev.has(key(gx, gy))) return null;
-    const path = [];
-    let cur = [gx, gy];
-    while (cur) { path.push({ x: cur[0] + 0.5, y: cur[1] + 0.5 }); cur = prev.get(key(cur[0], cur[1])); }
-    return path.reverse();
+      if (!prev.has(key(gx, gy))) return null;
+      const path = [];
+      let cur = [gx, gy];
+      while (cur) { path.push({ x: cur[0] + 0.5, y: cur[1] + 0.5 }); cur = prev.get(key(cur[0], cur[1])); }
+      return path.reverse();
+    };
+    return bfs([[1, 0], [-1, 0], [0, 1], [0, -1]])
+      || bfs([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]);
   }, [Math.floor(tx), Math.floor(ty)]);
 }
 async function walkTo(page, tx, ty, timeout = 60000) {

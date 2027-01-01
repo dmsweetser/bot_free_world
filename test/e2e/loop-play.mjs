@@ -98,21 +98,29 @@ async function planPath(page, tx, ty) {
     const SOLID_OBJ = new Set(OBJL.filter((o) => o[0] !== 8 && o[0] !== 9).map((o) => o[1] + ',' + o[2])); // bundles (8) and lanterns (9) are stood among, never solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
-    const prev = new Map([[key(sx, sy), null]]);
-    const q = [[sx, sy]];
-    while (q.length) {
-      const [x, y] = q.shift();
-      if (x === gx && y === gy) break;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const nx = x + dx, ny = y + dy, k = key(nx, ny);
-        if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+    // Two passes: four directions first (roads and open ground —
+    // an all-diagonal map shortcuts through dense forest, where
+    // the circle-collision walker crawls), eight only as the
+    // fallback for pockets a hero can slip into diagonally.
+    const bfs = (DIRS) => {
+      const prev = new Map([[key(sx, sy), null]]);
+      const q = [[sx, sy]];
+      while (q.length) {
+        const [x, y] = q.shift();
+        if (x === gx && y === gy) break;
+        for (const [dx, dy] of DIRS) {
+          const nx = x + dx, ny = y + dy, k = key(nx, ny);
+          if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+        }
       }
-    }
-    if (!prev.has(key(gx, gy))) return null;
-    const path = [];
-    let cur = [gx, gy];
-    while (cur) { path.push({ x: cur[0] + 0.5, y: cur[1] + 0.5 }); cur = prev.get(key(cur[0], cur[1])); }
-    return path.reverse();
+      if (!prev.has(key(gx, gy))) return null;
+      const path = [];
+      let cur = [gx, gy];
+      while (cur) { path.push({ x: cur[0] + 0.5, y: cur[1] + 0.5 }); cur = prev.get(key(cur[0], cur[1])); }
+      return path.reverse();
+    };
+    return bfs([[1, 0], [-1, 0], [0, 1], [0, -1]])
+      || bfs([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]);
   }, [Math.floor(tx), Math.floor(ty)]);
 }
 async function dismissDeath(page) {

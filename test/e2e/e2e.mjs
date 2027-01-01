@@ -142,21 +142,29 @@ async function planPath(page, tx, ty) {
     const SOLID_OBJ = new Set(OBJL.filter((o) => o[0] !== 8 && o[0] !== 9).map((o) => o[1] + ',' + o[2])); // bundles (8) and lanterns (9) are stood among, never solid // chests & notables stand solid
     const sx = Math.floor(myPos.x), sy = Math.floor(myPos.y);
     const key = (x, y) => x + ',' + y;
-    const prev = new Map([[key(sx, sy), null]]);
-    const q = [[sx, sy]];
-    while (q.length) {
-      const [x, y] = q.shift();
-      if (x === gx && y === gy) break;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const nx = x + dx, ny = y + dy, k = key(nx, ny);
-        if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+    // Two passes: four directions first (roads and open ground —
+    // an all-diagonal map shortcuts through dense forest, where
+    // the circle-collision walker crawls), eight only as the
+    // fallback for pockets a hero can slip into diagonally.
+    const bfs = (DIRS) => {
+      const prev = new Map([[key(sx, sy), null]]);
+      const q = [[sx, sy]];
+      while (q.length) {
+        const [x, y] = q.shift();
+        if (x === gx && y === gy) break;
+        for (const [dx, dy] of DIRS) {
+          const nx = x + dx, ny = y + dy, k = key(nx, ny);
+          if (!prev.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && !SOLID_OBJ.has(k) && FLOOR.has(grid[ny * MW + nx])) { prev.set(k, [x, y]); q.push([nx, ny]); }
+        }
       }
-    }
-    if (!prev.has(key(gx, gy))) return null;
-    const path = [];
-    let cur = [gx, gy];
-    while (cur) { path.push({ x: cur[0] + 0.5, y: cur[1] + 0.5 }); cur = prev.get(key(cur[0], cur[1])); }
-    return path.reverse();
+      if (!prev.has(key(gx, gy))) return null;
+      const path = [];
+      let cur = [gx, gy];
+      while (cur) { path.push({ x: cur[0] + 0.5, y: cur[1] + 0.5 }); cur = prev.get(key(cur[0], cur[1])); }
+      return path.reverse();
+    };
+    return bfs([[1, 0], [-1, 0], [0, 1], [0, -1]])
+      || bfs([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]);
   }, [Math.floor(tx), Math.floor(ty)]);
 }
 
@@ -272,6 +280,7 @@ const joyCenter = (page) => page.evaluate(() => {
 // way a player reading the world would choose it.
 const forageStand = (page, ch, range, skip) => page.evaluate(([want, rng, skipKey]) => {
   const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]; // a search may range diagonally; the walk itself plans its own route
   const start = [Math.floor(myPos.x), Math.floor(myPos.y)];
   const seen = new Set([start.join(',')]);
   const q = [start];
@@ -281,7 +290,7 @@ const forageStand = (page, ch, range, skip) => page.evaluate(([want, rng, skipKe
       if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
       if (grid[ty * MW + tx] === want && (tx + ',' + ty) !== skipKey && Math.hypot(tx - x, ty - y) <= rng - 0.55) return { x: x + 0.5, y: y + 0.5, bx: tx, by: ty };
     }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
       if (!seen.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && FLOOR.has(grid[ny * MW + nx])) { seen.add(k); q.push([nx, ny]); }
     }
@@ -504,11 +513,11 @@ async function townsJourney(browser) {
       ok(!!stand, 'towns: a berry bush grows in the new town');
       if (!stand) break;
       skip = stand.bx + ',' + stand.by;
-      await walkTo(page, stand.x, stand.y, 45000);
       try {
+        await walkTo(page, stand.x, stand.y, 45000);
         await waitPrompt(page, 'Gather garden seeds', 3500);
         gathered = true;
-      } catch { /* shadowed stand — try the next bush */ }
+      } catch { /* shadowed or unreachable stand — try the next bush */ }
     }
     if (!gathered) throw new Error('towns: no bush would offer its fruit; last prompt: ' + (await promptText(page)));
     await page.keyboard.press('KeyE');
@@ -585,7 +594,7 @@ async function townsJourney(browser) {
     }
     walking = false;
     await sampler.catch(() => {});
-    ok(samples.some((x) => x > 64 && x < 88), 'towns: the road crossed the wilds strip on foot');
+    ok(samples.some((x) => x > 120 && x < 190), 'towns: the road crossed the wilds strip on foot');
     ok(roadShot, 'towns: screenshot taken on the road');
     await page.waitForFunction(() => S.me.tn === 'The Vale', null, { timeout: 10000 });
     ok(true, 'towns: the HUD names the Vale on arrival');
@@ -748,6 +757,7 @@ async function phaseCJourney(browser) {
     // wants shafts (not acorns) would choose.
     const stand = await pageR.evaluate(() => {
       const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
+      const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
       const SRC = new Set(['O', 'b', 'w', 'y']);
       const nodes = [];
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (SRC.has(grid[y * MW + x])) nodes.push([x, y, grid[y * MW + x]]);
@@ -761,7 +771,7 @@ async function phaseCJourney(browser) {
           if (ch !== 'y' || !clean([nx, ny])) continue;
           if (Math.abs(nx - x) + Math.abs(ny - y) === 1) return { x: x + 0.5, y: y + 0.5 };
         }
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        for (const [dx, dy] of DIRS) {
           const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
           if (!seen.has(k) && nx >= 0 && ny >= 0 && nx < MW && ny < MH && FLOOR.has(grid[ny * MW + nx])) { seen.add(k); q.push([nx, ny]); }
         }
@@ -1117,14 +1127,21 @@ async function darknessJourney(browser) {
     // Hunt from the lair, deep in the zone — fights at the zone's
     // south edge can end on a homestead's apron, and aprons are lit
     // by rule and take no stamp.
+    // The straight line from the Stone to the Warrens crosses the
+    // Troll's Hill country, where Marches goblins body-block a
+    // level-1 walker faster than his swats can clear them — a
+    // doubled world made that crossing a siege (Dec 31 loop). Go
+    // the way a careful player would: west of the Hill first, up
+    // the quiet column, then east along the north edge.
+    await walkTo(w.page, 100.5, 40.5, 90000).catch(() => {});
     let lairApproach = await darkStand(w.page, 129, 9);
-    try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000); }
+    try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000); }
     catch {
       // Wedged on the Warrens' rough north edge — come at the zone
       // from its west side instead, as a player who met a thicket
       // would.
       lairApproach = await darkStand(w.page, 123, 9);
-      await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 60000);
+      await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000);
     }
     const rn0 = await w.page.evaluate(() => S.me.rn);
     let killTile = null;
@@ -1475,7 +1492,7 @@ async function gardenJourney(browser) {
     });
     await registerAndEnter(page, 'E2E Gardener', 'gardener', BASE6);
     // Claim the plot south of the green, as the desktop journey does.
-    await walkTo(page, 83.5, 92.5);
+    await walkTo(page, 80.5, 93.5);
     await waitPrompt(page, 'Claim this plot');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
@@ -1507,7 +1524,7 @@ async function gardenJourney(browser) {
     await page.waitForFunction(() => S.me.sd[1] >= 1, null, { timeout: 8000 });
     ok(true, 'garden: foraged garden seeds for the plot');
     // Home again: plant a garden row on a chosen square of the plot.
-    await walkTo(page, 83.5, 92.5, 40000); // home again: the plot claimed above, at the doubled Vale's measure
+    await walkTo(page, 80.5, 93.5, 40000); // home again: the plot claimed above, at the doubled Vale's measure
     await page.click('#seeds button[data-s="garden"]');
     await page.waitForFunction(() => {
       const tx = document.getElementById('promptTxt').textContent;
@@ -1724,7 +1741,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Walker', 'wayfarer');
         ok(true, 'desktop: registered through the real passkey ceremony and entered');
         await page.screenshot({ path: path.join(shots, 'world-desktop.png') });
-        await walkTo(page, 83.5, 92.5); // a tilled plot south-east of the green (doubled Vale: x81-85, y91-94)
+        await walkTo(page, 80.5, 93.5); // a tilled plot south of the green (doubled Vale plot 0: x78-82, y91-94)
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'desktop: walked to a plot; prompt promises "Claim this plot"');
         await page.keyboard.press('KeyE');
@@ -1747,7 +1764,7 @@ async function main() {
         await page.keyboard.press('KeyE');
         await page.waitForFunction(() => (S.me.sd || [0])[0] >= 1, null, { timeout: 8000 });
         ok(true, 'desktop: foraged an acorn from beneath the oak — the pouch now holds a seed');
-        await walkTo(page, 83.5, 92.5, 40000); // home again: the plot claimed above, at the doubled Vale's measure
+        await walkTo(page, 80.5, 93.5, 40000); // home again: the plot claimed above, at the doubled Vale's measure
         await page.waitForFunction(() => {
           const tx = document.getElementById('promptTxt').textContent;
           return tx.includes('Plant') && !tx.includes('needs');
@@ -1816,7 +1833,7 @@ async function main() {
         // Steer by joystick to a plot, claim it with the Interact button.
         // (Plot 2 — the desktop journey already claimed plot 4; the
         // journeys share one world, like real neighbors would.)
-        await joyWalkTo(page, cdp, 92.5, 95.5); // the plot east of the pond (doubled Vale: x90-94, y94-97)
+        await joyWalkTo(page, cdp, 89.5, 93.5); // the plot east of the pond (doubled Vale plot 5: x87-91, y91-94)
         await waitPrompt(page, 'Claim this plot');
         ok(true, 'touch 390: joystick-steered to a plot; prompt shows');
         await page.tap('#btnAct');
@@ -1845,7 +1862,7 @@ async function main() {
         await registerAndEnter(page, 'E2E Small', 'warden');
         const joyBox360 = await page.locator('#joy').boundingBox();
         ok(joyBox360 && joyBox360.x >= 0 && joyBox360.x + joyBox360.width <= 361, 'touch 360: the always-visible joystick fits the narrow viewport');
-        await joyWalkTo(page, cdp, 77.5, 92.5); // plot 3 — the earlier journeys took their own (doubled Vale: x75-79, y91-94)
+        await joyWalkTo(page, cdp, 74.5, 93.5); // plot 3 — the earlier journeys took their own (doubled Vale plot 1: x72-76, y91-94)
         await waitPrompt(page, 'Claim this plot');
         const pBox = await page.locator('#prompt').boundingBox();
         ok(pBox && pBox.x >= 0 && pBox.x + pBox.width <= 361, 'touch 360: prompt bar fits the narrow viewport');
