@@ -932,7 +932,12 @@ async function phaseCJourney(browser) {
       }
       return false;
     }, [...blood.entries()]).catch(() => false);
-    for (let round = 0; round < 4 && !landed; round++) {
+    // Six rounds, not four: the doubled Warrens give a fleeing,
+    // arrow-wounded goblin twice the room to run, and on a busy
+    // machine each chase step pays evaluate latency against its
+    // 3.2-speed flight (the check failed four straight runs on
+    // the chase alone, with melee proven everywhere else).
+    for (let round = 0; round < 6 && !landed; round++) {
       const gob2 = await pageR.evaluate(() => {
         let best = null;
         for (const m of S.ms) {
@@ -948,7 +953,7 @@ async function phaseCJourney(browser) {
       const engaged = await pageR.evaluate((idx) => { const m = S.ms.find((q) => q[0] === idx); return m ? { idx: m[0], hp: m[4] } : null; }, gob2.idx).catch(() => null);
       if (!engaged) continue;
       if (!blood.has(engaged.idx)) blood.set(engaged.idx, engaged.hp);
-      for (let step = 0; step < 10 && !landed; step++) {
+      for (let step = 0; step < 14 && !landed; step++) {
         if (await bloodCheck()) { landed = true; break; }
         const aim = await pageR.evaluate((idx) => {
           const m = S.ms.find((q) => q[0] === idx);
@@ -1144,7 +1149,7 @@ async function darknessJourney(browser) {
     await w.page.screenshot({ path: path.join(shots, 'dark-remembered.png') });
 
     // ---- the Stone of the Promise ----
-    await walkToObj(w.page, 'The Stone of the Promise', 90000);
+    await walkToObj(w.page, 'The Stone of the Promise', 180000); // the street walk west-to-east is the suite's longest straight road; throttled pages crawl it (run 12)
     await waitPrompt(w.page, 'Read the Stone of the Promise');
     ok(true, 'darkness: the prompt at the Stone offers only reading');
     await w.page.screenshot({ path: path.join(shots, 'dark-stone.png') });
