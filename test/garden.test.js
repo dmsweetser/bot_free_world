@@ -376,6 +376,34 @@ test('fruitfulness: thriving plants yield produce; a brightened row yields doubl
   a.conn.ws.close();
 });
 
+test('the pack tells the truth at once: a chest give and take refresh the inv feed', async (t) => {
+  // Found in the play loop (Jan 1, 2027): chestGive/chestTake never
+  // called sendInv, so produce — which lives only in the inv feed —
+  // stayed in the pack's telling after it was given, and a taken
+  // basket never appeared. Seeds hid the gap (their counts also
+  // ride the state feed); the gear path already refreshed. This
+  // test sits in a quiet world — no plantings, no yields — so no
+  // unrelated inv push can mask a missing one.
+  const { handle, base, wsBase } = await startTestServer({});
+  t.after(() => handle.close());
+  const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Ada');
+  const st = handle.store;
+  st.addStack(a.p.id, 'berries', 2);
+  const town = handle.internals.world.towns[0];
+  Object.assign(a.p, { x: town.chest_x + 0.5, y: town.chest_y + 0.5 });
+  await sleep(300);
+  const lastInv = () => { const inv = a.conn.msgs.filter((m) => m.t === 'inv').pop(); return inv && inv.stack; };
+  send(a.conn, { t: 'chestgive', item: 'berries' });
+  await waitFor(() => st.chestCount(1, 'berries') === 1);
+  await sleep(400);
+  assert.equal(lastInv() && lastInv().berries, 1, 'after the give, the pack feed shows one basket, not two');
+  send(a.conn, { t: 'chesttake', item: 'berries' });
+  await waitFor(() => st.chestCount(1, 'berries') === 0);
+  await sleep(400);
+  assert.equal(lastInv() && lastInv().berries, 2, 'after the take, the pack feed shows the basket home again');
+  a.conn.ws.close();
+});
+
 test('the full larder: rows sometimes yield herb bundles, flower beds sometimes honeycomb; both gift at the chest', async (t) => {
   const { handle, base, wsBase } = await startTestServer({ growMs: 1000, produceMs: 250, darkTickMs: 50 });
   t.after(() => handle.close());

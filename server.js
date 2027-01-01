@@ -4257,6 +4257,7 @@ function createServer(overrides = {}) {
     store.chestLedgerAdd(town.id, p.id, p.name, item, 1, 'gave', Date.now());
     chestStanding(p);
     sendNote(p, `You leave ${itemNoun(item, 1)} in ${town.name}’s chest, for whoever needs it.`);
+    sendInv(p); // the pack must tell the truth at once — produce lives only in the inv feed (the gear path already refreshes; seeds rode the state feed and hid the gap)
     sendChest(p, town);
   }
 
@@ -4274,6 +4275,7 @@ function createServer(overrides = {}) {
     }
     store.chestLedgerAdd(town.id, p.id, p.name, item, 1, 'took', Date.now());
     sendNote(p, `You take ${itemNoun(item, 1)} from ${town.name}’s chest. Take what you need; leave what you can.`);
+    sendInv(p); // as in chestGive: the pack refreshes with the deed, not at some later push
     sendChest(p, town);
   }
 
