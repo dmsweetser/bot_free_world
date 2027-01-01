@@ -500,6 +500,25 @@ function pickVariety(kind, region, seed) {
   return pool[vHash(kind + ':' + region + ':' + seed) % pool.length];
 }
 const plantingDisplay = (pl) => varietyDisplay(pl.type, pl.variety) || PLANT_NAME[pl.type] || pl.type;
+
+// Item 48, stage B: cuttings — a named sort that travels. A
+// grown planting's final harvest leaves one cutting of its own
+// variety; a cutting rides the pouch as its own stack
+// ('cut:garden:17'), flows through the community chest like any
+// plant goods (GEAR law untouched — exclusives only, as ever),
+// and plants as its sort wherever it lands. Nothing ex nihilo:
+// cuttings are born only at a harvest, or received as a gift.
+const CUT_RE = /^cut:(sapling|garden|flowers):(\d+)$/;
+const parseCut = (item) => {
+  const m = CUT_RE.exec(item || '');
+  if (!m) return null;
+  const v = Number(m[2]);
+  if (!VARIETY[m[1]] || v < 0 || v >= varietyCount(m[1])) return null;
+  return { kind: m[1], v };
+};
+const cutItem = (kind, v) => `cut:${kind}:${v}`;
+const cutName = (kind, v) => `${varietyDisplay(kind, v)} cutting`;
+const cutNameOf = (item) => { const c = parseCut(item); return c ? cutName(c.kind, c.v) : item; };
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
 const MAX_PLANTS_PER_PLOT = 12;
 const PROJECT = { key: 'barn', goal: 30 }; // "Raise the harvest barn"
@@ -2574,6 +2593,7 @@ function createServer(overrides = {}) {
         berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
         herbs: store.stackCount(p.id, 'herbs'), honeycomb: store.stackCount(p.id, 'honeycomb'),
       },
+      cuts: store.stacksLike(p.id, 'cut:').map((r) => ({ key: r.item, name: cutNameOf(r.item), n: r.qty, from: r.gift_from || null })),
     }));
   }
 
@@ -4121,8 +4141,9 @@ function createServer(overrides = {}) {
   function plantOnPlot(p, plotId, x, y, item, now, forced = null) {
     const plantType = PLANT_FROM[item];
     if (!plantType) return;
-    if (!store.takeSeed(p.id, item)) {
-      return sendNote(p, `No ${SEED_NOUN[item][1]} in your pouch. ${SEED_WHERE[item]} Nothing grows from nothing.`);
+    if (!(forced && forced.prepaid) && !store.takeSeed(p.id, item)) {
+      sendNote(p, `No ${SEED_NOUN[item][1]} in your pouch. ${SEED_WHERE[item]} Nothing grows from nothing.`);
+      return 'noted'; // the refusal has spoken for itself
     }
     p.seeds = store.seedsOf(p.id);
     const row = store.addPlanting(plotId, x, y, plantType, now);
@@ -4141,7 +4162,8 @@ function createServer(overrides = {}) {
       store.setPlantingVariety(row.id, pickVariety(plantType, plot ? 'town' + plot.town_id : 'open', row.id));
     }
     awardStanding(p, 10, now);
-    return sendNote(p, 'Planted. It grows while it has water — tend it, and it will grow on real days, even while you are gone.');
+    sendNote(p, 'Planted. It grows while it has water — tend it, and it will grow on real days, even while you are gone.');
+    return 'ok';
   }
 
   // -- the full-screen garden view's deeds ------------------------------
@@ -4194,6 +4216,10 @@ function createServer(overrides = {}) {
         // (item 23, Daniel, Jan 1, 2027). Berries ride too: they
         // are plantable since item 31 (a berry grows a berry row).
         seeds: { ...store.seedsOf(p.id), berries: store.stackCount(p.id, 'berries') },
+        // Item 48, stage B: cuttings in the pouch, for the
+        // chooser — each names its sort and, when it came as a
+        // gift, its giver.
+        cuts: store.stacksLike(p.id, 'cut:').map((r) => ({ key: r.item, name: cutNameOf(r.item), n: r.qty, from: r.gift_from || null })),
         // The two drinks, in hours, so the sheet can say honestly
         // what a watering would add (item 43): a deep drink by
         // hand REPLACES the square's drink with this span; the
@@ -4221,7 +4247,16 @@ function createServer(overrides = {}) {
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Planting is the keeper’s own work — this plot is not yours to plant.');
     if (store.plantingAt(g.x, g.y)) return sendNote(p, 'Something already grows in that square.');
     if (store.countPlantings(g.plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This garden is full — a garden holds twelve plantings, no more.');
-    if (!PLANT_FROM[msg.seed]) return;
+    const cut = parseCut(msg.seed);
+    if (!PLANT_FROM[msg.seed] && !cut) return;
+    if (cut) {
+      // A cutting: spend the stack, keep the giver's name for
+      // the planting, and plant the sort it carries — the one
+      // road by which a sort crosses to soil that lacks it.
+      const from = store.stackGiftFrom(p.id, msg.seed);
+      if (!store.takeSeed(p.id, msg.seed)) return sendNote(p, 'You hold no such cutting to plant.');
+      return plantOnPlot(p, g.plotId, g.x, g.y, cut.kind, now, { kind: cut.kind, v: cut.v, from, prepaid: true });
+    }
     // A deed refused must say so (item 34): holding none of the
     // picked kind is the one refusal plantOnPlot itself is silent on.
     if (!plantOnPlot(p, g.plotId, g.x, g.y, msg.seed, now)) {
@@ -4320,6 +4355,9 @@ function createServer(overrides = {}) {
         if (c.blooms > 0) store.addStack(p.id, 'blooms', c.blooms);
         if (c.herbs > 0) store.addStack(p.id, 'herbs', c.herbs);
         if (c.honeycomb > 0) store.addStack(p.id, 'honeycomb', c.honeycomb);
+        if (c.cuts) for (const [item, n] of Object.entries(c.cuts)) {
+          if (n > 0 && parseCut(item)) { store.addStack(p.id, item, n); store.setStackGiftFrom(p.id, item, (c.cutFrom || {})[item] || null); }
+        }
         if (c.acorns > 0) p.pouch = store.addPouchAcorns(p.id, c.acorns);
         p.seeds = store.seedsOf(p.id);
         store.removeBundle(b.id);
@@ -4368,12 +4406,26 @@ function createServer(overrides = {}) {
 
   function harvest(p, planting, now) {
     const y = HARVEST[planting.type] || HARVEST.garden;
+    const grown = stageOf(planting, now) >= 2;
+    const variety = planting.variety;
     store.removePlanting(planting.id);
     let row = null;
     for (let i = 0; i < y.acorns; i++) row = store.gatherAcorn(p.id);
     if (row) p.pouch = row.acorn_pouch ?? row.acorns;
     awardStanding(p, y.standing, now);
-    sendNote(p, y.acorns > 0 ? `Harvested, and gathered ${y.acorns} golden acorns for the storehouse.` : 'Harvested. Some yield is measured in standing, not acorns.');
+    // Item 48, stage B: a grown plant, harvested for good,
+    // leaves a cutting of its own sort — seed-saving, the
+    // harvest's gift. Plant it, and the sort lives on; leave it
+    // in the chest, and it may live on in a friend's garden.
+    let cutClause = '';
+    if (grown && variety != null && VARIETY[planting.type]) {
+      const item = cutItem(planting.type, variety);
+      store.addStack(p.id, item, 1);
+      store.setStackGiftFrom(p.id, item, null); // my own cutting — no giver to name
+      cutClause = ` It leaves you a ${cutName(planting.type, variety)} — plant it, or leave it in the chest for a friend.`;
+      sendInv(p);
+    }
+    sendNote(p, (y.acorns > 0 ? `Harvested, and gathered ${y.acorns} golden acorns for the storehouse.` : 'Harvested. Some yield is measured in standing, not acorns.') + cutClause);
   }
 
   // -- the community chest -----------------------------------------------------
@@ -4382,7 +4434,9 @@ function createServer(overrides = {}) {
   // earns a whisper of standing (daily-capped); taking earns nothing
   // and can never exceed what the chest actually holds.
   const CHEST_ITEMS = ['sapling', 'garden', 'flowers', 'acorn', 'berries', 'blooms', 'herbs', 'honeycomb'];
-  const itemNoun = (item, n) => (item === 'acorn'
+  const itemNoun = (item, n) => (item.startsWith('cut:')
+    ? cutNameOf(item) + (n === 1 ? '' : 's')
+    : item === 'acorn'
     ? (n === 1 ? 'golden acorn' : 'golden acorns')
     : item === 'berries'
       ? (n === 1 ? 'basket of berries' : 'baskets of berries')
@@ -4408,8 +4462,9 @@ function createServer(overrides = {}) {
     if (!town || p.ws.readyState !== 1) return;
     const ledger = store.chestLedgerRecent(town.id, 8).map((e) => {
       if (e.item === 'tending') return `${e.qty} overflow poured into the Tending — given by ${e.player_name}`;
-      const noun = CHEST_ITEMS.includes(e.item) ? itemNoun(e.item, e.qty) : `the ${gearNoun(e.item)}`;
-      return `${CHEST_ITEMS.includes(e.item) ? `${e.qty} ` : ''}${noun} — ${e.kind === 'gave' ? 'given by' : 'taken by'} ${e.player_name}`;
+      const plain = CHEST_ITEMS.includes(e.item) || !!parseCut(e.item);
+      const noun = plain ? itemNoun(e.item, e.qty) : `the ${gearNoun(e.item)}`;
+      return `${plain ? `${e.qty} ` : ''}${noun} — ${e.kind === 'gave' ? 'given by' : 'taken by'} ${e.player_name}`;
     });
     p.ws.send(JSON.stringify({
       t: 'chest', town: town.name, tending: town.tending || 0, overflow: p.overflow || 0, items: store.chestContents(town.id),
@@ -4420,6 +4475,17 @@ function createServer(overrides = {}) {
       }, ledger,
       gear: store.chestGear(town.id).map(gearWire),
       myGear: store.gearOf(p.id).map(gearWire),
+      // Item 48, stage B: the cuttings resting here, and mine.
+      cuts: (() => {
+        const byItem = new Map();
+        for (const r of store.chestCuttings(town.id)) byItem.set(r.item, { item: r.item, name: cutNameOf(r.item), chest: r.qty, mine: 0, from: null });
+        for (const r of store.stacksLike(p.id, 'cut:')) {
+          const row = byItem.get(r.item) || { item: r.item, name: cutNameOf(r.item), chest: 0, mine: 0, from: null };
+          row.mine = r.qty; row.from = r.gift_from || null;
+          byItem.set(r.item, row);
+        }
+        return [...byItem.values()];
+      })(),
     }));
   }
 
@@ -4475,7 +4541,7 @@ function createServer(overrides = {}) {
   function chestGive(p, item) {
     const town = chestNear(p);
     if (!town) return sendNote(p, 'The community chest stands on the green.');
-    if (!CHEST_ITEMS.includes(item)) return;
+    if (!CHEST_ITEMS.includes(item) && !parseCut(item)) return;
     if (item === 'acorn') {
       if (!store.takePouchAcorn(p.id)) return sendNote(p, 'No golden acorns in your pouch to give.');
       p.pouch = store.pouchAcorns(p.id);
@@ -4494,7 +4560,7 @@ function createServer(overrides = {}) {
   function chestTake(p, item) {
     const town = chestNear(p);
     if (!town) return sendNote(p, 'The community chest stands on the green.');
-    if (!CHEST_ITEMS.includes(item)) return;
+    if (!CHEST_ITEMS.includes(item) && !parseCut(item)) return;
     if (!store.chestTake(town.id, item)) return sendNote(p, `The chest holds no ${itemNoun(item, 2)} just now.`);
     if (item === 'acorn') {
       store.givePouchAcorn(p.id);
@@ -4502,6 +4568,14 @@ function createServer(overrides = {}) {
     } else {
       store.addSeed(p.id, item, 1);
       p.seeds = store.seedsOf(p.id);
+      // A cutting taken from the chest remembers its giver —
+      // the ledger's latest hand that left one here — so the
+      // garden it grows in can say who was generous. Taking back
+      // your own cutting clears the name: it is yours again.
+      if (parseCut(item)) {
+        const giver = store.lastGiverOf(town.id, item);
+        store.setStackGiftFrom(p.id, item, giver && giver !== p.name ? giver : null);
+      }
     }
     store.chestLedgerAdd(town.id, p.id, p.name, item, 1, 'took', Date.now());
     sendNote(p, `You take ${itemNoun(item, 1)} from ${town.name}’s chest. Take what you need; leave what you can.`);
@@ -4780,13 +4854,23 @@ function createServer(overrides = {}) {
       herbs: store.stackCount(p.id, 'herbs'), honeycomb: store.stackCount(p.id, 'honeycomb'),
       acorns: store.pouchAcorns(p.id),
     };
+    // Item 48, stage B: cuttings are pouch goods too — they
+    // spill with the rest, each keeping the name of its giver.
+    const cutStacks = store.stacksLike(p.id, 'cut:');
+    if (cutStacks.length) {
+      contents.cuts = {};
+      contents.cutFrom = {};
+      for (const r of cutStacks) { contents.cuts[r.item] = r.qty; contents.cutFrom[r.item] = r.gift_from || null; }
+    }
     const carried = contents.sapling + contents.garden + contents.flowers
-      + contents.berries + contents.blooms + contents.herbs + contents.honeycomb + contents.acorns;
+      + contents.berries + contents.blooms + contents.herbs + contents.honeycomb + contents.acorns
+      + cutStacks.reduce((a, r) => a + r.qty, 0);
     let bundle = null;
     if (carried > 0) {
       for (const t of ['sapling', 'garden', 'flowers', 'berries', 'blooms', 'herbs', 'honeycomb']) {
         if (contents[t] > 0) store.takeStack(p.id, t, contents[t]);
       }
+      for (const r of cutStacks) store.takeStack(p.id, r.item, r.qty);
       if (contents.acorns > 0) store.clearPouchAcorns(p.id);
       p.seeds = store.seedsOf(p.id);
       p.pouch = 0;
