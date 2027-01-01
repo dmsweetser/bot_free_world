@@ -49,12 +49,15 @@ test('golden acorns: plant a golden oak on a plot and in the wild; the landmark 
   await sleep(500);
   assert.ok(st.plantingAt(oak.x, oak.y), 'clear cannot take a golden oak');
 
-  // Age it grown in the store, then harvest refuses too.
-  st.db.prepare('UPDATE plantings SET growth_ms = ?, anchor_at = ?, water_until = ? WHERE id = ?')
-    .run(400 * 86400000, Date.now() - 400 * 86400000, Date.now() + 86400000, oak.id);
+  // Age it grown and due in the store: item 71 — even the
+  // golden oak may be GATHERED from (its fruit is produce);
+  // what no hand may do is take it out of the ground.
+  st.db.prepare('UPDATE plantings SET growth_ms = ?, anchor_at = ?, water_until = ?, last_yield_at = ? WHERE id = ?')
+    .run(400 * 86400000, Date.now() - 400 * 86400000, Date.now() + 86400000, Date.now() - 400 * 86400000, oak.id);
+  const seedsBefore = st.seedsOf(a.p.id).sapling;
   send(a.conn, { t: 'gharvest', i: 0 });
-  await sleep(500);
-  assert.ok(st.plantingAt(oak.x, oak.y), 'harvest cannot take a golden oak');
+  await waitFor(() => st.seedsOf(a.p.id).sapling > seedsBefore);
+  assert.ok(st.plantingAt(oak.x, oak.y), 'the gather took the fruit — the golden oak stands');
 
   // The wild road: plant the second acorn on open ground (found
   // the way planting.test.js finds it — grass or forest floor,
@@ -69,10 +72,11 @@ test('golden acorns: plant a golden oak on a plot and in the wild; the landmark 
   }
   assert.ok(spot, 'open wild ground exists');
   Object.assign(a.p, { x: spot.x + 0.5, y: spot.y + 0.5 });
+  const pouchBeforeWild = st.pouchAcorns(a.p.id); // the gather above may have dropped a golden acorn of its own (item 71)
   send(a.conn, { t: 'wildplant', seed: 'acorn' });
   await waitFor(() => st.allPlantings().some((pl) => pl.golden === 1 && pl.plot_id === -1));
   const wildOak = st.allPlantings().find((pl) => pl.golden === 1 && pl.plot_id === -1);
-  assert.equal(st.pouchAcorns(a.p.id), 1, 'the wild planting spent the second acorn');
+  assert.equal(st.pouchAcorns(a.p.id), pouchBeforeWild - 1, 'the wild planting spent exactly one acorn');
 
   // Release refuses — at the deed, not only at the offer.
   Object.assign(a.p, { x: wildOak.x + 0.5, y: wildOak.y + 0.5 });

@@ -114,13 +114,22 @@ test('plants grow on wall-clock timestamps: seed → sprout → grown → harves
     const h = s?.hs.find((row) => row[0] === 2);
     return h && h[3].length === 1 && h[3][0][3] === 2;
   });
-  // Harvest: the planting is gathered, acorns and standing land.
+  // Harvest (item 71): the planting is GATHERED, never felled —
+  // its produce lands, the bush stands, and no golden acorns or
+  // felling-standing come of it. The yield is due by the store's
+  // clock (last_yield_at long past), as the other gather tests stage it.
+  handle.store.db.prepare('UPDATE plantings SET last_yield_at = ? WHERE id = ?')
+    .run(Date.now() - 9 * 3600_000, planting.id);
   await sleep(300);
+  const berriesBefore = handle.store.stackCount(a.p.id, 'berries');
+  const herbsBefore = handle.store.stackCount(a.p.id, 'herbs');
   act(a.conn);
-  await waitFor(() => handle.store.plantingsByPlot(2).length === 0);
+  await waitFor(() => handle.store.stackCount(a.p.id, 'berries') > berriesBefore
+    || handle.store.stackCount(a.p.id, 'herbs') > herbsBefore);
+  assert.equal(handle.store.plantingsByPlot(2).length, 1, 'the bush stands after its harvest');
   const row = handle.store.getPlayer(a.p.id);
-  assert.equal(row.acorns, 4); // a garden row yields four golden acorns
-  assert.ok(row.renown >= 25, `planting (10) + harvest (15) standing, got ${row.renown}`);
+  assert.equal(row.acorns, 0, 'no golden acorns from gathering a bush — they come from trees and caches');
+  assert.ok(row.renown >= 10 && row.renown < 25, `planting standing (10) only — gathering pays produce, not standing, got ${row.renown}`);
   a.conn.ws.close();
 });
 

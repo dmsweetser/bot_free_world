@@ -63,11 +63,15 @@ test('no harvesting another hero’s garden: the sheet deed is refused and Use o
   assert.equal(st.allPlantings().length, 1, 'Use at a neighbor’s grown planting harvests nothing');
   assert.equal(st.stackCount(neighbor.p.id, 'berries'), 0);
 
-  // (3) The owner harvests as ever: the law binds thieves, not keepers.
+  // (3) The owner harvests as ever: the law binds thieves, not
+  // keepers. Item 71: her harvest GATHERS the produce — the
+  // plant stands even for its keeper; only Clear removes.
   Object.assign(owner.p, { x: row.x + 0.5, y: row.y + 0.5 });
+  st.db.prepare('UPDATE plantings SET last_yield_at = ? WHERE id = ?').run(Date.now() - 400 * 86400000, row.id);
   send(owner.conn, { t: 'gopen' });
   await sleep(300);
   send(owner.conn, { t: 'gharvest', i: 0 });
-  await waitFor(() => st.allPlantings().length === 0);
+  await waitFor(() => st.stackCount(owner.p.id, 'berries') + st.stackCount(owner.p.id, 'herbs') > 0);
+  assert.equal(st.allPlantings().length, 1, 'the keeper gathered — the plant stands (item 71)');
   owner.conn.ws.close(); neighbor.conn.ws.close();
 });

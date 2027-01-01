@@ -162,15 +162,18 @@ test('the garden view: open, plant a chosen square, water one square or all, har
   send(owner.conn, { t: 'gwater', i: 7 });
   await waitFor(() => handle.store.plantingById(row.id).water_until > Date.now() + 20 * 3600_000);
   // Grow it in the keeping, then harvest through the view.
+  // Item 71: the harvest gathers the tree's produce (two
+  // acorns, by the shake-down table) and the tree STANDS.
   handle.store.setPlantingGarden(row.id, {
     planterId: owner.p.id, homeTownId: 1, growthMs: 130_000,
-    anchorAt: Date.now(), waterUntil: Date.now() + 3600_000, lastYieldAt: row.planted_at,
+    anchorAt: Date.now(), waterUntil: Date.now() + 3600_000, lastYieldAt: Date.now() - 9 * 3600_000,
   });
   const before = handle.store.stackCount(owner.p.id, 'berries');
   send(owner.conn, { t: 'gharvest', i: 7 });
   await waitFor(() => handle.store.stackCount(owner.p.id, 'berries') > before
     || handle.store.seedsOf(owner.p.id).sapling > 0
     || handle.store.pouchAcorns(owner.p.id) > 0);
+  assert.ok(handle.store.plantingById(row.id), 'the harvest gathered — the tree still stands (item 71)');
   // The neighbor, standing on the same plot: may open and water,
   // may NOT plant.
   Object.assign(neighbor.p, { x: anchor.x + 2.5, y: anchor.y + 1.5 });
@@ -182,7 +185,7 @@ test('the garden view: open, plant a chosen square, water one square or all, har
   handle.store.addSeed(neighbor.p.id, 'flowers', 1);
   send(neighbor.conn, { t: 'gplant', i: 0, seed: 'flowers' });
   await sleep(400);
-  assert.equal(handle.store.plantingsByPlot(0).length, 0, 'a neighbor cannot plant on another’s plot (the harvest above felled the one tree; the neighbor added none)');
+  assert.equal(handle.store.plantingsByPlot(0).length, 1, 'a neighbor cannot plant on another’s plot (the tree the harvest left standing is the only planting; the neighbor added none)');
   owner.conn.ws.close(); neighbor.conn.ws.close();
 });
 

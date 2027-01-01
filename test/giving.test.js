@@ -1,6 +1,6 @@
 'use strict';
 // Item 48, stage B (Daniel, Jan 1, 2027): cuttings, the chest,
-// and provenance. A grown plant's final harvest leaves a
+// and provenance. A grown plant cleared from its plot leaves a
 // cutting of its own sort; a cutting flows through the
 // community chest; a cutting taken as a gift remembers its
 // giver; and a cutting plants its sort even on soil that never
@@ -33,7 +33,7 @@ async function claimPlot(handle, hero, anchorIdx) {
   return handle.store.homesteadByOwner(hero.p.id);
 }
 
-test('cuttings: harvest leaves one, the chest carries it, a gift is remembered, and it plants its sort anywhere', async (t) => {
+test('cuttings: clearing leaves one, the chest carries it, a gift is remembered, and it plants its sort anywhere', async (t) => {
   const { handle, base, wsBase } = await startTestServer({});
   t.after(() => handle.close());
   const st = handle.store;
@@ -43,7 +43,10 @@ test('cuttings: harvest leaves one, the chest carries it, a gift is remembered, 
   const hsA = await claimPlot(handle, a, 0);
   const hsB = await claimPlot(handle, b, 1);
 
-  // A grows a berry row and harvests it for good.
+  // A grows a blueberry bush. Item 71: Use HARVESTS it — the
+  // produce is gathered and the bush STANDS. Then A Clears it
+  // through the garden sheet, and the clearing leaves the
+  // cutting the old final harvest used to leave.
   st.addSeed(a.p.id, 'garden', 2);
   a.p.seeds = st.seedsOf(a.p.id);
   Object.assign(a.p, { x: PLOT_ANCHORS[0][0] + 2.5, y: PLOT_ANCHORS[0][1] + 1.5 });
@@ -52,14 +55,20 @@ test('cuttings: harvest leaves one, the chest carries it, a gift is remembered, 
   const row = st.allPlantings()[0];
   const vA = row.variety;
   const DAY = 86400000;
-  st.db.prepare('UPDATE plantings SET planted_at = ?, anchor_at = ?, growth_ms = ?, water_until = ? WHERE id = ?')
-    .run(Date.now() - 400 * DAY, Date.now() - 400 * DAY, 400 * DAY, Date.now() + DAY, row.id);
+  st.db.prepare('UPDATE plantings SET planted_at = ?, anchor_at = ?, growth_ms = ?, water_until = ?, last_yield_at = ? WHERE id = ?')
+    .run(Date.now() - 400 * DAY, Date.now() - 400 * DAY, 400 * DAY, Date.now() + DAY, Date.now() - 400 * DAY, row.id);
   Object.assign(a.p, { x: row.x + 0.5, y: row.y + 0.5 });
   await sleep(400); // the claim's act set a 250ms deed cooldown; deeds sent inside it are silently (and rightly) ignored
-  act(a.conn); // the harvest
+  act(a.conn); // the harvest — a gather now, not a felling
+  await waitFor(() => st.stackCount(a.p.id, 'berries') + st.stackCount(a.p.id, 'herbs') > 0);
+  assert.equal(st.allPlantings().length, 1, 'the harvest gathered the produce and the bush stands');
+  assert.equal(st.stacksLike(a.p.id, 'cut:').length, 0, 'a gather leaves no cutting — cuttings belong to clearing');
+  send(a.conn, { t: 'gopen' });
+  await sleep(300);
+  send(a.conn, { t: 'gclear', i: 0 });
   await waitFor(() => st.allPlantings().length === 0);
   const mine = st.stacksLike(a.p.id, 'cut:');
-  assert.equal(mine.length, 1, 'the harvest left exactly one cutting');
+  assert.equal(mine.length, 1, 'the clearing left exactly one cutting');
   assert.equal(mine[0].item, `cut:garden:${vA}`, 'the cutting is the planting’s own sort');
   assert.equal(mine[0].gift_from, null, 'my own cutting names no giver');
 

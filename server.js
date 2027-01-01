@@ -1064,7 +1064,10 @@ const parseCut = (item) => {
 const cutItem = (kind, v) => `cut:${kind}:${v}`;
 const cutName = (kind, v) => `${varietyDisplay(kind, v)} cutting`;
 const cutNameOf = (item) => { const c = parseCut(item); return c ? cutName(c.kind, c.v) : item; };
-const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
+// (The old HARVEST table — flat golden acorns and standing for
+// uprooting a plant — was removed with the final harvest
+// itself, item 71, Jan 1, 2027. Gathering now pays the yield
+// table, the same one the season's tick uses.)
 // Item 53 (Daniel, Jan 1, 2027): a garden's measure is its
 // squares — PLOT_W x PLOT_H of them, twenty, all visible in the
 // garden sheet. The old cap of twelve said "full" while eight
@@ -4456,7 +4459,7 @@ function createServer(overrides = {}) {
       if (planting) {
         const stage = stageOf(planting, now);
         const nm = plantingDisplay(planting);
-        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm + ' — this square, for good' };
+        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm + ' — this square; the plant stays' };
         if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your ' + nm + ' — it is dry' };
         if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your ' + nm };
         // Nothing urgent asks for the hands: Use opens the garden
@@ -4464,7 +4467,7 @@ function createServer(overrides = {}) {
         return { kind: 'openplot', label: 'Tend the garden', focus: plotFocus(plotId, tx, ty) };
       }
       if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) {
-        return { kind: 'note', label: 'This plot is full', note: 'This plot is full — harvest something first.' };
+        return { kind: 'note', label: 'This plot is full', note: 'This plot is full — clear a square first, if you want the room.' };
       }
       // A free square of his own plot: HE picks what grows there
       // (item 27, Daniel, Jan 1, 2027 — the item-23 auto-follow is
@@ -5019,8 +5022,21 @@ function createServer(overrides = {}) {
     const planting = store.plantingAt(g.x, g.y);
     if (!planting || planting.plot_id !== g.plotId) return sendNote(p, 'That square is already open earth.');
     if (planting.golden) return sendNote(p, 'A golden oak is a landmark, not a crop — it was planted to be seen by the whole town, and it stays.');
+    // Item 71: the cutting moved here from the old final
+    // harvest — clearing a GROWN plant of a named sort leaves
+    // its cutting, seed-saving at the one deliberate removal.
+    const grown = stageOf(planting, now) >= 2;
+    const variety = planting.variety;
     store.removePlanting(planting.id);
-    return sendNote(p, 'Cleared. The square is open earth again — the seed went with the plant, as the button promised.');
+    let cutClause = '';
+    if (grown && variety != null && VARIETY[planting.type]) {
+      const item = cutItem(planting.type, variety);
+      store.addStack(p.id, item, 1);
+      store.setStackGiftFrom(p.id, item, null); // my own cutting — no giver to name
+      cutClause = ` It leaves you a ${cutName(planting.type, variety)} — plant it, or leave it in the chest for a friend.`;
+      sendInv(p);
+    }
+    return sendNote(p, 'Cleared. The square is open earth again — the seed went with the plant, as the button promised.' + cutClause);
   }
   function gardenWater(p, msg, now) {
     const g = gardenPlotAtFeet(p, msg);
@@ -5036,8 +5052,9 @@ function createServer(overrides = {}) {
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'The harvest is the keeper’s own.');
     const planting = store.plantingAt(g.x, g.y);
     if (!planting || planting.plot_id !== g.plotId) return sendNote(p, 'There is nothing of this garden in that square.');
-    if (planting.golden) return sendNote(p, 'A golden oak is not harvested — it stands for the town to see.');
-    if (stageOf(planting, now) < 2) return sendNote(p, 'It is not grown yet.');
+    // Item 71: even a golden oak may be GATHERED from — its
+    // fruit is produce like any tree's. What no hand may do is
+    // take the landmark out of the ground (Clear still refuses).
     return harvest(p, planting, now);
   }
 
@@ -5173,29 +5190,42 @@ function createServer(overrides = {}) {
   }
 
   function harvest(p, planting, now) {
-    // Item 57: a golden oak is never harvested, at any door.
-    if (planting.golden) return sendNote(p, 'A golden oak is not harvested — it stands for the town to see.');
-    const y = HARVEST[planting.type] || HARVEST.garden;
-    const grown = stageOf(planting, now) >= 2;
-    const variety = planting.variety;
-    store.removePlanting(planting.id);
-    let row = null;
-    for (let i = 0; i < y.acorns; i++) row = store.gatherAcorn(p.id);
-    if (row) p.pouch = row.acorn_pouch ?? row.acorns;
-    awardStanding(p, y.standing, now);
-    // Item 48, stage B: a grown plant, harvested for good,
-    // leaves a cutting of its own sort — seed-saving, the
-    // harvest's gift. Plant it, and the sort lives on; leave it
-    // in the chest, and it may live on in a friend's garden.
-    let cutClause = '';
-    if (grown && variety != null && VARIETY[planting.type]) {
-      const item = cutItem(planting.type, variety);
-      store.addStack(p.id, item, 1);
-      store.setStackGiftFrom(p.id, item, null); // my own cutting — no giver to name
-      cutClause = ` It leaves you a ${cutName(planting.type, variety)} — plant it, or leave it in the chest for a friend.`;
+    // Item 71 (Daniel, Jan 1, 2027): harvest gathers the
+    // PRODUCE — acorns, berries, honeycomb, blooms — and the
+    // plant STANDS, bearing again on its rhythm (cfg.produceMs),
+    // the same yield table the season's own tick gathers by.
+    // The old final harvest (flat golden acorns, standing, the
+    // plant uprooted, a cutting left behind) is abolished: the
+    // only doors out of the ground are Clear on your own plot
+    // and Release in the wild, which say so on their faces —
+    // and Clear now leaves the cutting (see gardenClear).
+    if (stageOf(planting, now) < 2) return sendNote(p, 'It is not grown yet.');
+    if (!isWatered(planting, now)) return sendNote(p, 'It is dry just now — a thirsty plant bears nothing. Water it, and it will bear.');
+    if (now - (planting.last_yield_at || 0) < cfg.produceMs) return sendNote(p, 'Nothing to gather yet — it is still bearing. What it holds comes in its season.');
+    store.yieldPlanting(planting.id, now);
+    const ord = (gardenOrder(store.allPlantings()).get(planting.id) || {});
+    const nm = plantingDisplay(planting);
+    if (planting.type === 'sapling') {
+      p.seeds.sapling = store.addSeed(p.id, 'sapling', 2);
+      let golden = false;
+      if (Math.random() < (ord.great ? 0.8 : 0.3)) {
+        const row = store.gatherAcorn(p.id);
+        p.pouch = row.acorn_pouch ?? row.acorns;
+        golden = true;
+      }
       sendInv(p);
+      return sendNote(p, `You gather from your ${nm} — two acorns${golden ? ', and a golden one among them' : ''}. The tree stands, and will bear again.`);
     }
-    sendNote(p, (y.acorns > 0 ? `Harvested, and gathered ${y.acorns} golden acorns for the storehouse.` : 'Harvested. Some yield is measured in standing, not acorns.') + cutClause);
+    let item, n, what;
+    if (planting.type === 'flowers') {
+      if (Math.random() < 0.2) { item = 'honeycomb'; n = 1; what = 'a piece of honeycomb'; }
+      else { item = 'blooms'; n = 1; what = 'cut blooms'; }
+    } else if (Math.random() < 1 / 3) { item = 'herbs'; n = 1; what = 'a bundle of herbs'; }
+    else { item = 'berries'; n = ord.bright ? 2 : 1; what = n > 1 ? 'two baskets of berries' : 'a basket of berries'; }
+    store.addSeed(p.id, item, n);
+    p.seeds = store.seedsOf(p.id);
+    sendInv(p);
+    return sendNote(p, `You gather ${what} from your ${nm}. The plant stands, and will bear again.`);
   }
 
   // -- the community chest -----------------------------------------------------
