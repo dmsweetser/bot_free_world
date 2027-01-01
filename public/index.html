@@ -525,9 +525,9 @@ function drawCardHero(cvEl,cls,hue){
     g.beginPath();g.moveTo(24,3.2);g.lineTo(29.5,7.4);g.lineTo(23,8.2);g.closePath();g.fillStyle=col;g.fill();
   }
   else if(cls==='lorekeeper'){
-    g.beginPath();g.moveTo(16.5,9);g.lineTo(35.5,9);g.lineTo(29,-7);g.lineTo(32.5,-9.5);g.lineTo(25.5,-8);g.closePath();
+    g.beginPath();g.moveTo(15.2,9);g.lineTo(36.8,9);g.lineTo(29,-7);g.lineTo(32.5,-9.5);g.lineTo(25.5,-8);g.closePath();
     g.fillStyle='#36386a';g.fill();g.lineWidth=1.6;g.strokeStyle=sh('#36386a');g.stroke();
-    ell2(26,9.4,11.5,2.8,'#2b2d57');circ(27.5,-6.5,1.6,'#ffe251');
+    ell2(26,9.4,12.4,2.8,'#2b2d57');circ(27.5,-6.5,1.6,'#ffe251');
   }
   else if(cls==='warden'){
     g.beginPath();g.arc(26,15,10.6,Math.PI,0);g.closePath();g.fillStyle='#93a2b2';g.fill();g.lineWidth=1.6;g.strokeStyle=sh('#93a2b2');g.stroke();
@@ -535,9 +535,9 @@ function drawCardHero(cvEl,cls,hue){
     ell2(26,3.2,2,3.6,'#8b3a35');
   }
   else if(cls==='gardener'){
-    g.beginPath();g.arc(26,11,6,Math.PI,0);g.closePath();g.fillStyle='#ecd284';g.fill();g.lineWidth=1.4;g.strokeStyle=sh('#ecd284');g.stroke();
-    g.fillStyle='#2c4930';g.fillRect(20,9.4,12,2);
-    ell2(26,11.4,12,2.6,'#e2c96b');
+    g.beginPath();g.arc(26,12.8,9.8,Math.PI,0);g.closePath();g.fillStyle='#ecd284';g.fill();g.lineWidth=1.4;g.strokeStyle=sh('#ecd284');g.stroke();
+    g.fillStyle='#2c4930';g.fillRect(16.2,10.6,19.6,2.2);
+    ell2(26,13,13.6,2.8,'#e2c96b');
   }
   // oval eyes, close together, pupils toward the Vale
   const ey=cls==='wayfarer'?16:15.6;
@@ -621,8 +621,8 @@ function paintCards(){document.querySelectorAll('#clsgrid .clscard').forEach(c=>
       g.strokeStyle='#5a4632';g.lineWidth=1.5;g.beginPath();g.moveTo(7.6,-13);g.lineTo(9,1);g.stroke();
     }else{ // gardener
       body('#7a6248');head(null);
-      g.fillStyle='#ecd284';g.beginPath();g.arc(0,-18.6,3.4,Math.PI,0);g.closePath();g.fill();
-      g.fillStyle='#e2c96b';g.beginPath();g.ellipse(0,-18.2,7,1.9,0,0,7);g.fill();g.strokeStyle=gEdge;g.lineWidth=0.7;g.stroke(); // the straw brim
+      g.fillStyle='#ecd284';g.beginPath();g.arc(0,-17.6,5.6,Math.PI,0);g.closePath();g.fill();
+      g.fillStyle='#e2c96b';g.beginPath();g.ellipse(0,-17.4,8.8,2.2,0,0,7);g.fill();g.strokeStyle=gEdge;g.lineWidth=0.7;g.stroke(); // the straw brim, head-wide (item 22)
       gCirc(8.6,-5.5,3.6,'#33302c');g.fillStyle='#4a443c';g.fillRect(5.4,-9.2,6.4,1.6); // the Iron Pot, carried at the hand
       g.strokeStyle='#4a443c';g.lineWidth=1;g.beginPath();g.arc(8.6,-9.4,2.6,Math.PI,0);g.stroke();
     }
@@ -2653,8 +2653,8 @@ if(o.cls==='wayfarer'){
   tri(sx-1.5*u,cy-11*u,sx+3.5*u,cy-14.8*u,sx+5.2*u,cy-10.2*u,col); // the hood's folded point
 }else if(o.cls==='lorekeeper'){
   const bend=(seed%2?1.6:-1.6)*u;
-  pPoly(cx,[[sx-9*u,cy-5*u],[sx+9*u,cy-5*u],[sx+bend-1*u,cy-25*u],[sx+bend+4.2*u,cy-28.6*u],[sx+bend-3.6*u,cy-26*u]],'#36386a'); // the tall hat, its tip bent
-  pEll(cx,sx,cy-5*u,11.5*u,2.8*u,'#2b2d57'); // the brim
+  pPoly(cx,[[sx-10.6*u,cy-5*u],[sx+10.6*u,cy-5*u],[sx+bend-1*u,cy-25*u],[sx+bend+4.2*u,cy-28.6*u],[sx+bend-3.6*u,cy-26*u]],'#36386a'); // the tall hat, its tip bent — its base spans the head (item 22 sweep)
+  pEll(cx,sx,cy-5*u,12.4*u,2.8*u,'#2b2d57'); // the brim
   pLine(cx,sx-8.4*u,cy-7*u,sx+8.4*u,cy-7*u,'#d9ba25',1.6*u); // the gold band
   pCirc(cx,sx+bend+0.4*u,cy-27.2*u,1.6*u,'#ffe251');
 }else if(o.cls==='warden'){
@@ -2662,9 +2662,13 @@ if(o.cls==='wayfarer'){
   cx.fillStyle='#78879c';cx.fillRect(sx-11.6*u,cy-0.8*u,23.2*u,2.4*u); // its band
   pEll(cx,sx,cy-13.8*u,2.6*u,4.6*u,'#8b3a35');pEll(cx,sx-1.2*u,cy-11.6*u,4*u,2*u,'#8b3a35',-0.4); // the plume
 }else if(o.cls==='gardener'){
-  pFill(cx,'#ecd284',()=>{cx.beginPath();cx.arc(sx,cy-3.5*u,6.2*u,Math.PI,0);cx.closePath()}); // the straw dome
-  cx.fillStyle=o.look==='orchard-keeper'?'#2c4930':'#483d34';cx.fillRect(sx-6.2*u,cy-5.8*u,12.4*u,2.2*u); // the hat band, colored by the life
-  pEll(cx,sx,cy-3.2*u,13*u,3.2*u,'#e2c96b'); // the wide brim
+  // A proper straw hat (item 22, Daniel, Jan 1, 2027): the dome
+  // spans the whole head, the band rings it, and the brim wraps
+  // it — from behind it reads crown-and-brim over the head, not
+  // a small cap perched on hair.
+  pFill(cx,'#ecd284',()=>{cx.beginPath();cx.arc(sx,cy-1.4*u,10.9*u,Math.PI,0);cx.closePath()}); // the straw dome, head-wide
+  cx.fillStyle=o.look==='orchard-keeper'?'#2c4930':'#483d34';cx.fillRect(sx-10.9*u,cy-3.8*u,21.8*u,2.4*u); // the hat band, colored by the life
+  pEll(cx,sx,cy-1.2*u,14.4*u,3.3*u,'#e2c96b'); // the wide brim, wrapping the head
 }else if(fy>-0.35){ // hair, worn as the seed of the hero wills it
   cx.fillStyle=hair;
   cx.beginPath();cx.arc(sx,cy,11*u,Math.PI*1.02,Math.PI*1.98);cx.quadraticCurveTo(sx,cy-6*u,sx-11*u,cy-0.2*u);cx.closePath();cx.fill();
