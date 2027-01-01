@@ -88,7 +88,7 @@ body.touch #joy{display:block}
 body.touch #btns{display:flex}
 #btns button{border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(32,48,28,.8);color:#fff;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #cv{-webkit-tap-highlight-color:transparent}
-#btnHit{width:64px;height:64px;font-size:12px}
+#btnHit{width:94px;height:94px;font-size:14.5px} /* item 67: Strike is the most-mashed control — it is the biggest target now (was 64px, the smallest) */
 #hitCol{display:flex;flex-direction:column;align-items:center;gap:10px}
 #btns #btnHeal{border-radius:22px;min-width:104px;height:44px;padding:0 12px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;border-color:rgba(255,150,130,.75);background:rgba(74,36,28,.85)}
 #btns #btnHeal .ic{width:18px;height:18px}
@@ -164,6 +164,10 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 .ubText{font-size:13.5px;line-height:1.5}
 #heroCard{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 118px);transform:translateX(-50%);z-index:24;background:#f3e9d2;color:#2c2119;border:2px solid #0d1409;border-radius:12px;padding:10px 16px 8px;min-width:215px;max-width:86vw;text-align:center;box-shadow:0 10px 26px rgba(0,0,0,.45)}
 #heroCard[hidden]{display:none}
+#wildPick{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 118px);transform:translateX(-50%);z-index:24;background:#f3e9d2;color:#2c2119;border:2px solid #0d1409;border-radius:12px;padding:10px 14px;min-width:250px;max-width:88vw;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+#wildPick[hidden]{display:none}
+#wildPick button[data-wp]{display:block;width:100%;text-align:left;margin-top:6px}
+body.touch #wildPick{bottom:calc(env(safe-area-inset-bottom) + 224px)}
 body.touch #heroCard{bottom:calc(env(safe-area-inset-bottom) + 224px)}
 #hcName{font:600 17px Georgia,serif}
 #hcMeta{font-size:12.5px;color:#6d5c33;margin:1px 0 8px}
@@ -285,7 +289,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="menu"><div id="menuCard">
   <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
   <h4>How to play</h4>
-  <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move · <span class="key">Space</span> strike · <span class="key">E</span> use · <span class="key">1</span>–<span class="key">3</span> the seed in hand for wild planting — or click where you want to go. On touch: left thumb steers, the round buttons strike and use.</p>
+  <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move · <span class="key">Space</span> strike · <span class="key">E</span> use — planting anywhere, plot or wild ground, opens the chooser and you pick what grows — or click where you want to go. On touch: left thumb steers, the round buttons strike and use.</p>
   <p>To fight from a distance, take up a bow or a sling: striking then shoots along the way you face, as far as the weapon's range says. Bows spend arrows — keep them in your pouch (cut shafts at a coppice, gather them from fallen foes and caches); a sling's stones lie free. Bows and slings sleep in caches and on the greater beasts — and the road to your first one is a road, not a lottery: while you hold no bow or sling at all, the first gear any cache gives you IS a bow or a sling. After that, caches give what they give.</p>
   <p>Claim a tilled plot with Use. The ladder climbs to level 10; every level from 2 up waits in the panel until you choose its boon — one of two gifts of your calling. The climb steepens as it rises: the top is earned over many days of living here, not an evening. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
   <p>The farther from home, the harder the country bites: beasts in the deep country stand sturdier and strike harder than their cousins near the green, and they are worth more standing when they fall.</p>
@@ -293,6 +297,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <p><b>The ladder ends — and that is not the end.</b> At level 10 you are an elder: levels and health stop climbing, but standing never stops being earnable. What you earn past the top is kept as <b>overflow</b>, shown in your pack. Pour it into a town's <b>Tending</b> at its community chest, and the town answers where you can see it — the chest shows the Tending, what it has grown, and what comes next. Each pour is written in the chest's ledger and raises your renown — standing, never power. Overflow cannot pass from hero to hero: what overflows, tends the place — it isn't currency.</p>
   <p>Health comes back by eating, and by rest. From your pack: a basket of berries — gathered straight off the berry bushes, or yielded by your own bushes — mends 4 health, honeycomb mends 8, an herb bundle mends 12 — eat anywhere, even out in the dark. Choosing a level's boon also mends you whole, and if you fall you wake whole at the green — but your carried goods stay where you fell. Nothing else out there will patch you up, so carry food.</p>
   <h4>The garden</h4>
+  <p><b>Gathering, in one breath:</b> every gather in the Vale takes from the ONE thing you stand at — this bush, this oak, this square — and its button says so on its face; nothing gathers everything at once. A wild source is ready when it SHOWS its fruit: berries bright on the bush, acorns fallen under the oak, an orchard tree or a grown planted tree wearing gold in its crown. Gather, and the fruit is gone — for you, until it grows again (a quarter-hour, give or take; another hero's gather is their own). In your garden the rhythm is kinder: a thriving plant leaves its produce in your pouch by itself as it ripens, and the garden sheet's <b>Harvest this square — for good</b> is the last harvest, which takes the plant up and leaves you its cutting.</p>
   <p>Planting spends what a plant carries: an acorn grows a sapling, a flower seed grows flowers, and a berry grows a blueberry bush — a berry carries its seeds, so the bush's fruit plants as surely as it feeds. Gather them where they grow: berries on the berry bushes, acorns fallen beneath the great oaks, flower seeds in the wildflower patches — or take seeds from monsters you drive off (goblins carry garden seeds, which grow the same blueberry bush). What you plant grows on real days while it has water; dry, it simply waits — nothing here wilts or dies for want of you. Grown plants yield produce into your pouch, and produce can be given at the chest like seeds. The garden view itself names each square's plant and its stage, and says what water does, at the moment you need it. Water a neighbor's planting for kindness.</p>
     <p>And no two gardens grow quite the same: every plant here is a named <b>sort</b> — Duke and Bluecrop blueberries, White and Scarlet oaks, coneflowers and asters beyond counting — and each town's soil deals its own bench of them. A sort your ground lacks can reach you only one way: as a gift, seed or cutting, from a hero whose land ripens it. A plant grown from a gift says so, right in the garden, so a garden becomes a record of who has been generous to you. And a plant harvested for good leaves a <b>cutting</b> of its own sort in your pouch: plant it, and the sort lives on; leave it in the chest, and it may live on in a friend's garden.</p>
   <p>You may also plant in the wild country itself, wherever open ground offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it with Use, standing on it, and it is gone for good — the ground as it was, your measure freed. (A thirsty planting asks for water first; Use asks twice for the release itself, and the second Use lets go.)</p>
@@ -370,7 +375,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="row">
     <button id="gWaterOne">Water this square deeply</button>
     <button id="gWaterAll">Water the whole garden</button>
-    <button id="gHarvest">Gather the produce</button>
+    <button id="gHarvest">Harvest this square — for good</button>
     <button id="gClear">Clear this square — the seed is lost</button>
   </div>
   <div id="gMsg" class="small" style="margin-top:8px"></div>
@@ -392,6 +397,10 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="hcMeta"></div>
   <button id="hcFlag">Flag this name for the author</button>
   <div><button id="hcClose">Close</button></div>
+</div>
+<div id="wildPick" hidden>
+  <div class="row" style="justify-content:space-between"><b>Plant in the wild — choose what grows here</b><button id="wpX">✕</button></div>
+  <div id="wpRows"></div>
 </div>
 </div>
 
@@ -542,6 +551,21 @@ function openHeroCard(row){
   $('heroCard').hidden=false;
 }
 function closeHeroCard(){$('heroCard').hidden=true;hcPid=null}
+// Item 65 (Daniel, Jan 1, 2027): the wild chooser — the same
+// in-the-moment picking the garden sheet got in item 27, on open
+// ground. The feed is the pouch read fresh; what you tap is what
+// goes in the ground.
+function openWildPick(m){
+  const rows=[];
+  const LBL={sapling:'A sapling (from an acorn)',garden:'A blueberry bush (from a garden seed)',berries:'A blueberry bush (from a berry)',flowers:'Flowers'};
+  for(const k of['sapling','garden','flowers']){const n=(m.seeds||{})[k]||0;if(n>0)rows.push(`<button data-wp="${k}">${LBL[k]} · you hold ${n}</button>`)}
+  if(m.berries>0)rows.push(`<button data-wp="berries">${LBL.berries} · you hold ${m.berries}</button>`);
+  for(const c of(m.cuts||[]))rows.push(`<button data-wp="${escHtml(c.key)}">${escHtml(c.name)} cutting${c.from?' — given by '+escHtml(c.from):''} · you hold ${c.n}</button>`);
+  $('wpRows').innerHTML=rows.join('')||'<div class="small">Nothing in the pouch can grow just now.</div>';
+  $('wildPick').hidden=false;
+  document.querySelectorAll('#wpRows [data-wp]').forEach(b=>b.onclick=()=>{$('wildPick').hidden=true;send({t:'wildplant',seed:b.dataset.wp})});
+}
+$('wpX').onclick=()=>{$('wildPick').hidden=true};
 $('hcClose').addEventListener('click',closeHeroCard);
 $('hcFlag').addEventListener('click',()=>{
   if(hcPid==null||hcSent)return;
@@ -619,6 +643,7 @@ function connect(ticket){
     else if(m.t==='board'){openBoard(m.ads,m.news)}
     else if(m.t==='chest'){openChest(m)}
     else if(m.t==='garden'){clearPlotBusy();openGarden(m)}
+    else if(m.t==='wildpick'){openWildPick(m)}
     else if(m.t==='death'){showDeath(m)}
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
@@ -1288,10 +1313,10 @@ function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
   const ic=(k)=>`<img class="ics" src="${iconURL(k)}" alt="">`;
-  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0}<br>Seeds — tap one to hold it for wild planting:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip${seed===k?' on':''}" data-sd="${k}">${ic(k)} ${nm} ${st[k]||0}${seed===k?' · in hand':''}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
+  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0}<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const c of (INV.cuts||[])){
-    h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it from your garden sheet, or give it at the town chest</span></span></div>`;
+    h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it where you stand — the planting chooser offers it, in the garden and in the wild — or give it at the town chest</span></span></div>`;
   }
   for(const[item,nm,heal]of[['berries','Baskets of berries',4],['herbs','Herb bundles',12],['honeycomb','Honeycomb',8]]){
     const n=st[item]||0;
@@ -1317,7 +1342,7 @@ function renderInv(){
        `<div class="small" id="det${r.id}" style="display:none;margin:-2px 0 6px 6px">${gearLine(r.kind,r.idx)}</div>`;
   }
   box.innerHTML=h;
-  box.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{setSeed(b.dataset.sd);renderInv()});
+
   box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
   if(S&&S.me&&S.me.hp<S.me.max){const eb=box.querySelector('.eatBtn');if(eb)Hints.fire('eat',eb)} // first hurt with food aboard: the Eat option carries the eye (item 32)
@@ -2543,6 +2568,11 @@ function drawPlant(pl,now){
     pCirc(cx,px+TILE*0.36,py+TILE*0.28,TILE*cr2,tc[1]);
     if(great)pCirc(cx,px+TILE*0.64,py+TILE*0.3,TILE*0.15,tc[1]);
     pCirc(cx,px+TILE*0.42,py+TILE*0.3,TILE*cr*0.45,tc[2]); // the crown's lit side
+    // Item 64: a fruiting tree SHOWS its acorns — tan fruit in
+    // the crown, one golden among them — and only while the
+    // fruit is truly there for this viewer (bit 32). Gathered,
+    // the boughs draw bare until it fruits again.
+    if(flags&32){for(const[ox,oy]of[[0.38,0.3],[0.58,0.22],[0.5,0.42],[0.66,0.36]])pCirc(cx,px+TILE*ox,py+TILE*oy,2.2*u,'#d9b36a');pCirc(cx,px+TILE*0.47,py+TILE*0.27,2.6*u,'#ffd23e')}
   }
   else if(type===1){
     pEll(cx,px+TILE*0.5,py+TILE*0.82,TILE*0.44,TILE*0.12,'#4a3826'); // the mounded soil the row was planted in

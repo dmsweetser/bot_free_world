@@ -429,10 +429,12 @@ const PLANT_TYPES = ['sapling', 'garden', 'flowers'];
 // loot. A gathered source rests (regrows) on a wall-clock timer
 // before it can be gathered again.
 const FORAGE = {
-  berries: { tile: 'b', range: 1.9,  regrowMs: 12 * 60_000, label: 'berry bush',       verb: 'Gather berries' },
-  flowers: { tile: 'w', range: 1.35, regrowMs: 8 * 60_000, label: 'wildflower patch', verb: 'Gather flower seeds' },
-  sapling: { tile: 'O', range: 1.9,  regrowMs: 10 * 60_000, label: 'great oak',        verb: 'Gather fallen acorns' },
-  arrow:   { tile: 'y', range: 1.9,  regrowMs: 6 * 60_000, label: 'coppice',          verb: 'Cut arrow shafts' },
+  // Item 66 (Daniel, Jan 1, 2027): every gather verb names its
+  // scope on its face — the ONE source you stand at, never all.
+  berries: { tile: 'b', range: 1.9,  regrowMs: 12 * 60_000, label: 'berry bush',       verb: 'Gather berries — this bush' },
+  flowers: { tile: 'w', range: 1.35, regrowMs: 8 * 60_000, label: 'wildflower patch', verb: 'Gather flower seeds — this patch' },
+  sapling: { tile: 'O', range: 1.9,  regrowMs: 10 * 60_000, label: 'great oak',        verb: 'Gather fallen acorns — this oak' },
+  arrow:   { tile: 'y', range: 1.9,  regrowMs: 6 * 60_000, label: 'coppice',          verb: 'Cut arrow shafts — this coppice' },
 };
 const FORAGE_TYPES = ['berries', 'flowers', 'sapling', 'arrow']; // wire order in the fg feed
 const SEED_NOUN = { sapling: ['acorn', 'acorns'], garden: ['garden seed', 'garden seeds'], flowers: ['flower seed', 'flower seeds'], berries: ['basket of berries', 'baskets of berries'], arrow: ['arrow', 'arrows'] };
@@ -1307,6 +1309,7 @@ function createServer(overrides = {}) {
     plantWaterMs: overrides.plantWaterMs ?? 1 * 3600_000, // the damp soil a seed is planted into
     produceMs: overrides.produceMs ?? 8 * 3600_000, // a thriving grown plant yields on this timer
     ripenMs: overrides.ripenMs ?? 15 * 60_000, // orchard fruit ripens again
+    treeFruitMs: overrides.treeFruitMs ?? 20 * 60_000, // a planted tree fruits again for a hero (item 64)
     forageRegrowMs: overrides.forageRegrowMs ?? { berries: FORAGE.berries.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs, arrow: FORAGE.arrow.regrowMs },
     authorCredIds: overrides.authorCredIds ?? [],
     // Sponsored notices, paid properly: Stripe Checkout when the host
@@ -1896,6 +1899,31 @@ function createServer(overrides = {}) {
   // above keeps its older, smaller job: the world-gen stagger
   // before a node first ripens.
   const forageRest = new Map();
+  // Planted-tree fruit (item 64, Daniel, Jan 1, 2027): a grown,
+  // watered tree bears acorns a hero can shake down — the same
+  // forage law as the bushes: each hero gathers from each tree
+  // once per regrow window, held in session memory like the
+  // forage rest, keyed "pl<planting id>" -> hero id -> until.
+  const treeRest = new Map();
+  function treeFruitReadyFor(p, pl, now) {
+    if (pl.type !== 'sapling' || stageOf(pl, now) < 2 || !isWatered(pl, now)) return false;
+    const rest = treeRest.get(pl.x + ',' + pl.y);
+    return !rest || (rest.get(p.id) || 0) <= now;
+  }
+  function restTreeFor(p, pl, now) {
+    const k = pl.x + ',' + pl.y;
+    let rest = treeRest.get(k);
+    if (!rest) { rest = new Map(); treeRest.set(k, rest); }
+    rest.set(p.id, now + cfg.treeFruitMs);
+  }
+  // The feed's version (buildState's shared loop has no viewer):
+  // a wild row [x, y, typeIdx, stage, flags] shows fruit for the
+  // viewer when it is a grown, watered tree this hero may shake.
+  function treeFruitShowingFor(p, e, now) {
+    if (e[2] !== 0 || e[3] < 2 || !(e[4] & 1)) return false;
+    const rest = treeRest.get(e[0] + ',' + e[1]);
+    return !rest || (rest.get(p.id) || 0) <= now;
+  }
   function forageReadyFor(p, x, y, now) {
     const k = x + ',' + y;
     if ((forageReady.get(k) ?? 0) > now) return false;
@@ -3560,6 +3588,8 @@ function createServer(overrides = {}) {
       if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p);
     } else if (msg.t === 'gopen') {
       openGardenView(p);
+    } else if (msg.t === 'wildplant') {
+      wildPlantDeed(p, msg.seed, now);
     } else if (msg.t === 'gplant') {
       gardenPlant(p, msg, now);
       if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p); // the view re-renders from the ground truth
@@ -3842,7 +3872,7 @@ function createServer(overrides = {}) {
       if (planting) {
         const stage = stageOf(planting, now);
         const nm = plantingDisplay(planting);
-        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm };
+        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm + ' — this square, for good' };
         if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your ' + nm + ' — it is dry' };
         if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your ' + nm };
         // Nothing urgent asks for the hands: Use opens the garden
@@ -3904,6 +3934,15 @@ function createServer(overrides = {}) {
   }
   function wildAction(p, planting, now) {
     const nm = plantingDisplay(planting);
+    // Item 64: a grown, watered wild tree bearing fruit offers
+    // the shake-down first — for ANY hero, under the forage law
+    // (it is a wild tree, not a garden square; item 55's keeper
+    // law guards the planted beds, and this harms the tree not
+    // at all). After your gather, the offer falls through to
+    // water and release as before.
+    if (treeFruitReadyFor(p, planting, now)) {
+      return { kind: 'treefruit', label: `Shake down the ${nm}’s acorns — this tree` };
+    }
     if (isThirsty(planting, now)) {
       return { kind: 'water', label: isWatered(planting, now) ? 'Water the wild ' + nm : 'Water the wild ' + nm + ' — it sleeps, dry' };
     }
@@ -3927,21 +3966,6 @@ function createServer(overrides = {}) {
   // the planter's measure already full.
   function wildPlantAction(p, tx, ty) {
     if (wildGroundRefusal(tx, ty)) return null;
-    // The wild keeps the deliberate discipline — the kind in hand
-    // (keys 1–3) — but the pouch-first mercy of item 23 rides
-    // along: if the hand's kind is spent, the hand takes up the
-    // first kind the pouch does hold, so open ground never
-    // dead-ends while any seed rides along.
-    if (p.seeds[p.seed] <= 0) {
-      const held = PLANT_TYPES.find((t) => p.seeds[t] > 0);
-      if (held) p.seed = held;
-    }
-    if (p.seeds[p.seed] <= 0) {
-      return {
-        kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} here — needs ${SEED_NEED[p.seed]}`,
-        note: `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`,
-      };
-    }
     const sp = wildSpacingRefusal(tx, ty);
     if (sp) return { kind: 'note', label: 'Too close to another planting', note: sp };
     if (store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
@@ -3950,7 +3974,76 @@ function createServer(overrides = {}) {
         note: `You tend ${wildCapFor(p.level)} wild plantings — the measure for a hero of your level. Release one (Use offers it, standing on the planting — it will be gone) to plant another.`,
       };
     }
-    return { kind: 'wildplant', label: 'Plant ' + PLANT_LABEL[p.seed] + ' in the wild' };
+    // Item 65 (Daniel, Jan 1, 2027): the wild gets the chooser
+    // too — one planting flow, one rule, everywhere. The offer no
+    // longer names the hand's resting kind (the item-52 pack
+    // chips' last job); Use opens the chooser, the pouch is read
+    // fresh, and what the player picks is what goes in the
+    // ground. An empty pouch still gets the plain note.
+    const holds = PLANT_TYPES.some((t) => p.seeds[t] > 0)
+      || store.stackCount(p.id, 'berries') > 0
+      || store.stacksLike(p.id, 'cut:').length > 0;
+    if (!holds) {
+      return {
+        kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} here — needs ${SEED_NEED[p.seed]}`,
+        note: `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`,
+      };
+    }
+    return { kind: 'wildpick', label: 'Plant in the wild — choose what grows here' };
+  }
+
+  // The wild chooser's feed (item 65): what the pouch holds that
+  // can grow, read fresh at the moment of choosing — the seed
+  // kinds, berries (a berry plants its bush), and cuttings by
+  // name and giver, exactly as the garden sheet's chooser reads.
+  function sendWildPick(p) {
+    if (p.ws.readyState !== 1) return;
+    const cuts = store.stacksLike(p.id, 'cut:')
+      .filter((r) => parseCut(r.item))
+      .map((r) => ({ key: r.item, name: cutNameOf(r.item), n: r.qty, from: r.gift_from || null }));
+    p.ws.send(JSON.stringify({
+      t: 'wildpick',
+      seeds: { sapling: p.seeds.sapling || 0, garden: p.seeds.garden || 0, flowers: p.seeds.flowers || 0 },
+      berries: store.stackCount(p.id, 'berries'),
+      cuts,
+    }));
+  }
+
+  // The wild planting deed (item 65): the kind is the one the
+  // player PICKED in the chooser — a seed kind, a berry, or a
+  // cutting — judged again at the hero's feet, ground, spacing,
+  // and measure, exactly as the act-driven deed judged before.
+  function wildPlantDeed(p, key, now) {
+    const tx = Math.floor(p.x), ty = Math.floor(p.y);
+    if (wildGroundRefusal(tx, ty) || wildSpacingRefusal(tx, ty)
+      || store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
+      return sendNote(p, 'The ground will not take a seed here, not now.');
+    }
+    const cut = parseCut(key);
+    if (!PLANT_FROM[key] && !cut) return;
+    let kind, forced = null;
+    if (cut) {
+      const from = store.stackGiftFrom(p.id, key);
+      if (!store.takeSeed(p.id, key)) return sendNote(p, 'You hold no such cutting to plant.');
+      kind = cut.kind; forced = { v: cut.v, from };
+    } else {
+      if (!store.takeSeed(p.id, key)) {
+        return sendNote(p, `No ${SEED_NOUN[key][1]} in your pouch. ${SEED_WHERE[key]} Nothing grows from nothing.`);
+      }
+      kind = PLANT_FROM[key];
+    }
+    p.seeds = store.seedsOf(p.id);
+    const row = store.addPlanting(-1, tx, ty, kind, now);
+    const home = homeTownAt(tx, ty);
+    store.setPlantingGarden(row.id, {
+      planterId: p.id, homeTownId: home ? home.id : null,
+      growthMs: 0, anchorAt: now, waterUntil: now + cfg.plantWaterMs, lastYieldAt: now,
+    });
+    if (forced) store.setPlantingVariety(row.id, forced.v, forced.from || null);
+    else store.setPlantingVariety(row.id, pickVariety(kind, home ? 'town' + home.id : 'open', row.id));
+    sendInv(p);
+    awardStanding(p, 10, now);
+    return sendNote(p, `Planted in the wild country${home ? ' of ' + home.name : ''}. While it is tended and watered, it will hold a little light against the dark.`);
   }
 
   // The garden's order, computed from where things stand: a tree
@@ -4136,6 +4229,17 @@ function createServer(overrides = {}) {
         kind: 'note', label: `${fb.owner_name}’s fallen bundle`,
         note: `${fb.owner_name}’s fallen bundle — it waits for its owner, and no other hand may gather it. The Vale gives; it does not take.`,
       };
+    }
+    // Item 64: the orchard's ripe fruit is a deed now, not a
+    // silent gift for standing near (the old tickOrchard simply
+    // dropped a golden acorn into the pouch of whoever lingered —
+    // fruit you could see but never take, which is exactly the
+    // promise-without-a-handle Daniel named). A ripe tree within
+    // reach offers its gather, and the gather empties it.
+    for (const t of orchardTiles) {
+      if ((ripeAt.get(t.x + ',' + t.y) ?? Infinity) > now) continue;
+      const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
+      if (dx * dx + dy * dy <= 1.7 * 1.7) return { kind: 'orchard', label: 'Gather the orchard fruit — this tree' };
     }
     const fn = forageNodeNear(p, now);
     if (fn) return { kind: 'forage', label: FORAGE[fn.type].verb, node: fn };
@@ -4328,6 +4432,44 @@ function createServer(overrides = {}) {
       case 'chest': return sendChest(p, a.town);
       case 'notable': return readNotable(p, a.notable, now);
       case 'stone': return sendNote(p, STONE_TEXT);
+      case 'treefruit': {
+        // Item 64: shake down a wild tree's acorns — judged again
+        // at the deed. Two acorns for the pouch (the tree's own
+        // fruit: plantable, giftable), and the golden chance the
+        // yield table has always kept (a great tree — grown with
+        // elbow room — is the generous one). Then the boughs are
+        // bare FOR THIS HERO until the tree fruits again.
+        const planting = store.plantingAt(tx, ty);
+        if (!planting || planting.plot_id >= 0 || !treeFruitReadyFor(p, planting, now)) return;
+        restTreeFor(p, planting, now);
+        p.seeds.sapling = store.addSeed(p.id, 'sapling', 2);
+        const ord = (gardenOrder(store.allPlantings()).get(planting.id) || {});
+        let golden = false;
+        if (Math.random() < (ord.great ? 0.8 : 0.3)) {
+          const rowA = store.gatherAcorn(p.id);
+          p.pouch = rowA.acorn_pouch ?? rowA.acorns;
+          golden = true;
+        }
+        sendInv(p);
+        awardStanding(p, 3, now);
+        return sendNote(p, `You shake the ${plantingDisplay(planting)} — two acorns tumble down${golden ? ', and a golden one among them' : ''}. The boughs are bare now, until it fruits again.`);
+      }
+      case 'orchard': {
+        // Item 64: the orchard gather, as a deed (see currentAction).
+        for (const t of orchardTiles) {
+          const key = t.x + ',' + t.y;
+          if ((ripeAt.get(key) ?? Infinity) > now) continue;
+          const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
+          if (dx * dx + dy * dy > 1.7 * 1.7) continue;
+          ripeAt.set(key, now + cfg.ripenMs);
+          const row = store.gatherAcorn(p.id);
+          p.pouch = row.acorn_pouch ?? row.acorns;
+          sendInv(p);
+          awardStanding(p, 3, now);
+          return sendNote(p, 'A golden acorn, gathered from the orchard tree. The tree is bare now, and will fruit again in its season.');
+        }
+        return;
+      }
       case 'forage': {
         const node = a.node;
         if (!node || !forageReadyFor(p, node.x, node.y, now)) return;
@@ -4390,27 +4532,11 @@ function createServer(overrides = {}) {
         sendInv(p);
         return sendNote(p, 'You gather up your bundle — everything you carried is back in your pouch.');
       }
-      case 'wildplant': {
-        // The offer was judged when it was made (currentAction);
-        // judge it once more at the deed, for the world may have
-        // changed underfoot — then spend the seed and set the plant.
-        if (wildGroundRefusal(tx, ty) || wildSpacingRefusal(tx, ty)
-          || store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
-          return sendNote(p, 'The ground will not take a seed here, not now.');
-        }
-        if (!store.takeSeed(p.id, p.seed)) {
-          return sendNote(p, `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`);
-        }
-        p.seeds = store.seedsOf(p.id);
-        const row = store.addPlanting(-1, tx, ty, p.seed, now);
-        const home = homeTownAt(tx, ty);
-        store.setPlantingGarden(row.id, {
-          planterId: p.id, homeTownId: home ? home.id : null,
-          growthMs: 0, anchorAt: now, waterUntil: now + cfg.plantWaterMs, lastYieldAt: now,
-        });
-        store.setPlantingVariety(row.id, pickVariety(p.seed, home ? 'town' + home.id : 'open', row.id));
-        awardStanding(p, 10, now);
-        return sendNote(p, `Planted in the wild country${home ? ' of ' + home.name : ''}. While it is tended and watered, it will hold a little light against the dark.`);
+      case 'wildpick': case 'wildplant': {
+        // Item 65: Use on open ground opens the chooser; the deed
+        // itself arrives as its own message (below) carrying the
+        // kind the player picked.
+        return sendWildPick(p);
       }
       case 'harvest': {
         const planting = store.plantingAt(tx, ty);
@@ -5069,23 +5195,6 @@ function createServer(overrides = {}) {
     }
   }
 
-  function tickOrchard(now) {
-    for (const p of players.values()) {
-      if (now < p.pickCdUntil) continue;
-      for (const t of orchardTiles) {
-        const key = t.x + ',' + t.y;
-        if ((ripeAt.get(key) ?? Infinity) > now) continue;
-        const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
-        if (dx * dx + dy * dy > 1.7 * 1.7) continue;
-        ripeAt.set(key, now + cfg.ripenMs);
-        const row = store.gatherAcorn(p.id);
-        p.pouch = row.acorn_pouch ?? row.acorns;
-        p.pickCdUntil = now + 800;
-        break;
-      }
-    }
-  }
-
   let lbCache = { at: 0, rows: [] };
   // The homestead feed's version (item 42): bumped by deeds in
   // onMessage, read per player in buildState.
@@ -5107,6 +5216,12 @@ function createServer(overrides = {}) {
       if (isWatered(pl, now)) flags |= 1;
       if (ord.great && stageOf(pl, now) >= 2) flags |= 2;
       if (ord.bright) flags |= 16;
+      // Item 64: bit 32 — this tree SHOWS fruit. On a plot the
+      // fact is the world's (a grown, watered tree fruits for its
+      // keeper on the yield rhythm, and anyone may see it laden);
+      // in the wild the bit is per-viewer and set in the wp map
+      // below, where the viewer is known. What you see is true.
+      if (pl.plot_id >= 0 && pl.type === 'sapling' && stageOf(pl, now) >= 2 && isWatered(pl, now)) flags |= 32;
       const row = [pl.x, pl.y, PLANT_TYPES.indexOf(pl.type), stageOf(pl, now), flags];
       if (pl.plot_id >= 0) {
         if (!byPlot.has(pl.plot_id)) byPlot.set(pl.plot_id, []);
@@ -5176,7 +5291,7 @@ function createServer(overrides = {}) {
       tickMonsters(now);
       tickProjectiles(now);
       tickGate(now);
-      tickOrchard(now);
+      // (The orchard is gathered by deed now — item 64. No tick grants it.)
       tickPlayers(now);
     }
     const base = buildState(now);
@@ -5263,7 +5378,7 @@ function createServer(overrides = {}) {
         // planter column is spent here — it becomes the "mine" flag
         // (8) and the "holding light" flag (4), and never rides on.
         wp: near(bkWp, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
-          .map((e) => [e[0], e[1], e[2], e[3], e[4] | (e[4] & 1 ? 4 : 0) | (e[5] === p.id ? 8 : 0)]),
+          .map((e) => [e[0], e[1], e[2], e[3], e[4] | (e[4] & 1 ? 4 : 0) | (e[5] === p.id ? 8 : 0) | (treeFruitShowingFor(p, e, now) ? 32 : 0)]),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
           rn: p.renown, ov: p.overflow || 0, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,

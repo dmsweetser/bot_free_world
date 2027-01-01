@@ -165,7 +165,7 @@ test('watering a neighbor’s plant is a kindness the Vale remembers', async (t)
   a.conn.ws.close(); b.conn.ws.close();
 });
 
-test('orchard fruit: acorns come only from ripe orchard trees', async (t) => {
+test('orchard fruit: a ripe tree offers its gather, and the deed — not lingering — takes it (item 64)', async (t) => {
   const { handle, base, wsBase } = await startTestServer({ ripenMs: 0 });
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Picker');
@@ -181,6 +181,17 @@ test('orchard fruit: acorns come only from ripe orchard trees', async (t) => {
   }
   assert.ok(spot, 'found a place to stand by the orchard');
   Object.assign(a.p, spot);
+  // Item 64: lingering grants nothing — the fruit is taken by
+  // the deed, not by standing near. (The old silent auto-pickup
+  // is what Daniel named: fruit you could see but never take.)
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(handle.store.getPlayer(a.p.id).acorns, 0, 'no acorn arrives for merely standing by');
+  // The offer names the gather; Use takes it.
+  await waitFor(() => {
+    const s = [...a.conn.msgs].reverse().find((m) => m.t === 's' && m.me && m.me.prompt);
+    return s && s.me.prompt[0] === 'orchard';
+  });
+  a.conn.ws.send(JSON.stringify({ t: 'act' }));
   await waitFor(() => handle.store.getPlayer(a.p.id).acorns >= 1);
   a.conn.ws.close();
 });

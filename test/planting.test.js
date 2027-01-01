@@ -58,7 +58,7 @@ test('item 53: a plot is full only when all twenty squares grow — and a saplin
   a.conn.ws.close();
 });
 
-test('item 52: in the wild, the plant action offers the sapling in hand, and planting grows a named tree', async (t) => {
+test('items 52+65: in the wild, Use opens the chooser, the pick is what plants, and it grows a named tree', async (t) => {
   const { handle, base, wsBase } = await startTestServer({});
   t.after(() => handle.close());
   const st = handle.store;
@@ -78,17 +78,25 @@ test('item 52: in the wild, the plant action offers the sapling in hand, and pla
   }
   assert.ok(spot, 'open wild ground exists');
   Object.assign(a.p, { x: spot.x + 0.5, y: spot.y + 0.5 });
-  // The hand starts on the sapling (both sides' default); the
-  // offer must name it.
+  // Item 65: the offer is the chooser, not a kind — the prompt
+  // names the choosing, and Use answers with the pouch read fresh.
   await waitFor(() => {
     const s = [...a.conn.msgs].reverse().find((m) => m.t === 's' && m.me && m.me.prompt);
-    return s && s.me.prompt[0] === 'wildplant' && /sapling/.test(s.me.prompt[1] || '');
+    return s && s.me.prompt[0] === 'wildpick' && /choose/.test(s.me.prompt[1] || '');
   });
   await sleep(400);
   act(a.conn);
+  await waitFor(() => {
+    const wp = [...a.conn.msgs].reverse().find((m) => m.t === 'wildpick');
+    return wp && wp.seeds && wp.seeds.sapling === 2 && wp.seeds.garden === 2;
+  });
+  // The pick is what plants: choose the sapling, though the pouch
+  // holds garden seeds too — a named tree goes in, one sapling spent.
+  a.conn.ws.send(JSON.stringify({ t: 'wildplant', seed: 'sapling' }));
   await waitFor(() => st.allPlantings().some((r) => r.plot_id === -1 && r.type === 'sapling'));
   const wild = st.allPlantings().find((r) => r.plot_id === -1 && r.type === 'sapling');
   assert.ok(wild.variety != null && I.varietyDisplay('sapling', wild.variety), 'the wild sapling grows toward a named sort: ' + I.varietyDisplay('sapling', wild.variety));
-  assert.equal(st.stackCount(a.p.id, 'sapling'), 1, 'one sapling spent, one remains');
+  assert.equal(st.seedsOf(a.p.id).sapling, 1, 'one sapling spent, one remains');
+  assert.equal(st.seedsOf(a.p.id).garden, 2, 'the unpicked kind is untouched');
   a.conn.ws.close();
 });
