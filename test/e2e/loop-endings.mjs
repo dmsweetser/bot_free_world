@@ -101,6 +101,7 @@ async function walkTo(page, tx, ty, timeout = 60000) {
   let path = await planPath(page, tx, ty);
   if (!path) throw new Error(`walkTo ${tx},${ty}: no route`);
   let wi = 0, planAt = Date.now();
+  let rekeyAt = 0;
   let anchor = null, anchorAt = 0, wiggle = null, wiggleUntil = 0;
   try {
     while (Date.now() - t0 < timeout) {
@@ -131,6 +132,16 @@ async function walkTo(page, tx, ty, timeout = 60000) {
       if (Date.now() < wiggleUntil && wiggle) { dx = wiggle[0]; dy = wiggle[1]; }
       else if (Date.now() - anchorAt > 1100) { wiggle = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)]; wiggleUntil = Date.now() + 260; anchorAt = Date.now(); }
       await setKey('KeyA', dx < -0.25); await setKey('KeyD', dx > 0.25);
+      // Re-press held keys every couple of seconds: a held key is
+      // a promise the page can quietly break (blur suspends
+      // steering; a hidden beat clears the key set), while this
+      // walker's ledger still says "down" — on a long straight
+      // road the hero then freezes with nothing near him. A fresh
+      // press re-arms everything (see e2e.mjs walkTo).
+      if (held.size && Date.now() - rekeyAt > 2000) {
+        rekeyAt = Date.now();
+        for (const code of [...held]) { await page.keyboard.up(code); await page.keyboard.down(code); }
+      }
       await setKey('KeyW', dy < -0.25); await setKey('KeyS', dy > 0.25);
       await sleep(90);
     }

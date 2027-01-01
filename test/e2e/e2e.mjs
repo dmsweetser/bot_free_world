@@ -186,7 +186,7 @@ async function walkTo(page, tx, ty, timeout = 30000) {
   // hero has not moved in over a second, back off and strafe for a
   // beat, then resume.
   let anchor = null, anchorAt = 0, wiggle = null, wiggleUntil = 0;
-  let deathCheckAt = 0;
+  let deathCheckAt = 0, rekeyAt = 0;
   try {
     for (;;) {
       // A fall on the road raises the death screen, and the wake
@@ -250,6 +250,25 @@ async function walkTo(page, tx, ty, timeout = 30000) {
       })();
       await setKey('KeyD', dir.x > 0.35); await setKey('KeyA', dir.x < -0.35);
       await setKey('KeyS', dir.y > 0.35); await setKey('KeyW', dir.y < -0.35);
+      // Re-press the held keys every couple of seconds. A held key
+      // is a promise the page can quietly break — a blur suspends
+      // steering, a hidden beat clears the key set, a throttled
+      // timer starves the input heartbeat — while this walker's own
+      // ledger still says "down", so on a long straight road (no
+      // direction change to re-send) the hero simply stops, frozen
+      // mid-country with nothing near him (the towns road-walk and
+      // two loop stalls, Dec 31). A fresh press re-arms everything,
+      // the way a player's micro-adjustments do without thinking.
+      if (held.size && now - rekeyAt > 2000) {
+        rekeyAt = now;
+        // A crowded browser can throttle a page it deems background
+        // — its timers and rAF crawl, and the client's own input
+        // heartbeat starves no matter what keys say (the darkness
+        // Warrens road, full run 5: a full-health hero crawling
+        // 25 tiles in three minutes). Foreground is the cure.
+        await page.bringToFront().catch(() => {});
+        for (const code of [...held]) { await page.keyboard.up(code); await page.keyboard.down(code); }
+      }
       await sleep(90);
     }
   } finally {
@@ -569,8 +588,12 @@ async function townsJourney(browser) {
         if (p) {
           samples.push(p.x);
           if (!roadShot && p.x > 104 && p.x < 140) {
-            roadShot = true;
-            await page.screenshot({ path: path.join(shots, 'road.png') });
+            // A screenshot can lose a race with a busy page; only
+            // count the shot when it lands, and try again on the
+            // next sample in the window (this check flaked twice
+            // under full-suite load with the walk itself clean).
+            try { await page.screenshot({ path: path.join(shots, 'road.png') }); roadShot = true; }
+            catch { /* still on the road — the next sample retries */ }
           }
         }
         await sleep(200);
@@ -1334,12 +1357,16 @@ async function darknessJourney(browser) {
     // the middle of the country first, then east along the north
     // edge into the Warrens. And if he is still felled on the
     // road, walk again, tapping the death screen away each time.
-    await walkTo(w.page, 78.5, 9.5, 90000).catch(() => {});
+    await walkTo(w.page, 78.5, 9.5, 120000).catch(() => {});
     const lairStand = await darkStand(w.page, 129, 9);
     let atLair = false;
-    for (let attempt = 0; attempt < 3 && !atLair; attempt++) {
+    // Five tries, not three: the doubled country's road is half
+    // again as long, the warden walks it at whatever health the
+    // goblin fight left him, and under full-suite load every leg
+    // of it runs slower (runs 5–6 each spent all three tries).
+    for (let attempt = 0; attempt < 5 && !atLair; attempt++) {
       await dismissDeath(w.page);
-      try { await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 90000); atLair = true; }
+      try { await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 120000); atLair = true; }
       catch { /* felled or wedged on the long road — walk again */ }
     }
     if (!atLair) throw new Error('darkness: the road to the Warrens could not be walked');
