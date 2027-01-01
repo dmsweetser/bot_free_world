@@ -784,7 +784,13 @@ async function phaseCJourney(browser) {
     // outbid the shafts whenever both are ripe — so this journey
     // walks to a coppice that stands alone, the way a player who
     // wants shafts (not acorns) would choose.
-    const stand = await pageR.evaluate(() => {
+    // The finder returns the coppice's own tile as well as a
+    // stand: a stand can be shadowed — another ripe source in
+    // range of the STAND (not of the coppice) outbids the shafts
+    // there, and the prompt never comes (full run 14). The
+    // journey then tries the coppice's other sides, and a second
+    // coppice after that, the way a player walks around a tree.
+    const findCoppice = (skipKey) => pageR.evaluate((skip) => {
       const FLOOR = new Set(['.', 'd', 'f', 'h', '=', 'S', 'p', 'w']);
       const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
       const SRC = new Set(['O', 'b', 'w', 'y']);
@@ -797,8 +803,8 @@ async function phaseCJourney(browser) {
       while (q.length) {
         const [x, y] = q.shift();
         for (const [nx, ny, ch] of nodes) {
-          if (ch !== 'y' || !clean([nx, ny])) continue;
-          if (Math.abs(nx - x) + Math.abs(ny - y) === 1) return { x: x + 0.5, y: y + 0.5 };
+          if (ch !== 'y' || !clean([nx, ny]) || (nx + ',' + ny) === skip) continue;
+          if (Math.abs(nx - x) + Math.abs(ny - y) === 1) return { x: x + 0.5, y: y + 0.5, cx: nx, cy: ny };
         }
         for (const [dx, dy] of DIRS) {
           const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
@@ -806,10 +812,20 @@ async function phaseCJourney(browser) {
         }
       }
       return null;
-    });
-    ok(!!stand, 'phasec: a coppice grows in the Vale');
-    await walkTo(pageR, stand.x, stand.y, 45000);
-    await waitPrompt(pageR, 'Cut arrow shafts');
+    }, skipKey || '');
+    let cut = false, coppiceSkip = '';
+    for (let ci = 0; ci < 2 && !cut; ci++) {
+      const stand = await findCoppice(coppiceSkip);
+      if (ci === 0) ok(!!stand, 'phasec: a coppice grows in the Vale');
+      if (!stand) break;
+      const sides = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([dx, dy]) => ({ x: stand.cx + dx + 0.5, y: stand.cy + dy + 0.5 }));
+      for (const s of sides) {
+        await walkTo(pageR, s.x, s.y, 30000).catch(() => {});
+        try { await waitPrompt(pageR, 'Cut arrow shafts', 4000); cut = true; break; } catch { /* shadowed side — walk around */ }
+      }
+      coppiceSkip = stand.cx + ',' + stand.cy; // another coppice next time
+    }
+    if (!cut) throw new Error('phasec: no coppice side would offer its shafts');
     await pageR.keyboard.press('KeyE');
     await pageR.waitForFunction(() => (S.me.sd || [])[3] >= 3, null, { timeout: 8000 });
     ok(true, 'phasec: Robin cut arrow-shafts at the coppice');
