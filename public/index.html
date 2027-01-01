@@ -255,7 +255,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div style="border-top:1px solid #a8873c;margin:12px 0 8px"></div>
   <div class="row"><button id="adsponsor">Sponsor a notice</button></div>
   <div id="sponsorBox" style="display:none">
-    <div class="small" style="margin:6px 0">Sponsored notices are text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for good — one payment, and it stays. Anyone may also offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
+    <div class="small" style="margin:6px 0">Sponsored notices are text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for good — one payment, and it stays. On the board they stand newest first: the newest sponsor takes the top. Anyone may also offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
     <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
     <div id="admsg" class="small"></div>
   </div>
@@ -796,12 +796,16 @@ $('objX').onclick=()=>{objOff=true;$('obj').style.display='none'};
 let boardNews=[];
 function openBoard(list,news){ads=list||[];boardNews=news||[];boardAt=myPos?{x:myPos.x,y:myPos.y}:null;$('board').style.display='flex';drawAds()}
 function escHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function drawAds(){ // the notices ARE the board: the Vale's own
-  // news first, then every sponsored notice, all of them, no
-  // rotation hiding any away (Daniel, Dec 31, 2026).
-  const newsHtml=boardNews.length?boardNews.map(n=>`<div class="ad"><b style="color:#8a6d1f">NEWS OF THE VALE</b><br>${escHtml(n)}</div>`).join(''):'';
-  const adHtml=ads.length?ads.map(a=>`<div class="ad"><b>SPONSORED</b>${a.date?` · <span class="small">${new Date(a.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</span>`:''}<br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):'';
-  $('ads').innerHTML=newsHtml+adHtml||'<div class="small">No notices pinned just now.</div>'}
+function drawAds(){ // the board in two chambers (Daniel, Dec 31,
+  // 2026): SPONSORED stands at the top — every live post, newest
+  // first, in its own scrolling chamber, so no flood of Vale news
+  // can ever push a sponsor off the board — and THE VALE'S NEWS
+  // flows below it, capped at the latest twelve.
+  const spHead='<div style="margin:10px 0 2px"><b style="letter-spacing:.06em">SPONSORED</b> <span class="small">— newest first; every one stays</span></div>';
+  const sp=ads.length?ads.map(a=>`<div class="ad">${a.date?`<span class="small">${new Date(a.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</span><br>`:''}${escHtml(a.text)}<br><span class="small">— ${escHtml(a.by)}</span></div>`).join(''):'<div class="small">No sponsored notices yet.</div>';
+  const nwHead=`<div style="margin:12px 0 2px"><b style="letter-spacing:.06em">THE VALE’S NEWS</b> <span class="small">— the board holds the latest ${boardNews.length}${boardNews.length>=12?' of twelve; older news blows away':''}</span></div>`;
+  const nw=boardNews.length?boardNews.map(n=>`<div class="ad">${escHtml(n)}</div>`).join(''):'<div class="small">All quiet in the Vale.</div>';
+  $('ads').innerHTML=spHead+`<div style="max-height:34vh;overflow:auto">${sp}</div>`+nwHead+nw}
 
 // The full-screen garden view (Dec 31, 2026 rebuild round): the
 // plot under your feet, square by square. The server re-sends the

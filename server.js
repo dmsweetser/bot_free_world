@@ -4072,7 +4072,7 @@ function createServer(overrides = {}) {
     countImpressions(p, live);
     const ads = live.map((a) => ({ text: a.text, by: a.author || a.player_name, date: a.paid_at || a.submitted_at }));
     const news = worldNotices.map((n) => n.text);
-    if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'board', ads, news }));
+    if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'board', ads, news, newsCap: 12 }));
   }
   function submitAd(p, text) {
     const reply = (t2) => { if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'admsg', text: t2 })); };
@@ -4521,7 +4521,7 @@ function createServer(overrides = {}) {
       inDanger, isTownGround, moveMonsterAxis,
       maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
-      world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList,
+      world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList, addWorldNotice,
       homeTownAt, bandOf, bandDistToCanvas, wildCapFor, effGrowthOf, isWatered, gardenOrder,
       stripeInfo: () => ({ configured: stripeConfigured(), priced: stripePriced(), ready: stripeReady(), priceCents: cfg.adPriceCents }),
       project: () => project,

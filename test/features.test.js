@@ -520,3 +520,29 @@ test('readership: distinct heroes per day, aggregate only, behind a private toke
   assert.equal((await fetch(base + '/ads/stats/nope-not-a-token')).status, 404, 'a wrong token opens nothing');
   a.conn.ws.close(); b.conn.ws.close();
 });
+
+test('the board in two chambers: sponsored complete and newest-first on top, the news capped below', async (t) => {
+  const { handle, base, wsBase } = await startTestServer({ authorName: 'Board Author' });
+  t.after(() => handle.close());
+  // Three sponsors go live at staggered times.
+  const mk = (text, at) => {
+    const row = handle.store.addAd(0, 'Sponsor', null, text, at);
+    handle.store.adPaid(row.id, at);
+  };
+  mk('First up', 1_700_000_000_000);
+  mk('Second up', 1_700_000_001_000);
+  mk('Third up', 1_700_000_002_000);
+  // A flood of Vale news — fifteen falls, more than the board holds.
+  for (let i = 1; i <= 15; i++) handle.internals.addWorldNotice(`Notice number ${i} — someone fell.`);
+  const h = await joinPlayer(handle, base, wsBase, makeCredential(), 'Board Reader');
+  const town = handle.internals.world.towns[0];
+  h.p.x = town.board_x + 0.5; h.p.y = town.board_y + 1.5;
+  h.conn.ws.send(JSON.stringify({ t: 'board' }));
+  await waitFor(() => h.conn.msgs.some((m) => m.t === 'board'), 4000, 'the board answers');
+  const b = h.conn.msgs.filter((m) => m.t === 'board').pop();
+  assert.deepEqual(b.ads.map((a) => a.text), ['Third up', 'Second up', 'First up'], 'sponsored: all of them, newest first — the newest sponsor holds the top');
+  assert.equal(b.news.length, 12, 'the news is capped at twelve, however hard the day');
+  assert.equal(b.news[0], 'Notice number 15 — someone fell.', 'the news runs newest first');
+  assert.equal(b.news[11], 'Notice number 4 — someone fell.', 'the cap keeps the most recent');
+  assert.equal(b.newsCap, 12, 'the board says its cap plainly');
+});
