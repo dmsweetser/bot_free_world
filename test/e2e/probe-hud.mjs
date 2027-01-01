@@ -7,11 +7,14 @@
 // 36) and the tap-away-to-close is kept (item 37). The Menu and
 // Close buttons live in the tab row, at hand from either tab.
 // The right side of the screen belongs to the world again.
-// The probe also covers throwing away (Daniel, Jan 1, 2027):
-// on the Pack tab, a good's Throw away button arms on the
-// first tap — face stating what, how many, and for good — and
-// destroys the whole stack on the second.
-// Frames: hud-{rest,open,open-pack,toss-armed}-{phone,desktop}.png
+// The probe also covers throwing away (Daniel, Jan 1, 2027;
+// scope settled the same day): GEAR ONLY. On the Pack tab a
+// gear piece's Throw away button arms on the first tap — face
+// naming the piece, and for good (an exclusive's face carries
+// its weight) — and destroys the piece on the second. No good
+// carries the button at all: food, acorns, seeds, blooms, and
+// arrows are protected.
+// Frames: hud-{rest,open,open-pack,toss-gear-armed}-{phone,desktop}.png
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -79,7 +82,7 @@ try {
   const me = db.prepare("SELECT id FROM players WHERE name = 'Hud Phone'").get();
   const setInv = (item, qty) => db.prepare('INSERT INTO inventory (player_id, item, qty) VALUES (?, ?, ?) ON CONFLICT(player_id, item) DO UPDATE SET qty = excluded.qty').run(me.id, item, qty);
   for (const [it, q] of [['berries', 14], ['blooms', 6], ['herbs', 5], ['honeycomb', 4], ['arrow', 40], ['sapling', 9], ['garden', 8], ['flowers', 7]]) setInv(it, q);
-  for (const def of ['coppice-bill', 'thornweave-shawl', 'oak-bow', 'reed-sling', 'iron-cap', 'wool-cloak', 'stone-axe', 'leather-jerkin']) {
+  for (const def of ['coppice-bill', 'thornweave-shawl', 'oak-bow', 'reed-sling', 'iron-cap', 'wool-cloak', 'stone-axe', 'leather-jerkin', 'thornwood-staff', 'the-iron-pot']) {
     db.prepare('INSERT INTO gear_items (def, owner_id, town_id) VALUES (?, ?, NULL)').run(def, me.id);
   }
   db.close();
@@ -158,29 +161,42 @@ try {
   });
   ok(ate === true, 'pack item actions (Eat) live and wired in the Pack tab');
 
-  // ---- throw away: first tap arms, second tap destroys ----
-  const armState = await P.page.evaluate(() => {
-    const b = document.querySelector('[data-toss="berries"]');
-    return b ? { face: b.dataset.confirm, arrows: document.querySelector('[data-toss="arrow"]')?.dataset.confirm || null } : null;
-  });
-  ok(!!armState, 'throw-away rides the berries row in the Pack tab');
-  ok(armState && /Throw away all 40 arrows — for good\?/.test(armState.arrows || ''), 'the arrows confirm names the whole stack and its end');
-  await P.page.tap('[data-toss="berries"]');
-  await sleep(300);
-  const armed = await P.page.evaluate(() => {
-    const b = document.querySelector('[data-toss="berries"]');
-    return b ? { armed: b.classList.contains('armed'), text: b.textContent, still: (typeof INV !== 'undefined' && INV && INV.stack.berries) } : null;
-  });
-  ok(armed && armed.armed && /Throw away all 14 baskets of berries — for good\?/.test(armed.text), 'first tap arms the button — its face states what, how many, and for good');
-  ok(armed && armed.still === 14, 'an armed tap destroys nothing yet');
-  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-toss-armed-phone.png' });
-  await P.page.tap('[data-toss="berries"]');
-  await P.page.waitForFunction(() => typeof INV !== 'undefined' && INV && INV.stack.berries === 0, null, { timeout: 5000 });
-  const tossed = await P.page.evaluate(() => ({
-    btnGone: !document.querySelector('[data-toss="berries"]'),
-    rowZero: (document.getElementById('invBox').textContent.match(/Baskets of berries ×0/) || []).length === 1,
+  // ---- throw away: GEAR ONLY — goods carry no button at all ----
+  const protectedState = await P.page.evaluate(() => ({
+    berries: !!document.querySelector('[data-toss="berries"]'),
+    arrows: !!document.querySelector('[data-toss="arrow"]'),
+    acorns: !!document.querySelector('[data-toss="acorn"]'),
+    blooms: !!document.querySelector('[data-toss="blooms"]'),
+    seeds: !!document.querySelector('[data-toss="garden"]'),
+    anyGood: [...document.querySelectorAll('[data-toss]')].some((b) => !b.dataset.toss.startsWith('gear:')),
   }));
-  ok(tossed.btnGone && tossed.rowZero, 'second tap destroys the whole stack — the pack tells the truth at once');
+  ok(!protectedState.anyGood && !protectedState.berries && !protectedState.arrows && !protectedState.acorns && !protectedState.blooms && !protectedState.seeds,
+    'throw-away is gear only — no good in the pack carries the button (food, acorns, seeds, blooms, arrows protected)');
+
+  // ---- a staff: first tap arms, second tap destroys ----
+  const staff = await P.page.evaluate(() => {
+    const g = (typeof INV !== 'undefined' && INV ? INV.gear : []).find((x) => x[1] === 0 && x[2] === 5); // Thornwood Staff
+    const pot = (typeof INV !== 'undefined' && INV ? INV.gear : []).find((x) => x[1] === 0 && x[2] === 12); // The Iron Pot
+    const potBtn = pot ? document.querySelector(`[data-toss="gear:${pot[0]}"]`) : null;
+    return g ? { id: g[0], key: 'gear:' + g[0], potFace: potBtn ? potBtn.dataset.confirm : null } : null;
+  });
+  ok(!!staff, 'the Thornwood Staff rides the pack with its gear key');
+  ok(staff && /your calling’s own treasure/.test(staff.potFace || ''), 'an exclusive’s confirm face carries its weight (the Iron Pot)');
+  await P.page.evaluate((key) => { document.querySelector(`[data-toss="${key}"]`)?.scrollIntoView({ block: 'center' }); }, staff.key);
+  await sleep(250);
+  await P.page.tap(`[data-toss="${staff.key}"]`);
+  await sleep(300);
+  const armed = await P.page.evaluate((id) => {
+    const b = document.querySelector(`[data-toss="gear:${id}"]`);
+    return b ? { armed: b.classList.contains('armed'), text: b.textContent, still: (typeof INV !== 'undefined' && INV && INV.gear.some((x) => x[0] === id)) } : null;
+  }, staff.id);
+  ok(armed && armed.armed && /Throw away Thornwood Staff — for good\?/.test(armed.text), 'first tap arms the staff’s button — its face names the piece, and for good');
+  ok(armed && armed.still === true, 'an armed tap destroys nothing yet');
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-toss-gear-armed-phone.png' });
+  await P.page.tap(`[data-toss="${staff.key}"]`);
+  await P.page.waitForFunction((id) => typeof INV !== 'undefined' && INV && !INV.gear.some((x) => x[0] === id), staff.id, { timeout: 5000 });
+  const tossed = await P.page.evaluate((id) => ({ btnGone: !document.querySelector(`[data-toss="gear:${id}"]`) }), staff.id);
+  ok(tossed.btnGone, 'second tap destroys the staff — the pack tells the truth at once');
 
   // ---- Close rides the tab row: it works from the Pack tab ----
   await P.page.tap('#hudX');

@@ -3273,39 +3273,57 @@ function createServer(overrides = {}) {
     sendInv(p);
   }
 
-  // Throwing away (Daniel, Jan 1, 2027): a pack good can be
+  // Throwing away (Daniel, Jan 1, 2027): a piece of GEAR can be
   // discarded from the pack — destroyed, gone for good, NOT
   // dropped on the ground (no bundle, no spill, nothing left
-  // behind). The whole stack goes at once, and the client's
-  // two-tap arm makes the permanence plain before the deed is
-  // ever sent; the server is the authority all the same. Scope
-  // is the pack's goods — produce, seeds, cuttings, arrows,
-  // golden acorns. Gear is NOT throwable: an exclusive travels
-  // by gift through the town chest, and the rest stays earned.
+  // behind). The client's two-tap arm makes the permanence
+  // plain before the deed is ever sent; the server is the
+  // authority all the same. The scope, as Daniel settled it the
+  // same day, is gear ONLY — staffs and stuff. Everything else
+  // in the pack is protected: the consumable foods (what the
+  // pack offers Eat on), golden acorns and ordinary acorns,
+  // seeds, cuttings, cut blooms, and arrows are eaten, planted,
+  // shot, or given — never thrown away — and a forged toss
+  // aimed at any of them is refused plainly, the thing intact.
   // Nothing is logged and nothing new is stored — a row is
   // removed, and the pack refreshes with the deed.
-  const TOSS_ITEMS = ['arrow', 'sapling', 'garden', 'flowers', 'acorn', 'berries', 'blooms', 'herbs', 'honeycomb'];
   function tossItem(p, item, now) {
-    if (!parseCut(item) && !TOSS_ITEMS.includes(item)) {
-      return sendNote(p, 'That is not thrown away. Goods go; gear stays — an exclusive travels by gift through the town chest.');
+    if (typeof item === 'string' && item.startsWith('gear:')) {
+      return tossGear(p, Number(item.slice(5)), now);
+    }
+    if (EAT_HEAL[item]) {
+      return sendNote(p, 'Food is never thrown away in the Vale — eat it, or leave it at the town chest for whoever is hungry.');
+    }
+    return sendNote(p, 'That is not thrown away — only gear is thrown away.');
+  }
+
+  // Throwing away a piece of gear (Daniel, Jan 1, 2027): one
+  // named thing, destroyed whole — the row itself deleted, as a
+  // stack's row is. A piece in hand or worn leaves the hand
+  // first, by the chest's own pattern (chestGiveGear clears the
+  // grip before the piece leaves the pack): the hero is never
+  // left holding a ghost. An exclusive's end is spoken with its
+  // weight — it was the calling's own treasure — but the law is
+  // the same: destruction is not a transfer, so nothing here
+  // bends the chest's gift rule.
+  function tossGear(p, id, now) {
+    const g = store.getGear(id);
+    if (!g || g.owner_id !== p.id) {
+      return sendNote(p, 'That piece is not in your pack to throw away.');
     }
     if (now < p.actCdUntil) return;
     p.actCdUntil = now + 250;
-    if (item === 'acorn') {
-      const n = store.pouchAcorns(p.id);
-      if (!n) return sendNote(p, 'No golden acorns in your pouch to throw away.');
-      store.clearPouchAcorns(p.id); // the spendable pouch empties; the lifetime count is history, not goods
-      p.pouch = 0;
-      sendNote(p, `You throw away ${n > 1 ? `all ${n} ` : ''}${itemNoun('acorn', n)} — gone for good.`);
-    } else {
-      const n = store.stackCount(p.id, item);
-      if (!n) return sendNote(p, `No ${itemNoun(item, 2)} in your pack to throw away.`);
-      store.dropStack(p.id, item);
-      p.seeds = store.seedsOf(p.id);
-      p.arrows = store.stackCount(p.id, 'arrow');
-      sendNote(p, `You throw away ${n > 1 ? `all ${n} ` : ''}${itemNoun(item, n)} — gone for good.`);
-    }
-    sendInv(p); // the pack tells the truth at once, as at the chest
+    const isW = !!WEAPON_BY_ID[g.def];
+    const def = isW ? WEAPON_BY_ID[g.def] : ARMOR_BY_ID[g.def];
+    if (!def) return;
+    if (p.wItem && p.wItem.id === g.id) { p.wItem = null; p.wDef = FISTS; store.setEquipped(p.id, 'weapon', null); }
+    if (p.aItem && p.aItem.id === g.id) { p.aItem = null; p.aDef = NO_ARMOR; store.setEquipped(p.id, 'armor', null); }
+    store.removeGear(g.id);
+    const nm = def.name.startsWith('The ') ? def.name : `the ${def.name}`;
+    sendNote(p, def.only
+      ? `You throw away ${nm} — your calling’s own treasure, gone for good.`
+      : `You throw away ${nm} — gone for good.`);
+    sendInv(p);
   }
 
   // Equip or put away a piece of gear. Universal gear never refuses

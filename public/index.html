@@ -1386,22 +1386,15 @@ function refreshHeal(){
   b.style.display='flex';
   b.innerHTML='<img class="ic" alt="" src="'+iconURL(pick[0])+'">Eat '+pick[1]+' +'+pick[2];
 }
-// Throwing away (Daniel, Jan 1, 2027): every pack good carries
-// a Throw away button where the item's other actions live. The
-// deed is forever — the whole stack, destroyed, nothing dropped
-// — so the button arms first: its face becomes the whole truth
-// (what, how many, for good), and only a second tap sends it.
-// Gear carries no such button: gear is not thrown away — an
-// exclusive travels by gift through the town chest.
-const TOSS_NOUN={arrow:['arrow','arrows'],acorn:['golden acorn','golden acorns'],sapling:['acorn (sapling seed)','acorns (sapling seed)'],garden:['garden seed','garden seeds'],flowers:['flower seed','flower seeds'],blooms:['cut blooms','cut blooms'],berries:['basket of berries','baskets of berries'],herbs:['herb bundle','herb bundles'],honeycomb:['honeycomb','honeycomb']};
+// Throwing away (Daniel, Jan 1, 2027): GEAR ONLY — every weapon
+// and armor piece in the pack carries a Throw away button beside
+// its Take up. The deed is forever — the piece destroyed, nothing
+// dropped — so the button arms first: its face becomes the whole
+// truth (which piece, and for good), and only a second tap sends
+// it. Nothing else in the pack carries the button: food, acorns,
+// seeds, cuttings, blooms, and arrows are eaten, planted, shot,
+// or given — never thrown away.
 let tossArmKey=null,tossArmUntil=0,tossArmTimer=null;
-function tossBtn(key,n,noun){
-  if(!n||n<1)return'';
-  const nm=noun||TOSS_NOUN[key]||[key,key];
-  const face=n>1?`Throw away all ${n} ${nm[1]} — for good?`:`Throw away the ${nm[0]} — for good?`;
-  const armed=tossArmKey===key&&Date.now()<tossArmUntil;
-  return`<button class="tossBtn${armed?' armed':''}" data-toss="${key}" data-confirm="${face}">${armed?face:'Throw away'}</button>`;
-}
 function armOrToss(b){
   const key=b.dataset.toss;
   if(tossArmKey===key&&Date.now()<tossArmUntil){
@@ -1421,19 +1414,29 @@ function armOrToss(b){
     document.querySelectorAll('#invBox .tossBtn.armed').forEach(x=>{x.classList.remove('armed');x.textContent='Throw away'});
   },4600);
 }
+// A gear piece's Throw away: keyed by the piece itself ('gear:ID'),
+// its face naming the piece — and for a calling's own treasure,
+// saying so, so the second tap is never a surprise.
+function gearTossBtn(r){
+  const key='gear:'+r.id,nm=gearName(r.kind,r.idx);
+  const only=r.kind===0?(WCAT[r.idx]&&WCAT[r.idx][8]):(ACAT[r.idx]&&ACAT[r.idx][4]);
+  const face=only?`Throw away ${nm} — your calling’s own treasure, gone for good?`:`Throw away ${nm} — for good?`;
+  const armed=tossArmKey===key&&Date.now()<tossArmUntil;
+  return`<button class="tossBtn${armed?' armed':''}" data-toss="${key}" data-confirm="${face}">${armed?face:'Throw away'}</button>`;
+}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
   const ic=(k)=>`<img class="ics" src="${iconURL(k)}" alt="">`;
-  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0}${tossBtn('arrow',st.arrow||0)} · ${ic('acorn')} Golden acorns ×${st.acorn||0}${tossBtn('acorn',st.acorn||0)} — plant one to grow a golden oak, a landmark for good, or leave it in the chest as a gift; it is never money<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>${tossBtn(k,st[k]||0)}`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving${tossBtn('blooms',st.blooms||0)}</div>`+
+  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0} — plant one to grow a golden oak, a landmark for good, or leave it in the chest as a gift; it is never money<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const c of (INV.cuts||[])){
-    h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it where you stand — the planting chooser offers it, in the garden and in the wild — or give it at the town chest</span></span><span class="cb">${tossBtn(c.key,c.n,[escHtml(c.name),escHtml(c.name)+'s'])}</span></div>`;
+    h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it where you stand — the planting chooser offers it, in the garden and in the wild — or give it at the town chest</span></span></div>`;
   }
   for(const[item,nm,heal]of[['berries','Baskets of berries',4],['herbs','Herb bundles',12],['honeycomb','Honeycomb',8]]){
     const n=st[item]||0;
     h+=`<div class="crow"><span><img class="ic" src="${iconURL(item)}" alt=""> ${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health${item==='berries'?' · or plant one on a plot square — a berry grows a blueberry bush':''}</span></span>`+
-       (n>0?`<span class="cb"><button class="eatBtn" data-eat="${item}">Eat · +${heal}</button>${tossBtn(item,n)}</span>`:'')+`</div>`;
+       (n>0?`<span class="cb"><button class="eatBtn" data-eat="${item}">Eat · +${heal}</button></span>`:'')+`</div>`;
   }
   // Gear sorts itself by what it does IN YOUR HANDS (Daniel, Dec
   // 31, 2026): weapons first, then armor, best effective number
@@ -1450,7 +1453,7 @@ function renderInv(){
     const gain=r.kind===0?r.eff-eqWEff:r.eff-eqAEff;
     const up=!r.eq&&gain>0;
     h+=`<div class="crow${up?' upg':''}"><span class="grow" data-det="${r.id}"><img class="ic" src="${iconFor(r.kind,r.idx)}" alt=""> ${gearName(r.kind,r.idx)}${r.eq?' <b>· '+(r.eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">${gearCompact(r.kind,r.idx,st.arrow||0)}${up?` <b class="up">+${gain}</b>`:''}</span></span>`+
-       `<span class="cb"><button data-eq="${r.id}">${r.eq?'Put away':'Take up'}</button></span></div>`+
+       `<span class="cb"><button data-eq="${r.id}">${r.eq?'Put away':'Take up'}</button>${gearTossBtn(r)}</span></div>`+
        `<div class="small" id="det${r.id}" style="display:none;margin:-2px 0 6px 6px">${gearLine(r.kind,r.idx)}</div>`;
   }
   box.innerHTML=h;
