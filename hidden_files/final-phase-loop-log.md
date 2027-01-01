@@ -239,3 +239,20 @@ stronger: 126 unit tests, both loop harnesses end-to-end,
 every E2E journey green on its own, and the directed items
 each proven in play. What remains of the window: anchor
 spot-cycles, production checks, and the final report.
+
+## A game fix from the anchors — Jan 1, ~4:30 AM EST
+
+`fa8bfd3` **Strays come home** (deployed, spine-verified, hero
+identical): the monster random walk is unbiased, so over a long
+session a zone's pack — and its alpha — drifts tiles away from
+the lair it is named for. Anchor 11's leg 7 stood at Grubjaw's
+lair (hero at (124.7, 8.0), lair (128, 8)) with three beasts in
+sight and no alpha anywhere; the internals confirm alphas spawn
+home and nothing pulls them back (only trolls had a prowl
+radius). Beyond a dozen tiles from home, a beast with no
+quarry now turns homeward at the town-edge rule's own drift.
+New unit test proves it (a goblin set 30 tiles out closes the
+distance); suite 127/127; loop-play anchor 12 green after the
+deploy. This is the second true game defect the loop found —
+the first was the menu standing over the welcome after a
+start-over (`86afcbb`).
