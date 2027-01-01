@@ -85,7 +85,17 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 .gsq{position:relative}
 .gsq.spinning::after{content:'';position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #ffe9a8;border-top-color:rgba(255,233,168,.25);animation:spinRing .7s linear infinite;z-index:2}
 #btns button:active{background:rgba(96,128,62,.9)}
-#drawer{position:absolute;top:0;right:0;height:100%;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow-y:auto;padding:14px;box-sizing:border-box}
+#drawer{position:absolute;top:0;right:0;height:100%;height:100dvh;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow:hidden;padding:14px;box-sizing:border-box;display:flex;flex-direction:column}
+/* Item 36 (Daniel, Jan 1, 2027): the pack scrolls in its own
+   region — the header (who he is, what he wears, a waiting boon)
+   stands steady above it, and the region below is plainly a
+   region: ruled off in gold, its own scrollbar, wheel and
+   touch-drag both, and no chaining out to the page. Nothing in
+   the pack is unreachable again. */
+#drawerScroll{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:2px solid #c9a227;margin-top:8px;padding:8px 4px 4px 0;scrollbar-width:thin;scrollbar-color:#c9a227 #1c2b16}
+#drawerScroll::-webkit-scrollbar{width:8px}
+#drawerScroll::-webkit-scrollbar-thumb{background:#c9a227;border-radius:4px}
+#drawerScroll::-webkit-scrollbar-track{background:#14220e}
 #drawer.open{transform:none}
 #drawer h3{margin:4px 0 8px;font-family:Georgia,'Times New Roman',serif;border-bottom:2px solid #c9a227;padding-bottom:3px}
 #lb div{display:flex;justify-content:space-between}
@@ -207,6 +217,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="meLine" class="small"></div>
   <div class="bar"><i id="xpf" style="width:0%"></i></div>
   <div id="boonBox"></div>
+  <div id="drawerScroll">
   <h3 style="margin:10px 0 4px">Your pack</h3>
   <div id="invBox" class="small">Your things gather here.</div>
   <!-- The pack holds only what an item itself does (item 30,
@@ -218,6 +229,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="townLine" class="small" style="margin:8px 0"></div>
   <h3 style="margin:10px 0 4px">Standing in the Vale</h3>
   <div id="lb"></div>
+  </div>
 </div>
 
 <div id="menu"><div id="menuCard">
@@ -844,6 +856,24 @@ function setSeed(s){seed=s;send({t:'seed',pt:s})} // keys 1–3: the seed in han
 $('panelBtn').onclick=()=>$('drawer').classList.toggle('open');
 $('drawerX').onclick=()=>closeDrawer();
 function closeDrawer(){$('drawer').classList.remove('open')}
+// Item 37 (Daniel, Jan 1, 2027): with the panel open, a tap
+// anywhere outside it closes it — and that tap is spent on the
+// closing: it never reaches the world beneath (no walking, no
+// striking, no Use). The capture phase hears it first, before
+// the canvas or the touch buttons can claim it. The ✕ and the
+// panel button keep their own ways, untouched.
+document.addEventListener('pointerdown',(e)=>{
+  const d=$('drawer');
+  if(!d.classList.contains('open'))return;
+  // A higher overlay (the guide, the board, the chest, the
+  // garden) owns its taps while it stands — the tap-away waits.
+  for(const id of ['menu','board','chest','garden','death','start']){
+    const el=$(id);if(el&&(el.style.display==='flex'||el.style.display==='block'))return;
+  }
+  if(d.contains(e.target)||e.target===$('panelBtn')||$('panelBtn').contains(e.target))return;
+  e.preventDefault();e.stopPropagation();
+  closeDrawer();
+},true);
 $('menuBtn').onclick=()=>{closeDrawer();$('menu').style.display='flex'};
 $('menuX').onclick=()=>{$('menu').style.display='none'};
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').style.display='none'});
