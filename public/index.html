@@ -2607,15 +2607,17 @@ const swg=o.moving?Math.sin(o.phase)*2.4*u:Math.sin(now*0.0016+seed*2)*0.4*u;
 // driving near-straight through the strike. The hand's endpoint
 // never moves, so the weapon (and the server's arc it must
 // match) is exactly where it always was.
-const armTo=(shx,shy,hx,hy,bend)=>{
+const armTo=(shx,shy,hx,hy,bend,ox=0,oy=0)=>{
   const dx=hx-shx,dy=hy-shy,dl=Math.hypot(dx,dy)||1;
-  const ex=shx+dx/2+dy*bend,ey=shy+dy/2-dx*bend;
+  const ex=shx+dx/2+dy*bend+ox,ey=shy+dy/2-dx*bend+oy;
   pLine(cx,shx,shy,ex,ey,sleeve,5.6*u);
   pLine(cx,ex,ey,hx,hy,sleeve,5.2*u);
+  pCirc(cx,ex,ey,3.1*u,sleeve); // the elbow itself: a paper
+  dot(ex,ey,1.5*u,'rgba(0,0,0,0.20)'); // joint the eye can find
   pCirc(cx,hx,hy,2.7*u,'#dba77b');
 };
 const lhx=sx-11.5*u+swg*0.4,lhy=sy-10.5*u+bob+Math.abs(swg)*0.3;
-armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,-0.14); // the off arm, bowed outward
+armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,-0.20); // the off arm, bowed outward
 if(o.ad>=0&&ACAT[o.ad]&&(ACAT[o.ad][3]==='medium'||ACAT[o.ad][3]==='heavy')){
   // a shield rides the off arm when the armor is stout enough
   // to bear one — round, steel-banded, bossed in gold
@@ -2711,7 +2713,17 @@ if(hasW){const ba=Math.atan2(fy,fx);
     armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
   }else{
     const bend=inSw?(swp<0.45?0.16+0.42*(swp/0.45):0.58-0.52*((swp-0.45)/0.55)):0.16;
-    armTo(sx+7.8*u,sy-21.5*u+bob,sx+Math.cos(ba)*10.5*u,sy-16*u+bob+Math.sin(ba)*3*u,bend);
+    // From the FRONT the old elbow sagged level with the hand —
+    // the cock read as a shrug and the forearm vanished behind
+    // the weapon (item 24, Daniel, Jan 1, 2027). Facing front,
+    // the elbow now rides OUT and, on the wind-up, UP: cocked
+    // beside the shoulder, then driving through near-straight,
+    // the joint showing the whole way. The hand's endpoint never
+    // moves, so the drawn sweep still matches the server's cone.
+    const front=fy>0.35;
+    const ox=front?(inSw?(swp<0.45?2.6:1.8):1.6)*u:0;
+    const oy=front?(inSw?(swp<0.45?-2.4:-0.7):0.3)*u:0;
+    armTo(sx+7.8*u,sy-21.5*u+bob,sx+Math.cos(ba)*10.5*u,sy-16*u+bob+Math.sin(ba)*3*u,bend,ox,oy);
   }
 }else{
   armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
