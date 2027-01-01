@@ -13,7 +13,7 @@ const {
 const {
   WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS,
   heftFraction, NATIVE_HEFT, isExclusive, EXCLUSIVE_IDS, mayBear, lawOf,
-  ALPHA_DROPS,
+  ALPHA_DROPS, xpNeed, MAX_LEVEL,
 } = require('../server');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,26 +105,88 @@ test('the exclusives: one weapon and one armor per class, marked, top-tier, in t
   }
 });
 
-test('boons remapped: each class offers three pairs, one from each old line; every old boon still resolves', () => {
+test('boons remapped: each class offers nine pairs up the ladder; every old boon still resolves', () => {
   assert.deepEqual(Object.keys(BOONS).sort(), ['gardener', 'lorekeeper', 'warden', 'wayfarer'], 'boons are keyed by class, not kit');
   for (const [cls, levels] of Object.entries(BOONS)) {
-    assert.equal(levels.length, 3, `${cls}: boon years 2, 3, 4`);
+    assert.equal(levels.length, 9, `${cls}: boon years 2 through 10 — the ladder as lengthened Dec 31, 2026`);
     for (const pair of levels) assert.equal(pair.length, 2, `${cls}: one of two, each time`);
+    const ids = levels.flatMap((pair) => pair.map((b) => b.id));
+    assert.equal(new Set(ids).size, 18, `${cls}: no boon is offered twice on one ladder`);
   }
   assert.deepEqual(BOONS.wayfarer[0].map((b) => b.id), ['roadwise', 'sure-shot']);
   assert.deepEqual(BOONS.warden[0].map((b) => b.id), ['briar-swing', 'patrol-step']);
   assert.deepEqual(BOONS.lorekeeper[0].map((b) => b.id), ['well-remembered', 'star-sight']);
   assert.deepEqual(BOONS.gardener[0].map((b) => b.id), ['orchard-hand', 'green-fingers']);
-  // The archive keeps all 48 boons of the kit era — earned ones
-  // (roads-end, untroubled, night-walker…) resolve forever.
-  assert.equal(ALL_BOONS.length, 48);
-  assert.equal(Object.keys(BOON_BY_ID).length, 48);
+  // The archive keeps the kit era's 48 AND the high rungs' 24 —
+  // earned ones (roads-end, untroubled, night-walker…) resolve forever.
+  assert.equal(ALL_BOONS.length, 72);
+  assert.equal(Object.keys(BOON_BY_ID).length, 72);
   for (const id of ['roads-end', 'untroubled', 'night-walker', 'trailcraft', 'fletcher', 'sowers-blessing']) {
     assert.ok(BOON_BY_ID[id], `${id} still resolves`);
   }
   // Star-Sight carries the wider ring now (fx.ring) — the
   // Star-reader's tool, folded into its boon.
   assert.equal(BOON_BY_ID['star-sight'].fx.ring, 1);
+});
+
+test('the ladder: ten rungs, a steepening curve, and overflow at the top for the Tending', async (t) => {
+  // The curve, in the open: 40, 110, 200, … 1160 — 4,560 in all.
+  assert.equal(MAX_LEVEL, 10);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(xpNeed), [40, 110, 200, 310, 440, 590, 760, 950, 1160]);
+  assert.equal([1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((s, l) => s + xpNeed(l), 0), 4560);
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const join = async (name) => {
+    const { ticket } = await registerPlayer(base, makeCredential(), name, 'wayfarer');
+    const conn = await tryConnect(wsBase, ticket);
+    await waitFor(() => [...handle.internals.players.values()].some((q) => q.name === name));
+    return { conn, p: [...handle.internals.players.values()].find((q) => q.name === name) };
+  };
+  // An elder at the top: standing lands as OVERFLOW, level and
+  // health stop climbing, renown keeps counting.
+  const e = await join('Elder Tending');
+  const ep = e.p;
+  ep.level = 10; ep.pending = 0; ep.xp = 0; ep.overflow = 0;
+  const hpTop = handle.internals.maxHp(ep);
+  // Earn the honest way: fell a goblin on its own ground (town
+  // ground is sanctuary — no fighting there, by law).
+  const g = handle.internals.monsters.find((m) => m.kind === 0 && !m.alpha);
+  const rn0 = ep.renown;
+  for (let i = 0; i < 16 && ep.overflow <= 0; i++) {
+    ep.x = g.x - 1; ep.y = g.y; g.hp = 1;
+    ep.face = { x: 1, y: 0 }; // facing is a vector here; the goblin stands east
+    e.conn.ws.send(JSON.stringify({ t: 'hit' }));
+    await sleep(300);
+  }
+  assert.ok(ep.overflow > 0, 'a kill at the top accrues overflow, not levels');
+  assert.equal(ep.level, 10, 'the ladder has ended — no eleventh rung');
+  assert.equal(ep.xp, 0, 'nothing banks toward a level that does not exist');
+  assert.ok(ep.renown > rn0, 'renown still counts at the top');
+  assert.equal(handle.internals.maxHp(ep), hpTop, 'health stops climbing too');
+  // Pour it in at the chest: the town's Tending grows, the
+  // ledger names the gift, the giver's overflow empties, and
+  // renown answers (standing, never power).
+  const town = handle.internals.world.towns[0];
+  ep.x = town.chest_x + 0.5; ep.y = town.chest_y + 1.5;
+  ep.overflow = 160; // staged: enough to cross lanterns AND flower beds
+  const rn1 = ep.renown;
+  e.conn.ws.send(JSON.stringify({ t: 'tend' }));
+  await waitFor(() => (town.tending || 0) >= 160, 4000, 'the pour lands in the town');
+  assert.equal(ep.overflow, 0, 'the pour empties the overflow');
+  assert.ok(ep.renown > rn1, 'pouring grows renown');
+  const ledger = handle.store.chestLedgerRecent(town.id, 4);
+  assert.ok(ledger.some((l) => l.item === 'tending' && l.qty === 160 && l.player_id === ep.id), 'the ledger names the gift');
+  // The town wears it: lantern objects stand, flower beds bloom.
+  assert.ok(handle.internals.objList.some((o) => o[0] === 9), 'lanterns stand on the green');
+  assert.equal(handle.internals.world && handle.store.getWorldMeta('grid')[(town.cy - 2) * handle.internals.world.w + (town.cx - 4)], 'w', 'a flower bed blooms at the ring');
+  // A hero below the ladder is untouched by all of it.
+  const y = await join('Young Climber');
+  const yp = y.p;
+  assert.equal(yp.level, 1); assert.equal(yp.overflow || 0, 0);
+  yp.x = town.chest_x + 0.5; yp.y = town.chest_y + 1.5;
+  y.conn.ws.send(JSON.stringify({ t: 'tend' }));
+  await sleep(300);
+  assert.ok(notes(y.conn).some((n) => n.includes('no overflow yet')), 'the young are told plainly, and nothing moves');
 });
 
 test('the Pot conks: a landed blow can leave a foe dazed and harmless', async (t) => {

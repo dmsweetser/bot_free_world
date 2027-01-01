@@ -295,6 +295,38 @@ const ALL_BOONS = [
   B('kind-water', 'Kind Water', 'Your watering is a kindness that counts double-deep.', { water: 0.75 }),
   B('the-wild-garden', 'The Wild Garden', 'The whole wilds are your garden.', { forage: 0.8 }),
   B('sowers-blessing', "Sower's Blessing", 'What you plant and tend teaches you more.', { placexp: 0.6 }),
+  // -- the high rungs (added Dec 31, 2026, when the ladder grew to
+  // ten): the upper years of every calling, where cultivation —
+  // gardening, giving, fellowship, tending — stands beside the
+  // martial gifts, and the last pair names the elder outright.
+  // -- Wayfarer, the high road --
+  B('roadside-generosity', 'Roadside Generosity', 'What you give along the road is remembered.', { chest: 1 }),
+  B('far-country-lessons', 'Far-Country Lessons', 'The far country teaches you more.', { placexp: 0.5 }),
+  B('open-road-fellowship', 'Open-Road Fellowship', 'Companions of the road find more, together.', { luck: 0.3, chest: 1 }),
+  B('first-light-arrows', 'First-Light Arrows', 'Arrows loosed at dawn fly true and far.', { bow: 3, cache: 0.5 }),
+  B('elder-of-the-roads', 'Elder of the Roads', 'Every road in the world knows your name.', { road: 0.6, speed: 0.2 }),
+  B('the-road-provides', 'The Road Provides', 'Caches and country both open to the old traveller.', { cache: 1, forage: 0.3 }),
+  // -- Warden, the high watch --
+  B('gatekeeper', 'Gatekeeper', 'You hold the gate, and trouble thinks twice.', { ward: 2, deter: 1 }),
+  B('commons-keeper', 'Commons Keeper', 'Tending the commons teaches you more.', { placexp: 0.6 }),
+  B('shield-of-the-town', 'Shield of the Town', 'The town stands behind your shield.', { ward: 3 }),
+  B('generous-guard', 'Generous Guard', 'Your gifts are remembered at the chest.', { chest: 2 }),
+  B('the-hedge-everlasting', 'The Hedge Everlasting', 'The hedge you keep does not wither.', { ward: 4, haste: 0.15 }),
+  B('elder-of-the-watch', 'Elder of the Watch', 'Roads swift, trouble slow, as ever.', { road: 0.5, deter: 2 }),
+  // -- Lorekeeper, the high record --
+  B('town-chronicler', 'Town Chronicler', 'The town’s story, kept by you, teaches.', { placexp: 0.75 }),
+  B('lantern-keeper', 'Lantern Keeper', 'Your light reaches farther over tended ground.', { ring: 1, cache: 0.5 }),
+  B('keeper-of-the-board', 'Keeper of the Board', 'Gifts and lore both keep your name bright.', { chest: 2, lore: 3 }),
+  B('star-elder', 'Star Elder', 'The old stars open their caches to you.', { cache: 1, ring: 1 }),
+  B('the-long-memory', 'The Long Memory', 'Nothing the Vale remembers is lost to you.', { lore: 6 }),
+  B('elder-of-the-record', 'Elder of the Record', 'Everything you tend and give, teaches.', { placexp: 1, chest: 2 }),
+  // -- Gardener, the high beds --
+  B('commons-gardener', 'Commons Gardener', 'Tending the commons teaches you more.', { placexp: 0.6 }),
+  B('deep-roots', 'Deep Roots', 'Your watering sinks to the deep roots.', { water: 1 }),
+  B('orchard-elder', 'Orchard Elder', 'The oldest trees answer your hand.', { orchard: 1.5 }),
+  B('the-generous-bed', 'The Generous Bed', 'Your gifts are remembered; your beds yield.', { chest: 2, forage: 0.4 }),
+  B('keeper-of-the-green', 'Keeper of the Green', 'Trees and wilds both provide for the green’s keeper.', { forage: 0.8, orchard: 1 }),
+  B('the-tending-hand', 'The Tending Hand', 'What your hand tends, teaches — deeply.', { water: 1, placexp: 0.75 }),
 ];
 const BOON_BY_ID = {};
 for (const b of ALL_BOONS) BOON_BY_ID[b.id] = b;
@@ -306,21 +338,45 @@ const BOONS = {
     boonPair('roadwise', 'sure-shot'),
     boonPair('long-strides', 'long-draw'),
     boonPair('master-of-roads', 'starshot'),
+    boonPair('trailcraft', 'fletcher'),
+    boonPair('wayfinders-eye', 'hunters-luck'),
+    boonPair('untroubled', 'quick-loose'),
+    boonPair('roadside-generosity', 'far-country-lessons'),
+    boonPair('open-road-fellowship', 'first-light-arrows'),
+    boonPair('elder-of-the-roads', 'the-road-provides'),
   ],
   warden: [
     boonPair('briar-swing', 'patrol-step'),
     boonPair('thornwall', 'roadwarden'),
     boonPair('the-hedge-holds', 'the-long-patrol'),
+    boonPair('bramblehide', 'bane-of-wilds'),
+    boonPair('rooted-patience', 'monsters-bane'),
+    boonPair('wrath-of-thorns', 'roads-end'),
+    boonPair('gatekeeper', 'commons-keeper'),
+    boonPair('shield-of-the-town', 'generous-guard'),
+    boonPair('the-hedge-everlasting', 'elder-of-the-watch'),
   ],
   lorekeeper: [
     boonPair('well-remembered', 'star-sight'),
     boonPair('deep-lore', 'cache-finder'),
     boonPair('the-vale-remembers', 'reader-of-signs'),
+    boonPair('generous-record', 'far-places'),
+    boonPair('standing-of-the-vale', 'night-walker'),
+    boonPair('keeper-of-gifts', 'the-far-road'),
+    boonPair('town-chronicler', 'lantern-keeper'),
+    boonPair('keeper-of-the-board', 'star-elder'),
+    boonPair('the-long-memory', 'elder-of-the-record'),
   ],
   gardener: [
     boonPair('orchard-hand', 'green-fingers'),
     boonPair('keeper-of-trees', 'bumper-harvest'),
     boonPair('the-orchard-provides', 'the-wild-garden'),
+    boonPair('acorn-luck', 'seed-sense'),
+    boonPair('patient-hands', 'kind-water'),
+    boonPair('old-oak-friend', 'sowers-blessing'),
+    boonPair('commons-gardener', 'deep-roots'),
+    boonPair('orchard-elder', 'the-generous-bed'),
+    boonPair('keeper-of-the-green', 'the-tending-hand'),
   ],
 };
 // What monsters carry, now that gear is a thing (Phase C drop table):
@@ -392,7 +448,17 @@ const STONES = [{ x: 50, y: 11 }, { x: 50, y: 17 }];
 const GATE_TILE = { x: 53, y: 14 };
 const NOOK = { x0: 54, y0: 9, x1: 61, y1: 19 };
 
-function xpNeed(level) { return 40 + (level - 1) * 60; }
+// The ladder (lengthened Dec 31, 2026, at Daniel's word): ten
+// levels, a boon choice waiting at every one of them past the
+// first, and a curve that steepens as it climbs — 40, 110, 200,
+// 310, 440, 590, 760, 950, 1160; 4,560 standing in all, earned
+// over many days of living in the world, not an evening and not
+// a year. At the top the ladder ENDS: a hero there is an elder,
+// and what they earn beyond it becomes overflow for the Tending.
+// A stored hero keeps their level and their progress toward the
+// next rung exactly; the curve only re-prices the road ahead.
+const MAX_LEVEL = 10;
+function xpNeed(level) { return 40 + (level - 1) * 60 + (level - 1) * (level - 1) * 10; }
 function maxHp(p) { return CLASSES[p.cls].hp + (p.level - 1) * 6; }
 // What the equipped things truly contribute in THIS hero's hands:
 // the heft law, applied to weapon damage and armor protection alike.
@@ -1441,11 +1507,66 @@ function createServer(overrides = {}) {
   // welcome payload — so the Vale's own terrain string never changes.
   const objSolids = new Set();
   const objList = []; // [kindCode, x, y, name] — kindCode per OBJ_KIND
-  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5, lair: 6, stone: 7, bundle: 8 };
+  const OBJ_KIND = { chest: 0, tower: 1, ruin: 2, chapel: 3, quarry: 4, watch: 5, lair: 6, stone: 7, bundle: 8, lantern: 9 };
   // Standing objects change rarely — a bundle falls, a bundle is
   // gathered — but every connected hero must see it when it does:
   // the object list otherwise travels only in the welcome packet
   // and at a founding, so a fallen bundle stayed invisible to
+  // -- the Tending ---------------------------------------------------
+  // What elders pour, towns wear (Daniel's Tending, Dec 31, 2026).
+  // A town's Tending total dresses it at thresholds, permanently,
+  // out of the systems that already exist: lantern posts on the
+  // green (a new object kind, and true lamps in the darkness),
+  // flower beds, new trees, a commons forage garden by the green
+  // that anyone may gather from, and at the grand mark a second,
+  // wider ring of all of it. The dressing is a function of the
+  // town's heart and its total alone — applied when a pour crosses
+  // a threshold, and re-applied at boot, so a rebuilt world wears
+  // its towns' tending again. Spots that fall on anything but open
+  // grass are simply skipped: the town grows where it can.
+  const TENDING_TIERS = [
+    { at: 50, name: 'lanterns on the green' },
+    { at: 150, name: 'flower beds on the green' },
+    { at: 400, name: 'new trees about the green' },
+    { at: 800, name: 'a commons garden by the green' },
+    { at: 1500, name: 'the grand tending' },
+  ];
+  const LANTERN_SPOTS = [[-3, 0], [3, 0], [0, -3], [0, 3]];
+  const LANTERN_SPOTS_2 = [[-4, -4], [4, -4], [-4, 4], [4, 4]];
+  const FLOWER_SPOTS = [[-4, -2], [-4, 2], [4, -2], [4, 2], [-2, -4], [2, -4], [-2, 4], [2, 4]];
+  const TREE_SPOTS = [[-6, -3], [6, -3], [-6, 3], [6, 3], [-3, -6], [3, 6]];
+  const COMMONS_SPOTS = [[-2, 2, 'b'], [2, 2, 'b'], [-3, 3, 'O'], [-3, 0, 'w'], [3, 0, 'w']];
+  const FLOWER_SPOTS_2 = [[-5, -5], [5, -5], [-5, 5], [5, 5], [-7, 0], [7, 0], [0, -7], [0, 7], [-4, -4], [4, -4], [-4, 4], [4, 4]];
+  const TREE_SPOTS_2 = [[-8, -2], [8, -2], [-8, 2], [8, 2]];
+  function lanternSpots(town) {
+    if ((town.tending || 0) < TENDING_TIERS[0].at) return [];
+    const s = LANTERN_SPOTS.map(([dx, dy]) => [town.cx + dx, town.cy + dy]);
+    if (town.tending >= TENDING_TIERS[4].at) for (const [dx, dy] of LANTERN_SPOTS_2) s.push([town.cx + dx, town.cy + dy]);
+    return s;
+  }
+  function applyFlourishes(town) {
+    const t = town.tending || 0;
+    if (t < TENDING_TIERS[1].at) return false;
+    let changed = false;
+    const dress = (spots, ch) => {
+      for (const [dx, dy] of spots) {
+        const x = town.cx + dx, y = town.cy + dy;
+        if (x < 0 || y < 0 || x >= world.w || y >= world.h) continue;
+        if (terrain.grid[y][x] === '.') { terrain.grid[y][x] = ch; changed = true; }
+      }
+    };
+    if (t >= 150) dress(FLOWER_SPOTS, 'w');
+    if (t >= 400) dress(TREE_SPOTS, 'T');
+    if (t >= 800) for (const [dx, dy, ch] of COMMONS_SPOTS) {
+      const x = town.cx + dx, y = town.cy + dy;
+      if (x < 0 || y < 0 || x >= world.w || y >= world.h) continue;
+      if (terrain.grid[y][x] === '.') { terrain.grid[y][x] = ch; changed = true; }
+    }
+    if (t >= 1500) { dress(FLOWER_SPOTS_2, 'w'); dress(TREE_SPOTS_2, 'T'); }
+    if (changed) { rebuildTerrainStr(); persistWorld(); }
+    return changed;
+  }
+
   // everyone already in the world, its owner included (Dec 31
   // playthrough-loop find). The bundle's light showed; its sack
   // and name did not.
@@ -1479,6 +1600,9 @@ function createServer(overrides = {}) {
     for (const b of store.allBundles()) {
       objList.push([OBJ_KIND.bundle, b.x, b.y, b.owner_name]);
     }
+    // Tending lanterns stand on the greens that earned them —
+    // dressing, not furniture: never solid, never in the way.
+    for (const t of world.towns) for (const [lx, ly] of lanternSpots(t)) objList.push([OBJ_KIND.lantern, lx, ly, '']);
   }
   rebuildObjects();
   const objSolidAt = (x, y) => objSolids.has(x + ',' + y);
@@ -1541,6 +1665,9 @@ function createServer(overrides = {}) {
           if (dx * dx + dy * dy <= HEART_R * HEART_R) add(x, y);
         }
       add(t.chest_x, t.chest_y); add(t.board_x, t.board_y);
+      // Tending lanterns are true lamps, like the notables'.
+      for (const [lx, ly] of lanternSpots(t))
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) add(lx + dx, ly + dy);
     }
     // Every homestead plot and its apron: a home's light does not go out.
     for (const pl of world.plots)
@@ -1552,6 +1679,11 @@ function createServer(overrides = {}) {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) add(STONE_POS.x + dx, STONE_POS.y + dy);
   }
   rebuildPermLight();
+  // Towns wear their Tending from the first moment: re-dress
+  // every green at boot, so a rebuilt or restarted world shows
+  // what its elders poured. (Lanterns and their light derive
+  // from the totals directly, above; this is the terrain.)
+  for (const t of world.towns) applyFlourishes(t);
 
   // -- no bad guys in town -------------------------------------------------
   // Daniel's law (Dec 31, 2026): town ground is absolute sanctuary.
@@ -2057,23 +2189,33 @@ function createServer(overrides = {}) {
   function persist(p) {
     store.setCharacter(p.id, {
       level: p.level, xp: p.xp, renown: p.renown,
-      boons: p.boons, pending: p.pending,
+      boons: p.boons, pending: p.pending, overflow: p.overflow || 0,
     });
   }
-  // Standing flows in, and levels follow — but a level between 2 and
-  // 4 does not land until its boon is chosen: it waits in the panel.
-  // (Levels beyond the boon years land on their own, as they always
-  // did; and if three choices already wait, standing simply banks.)
+  // Standing flows in, and levels follow — but a level does not
+  // land until its boon is chosen: it waits in the panel, at every
+  // rung of the ladder (2 through MAX_LEVEL). If three choices
+  // already wait, standing simply banks. And at the ladder's top
+  // the shape changes for good: the hero is an elder, levels and
+  // health stop climbing, and standing earned beyond the top
+  // accrues as OVERFLOW — kept in the pack, poured into a town's
+  // Tending at its chest. Renown keeps counting either way:
+  // standing, never power.
   function awardStanding(p, n, now, place = false) {
     if (place && p.fx && p.fx.placexp) n = Math.round(n * (1 + p.fx.placexp));
     if (n <= 0) { persist(p); return; }
     p.renown += n;
+    if (p.level >= MAX_LEVEL && p.pending === 0) {
+      p.overflow = (p.overflow || 0) + n;
+      persist(p);
+      return;
+    }
     p.xp += n;
     let guard = 0;
     while (guard++ < 24) {
       const effLevel = p.level + p.pending;
       if (p.xp < needFor(effLevel)) break;
-      if (effLevel + 1 <= 4) {
+      if (effLevel + 1 <= MAX_LEVEL) {
         if (p.pending >= 3) break; // three choices already wait — the Vale is patient
         p.xp -= needFor(effLevel);
         p.pending += 1;
@@ -2121,7 +2263,7 @@ function createServer(overrides = {}) {
       return [g.id, isW ? 0 : 1, def ? def.idx : -1, eq];
     });
     p.ws.send(JSON.stringify({
-      t: 'inv', gear,
+      t: 'inv', gear, ov: p.overflow || 0,
       stack: {
         sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers, arrow: p.arrows, acorn: p.pouch,
         berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
@@ -2886,6 +3028,7 @@ function createServer(overrides = {}) {
       id: playerId, name: row.name, color: row.color, cls: row.class,
       level: row.level, xp: row.xp, renown: row.renown,
       boons: JSON.parse(row.boons || '[]'), pending: row.pending_levels || 0,
+      overflow: row.overflow || 0,
       wItem: wRow, aItem: aRow,
       wDef: wRow ? WEAPON_BY_ID[wRow.def] : FISTS, aDef: aRow ? ARMOR_BY_ID[aRow.def] : NO_ARMOR,
       pouch: row.acorn_pouch ?? row.acorns,
@@ -2980,6 +3123,8 @@ function createServer(overrides = {}) {
       else sendNote(p, 'The notice board stands at the green, in every town.');
     } else if (msg.t === 'chestgive') {
       chestGive(p, String(msg.item || ''));
+    } else if (msg.t === 'tend') {
+      tendPour(p, now);
     } else if (msg.t === 'chesttake') {
       chestTake(p, String(msg.item || ''));
     } else if (msg.t === 'equip') {
@@ -3684,11 +3829,12 @@ function createServer(overrides = {}) {
   function sendChest(p, town) {
     if (!town || p.ws.readyState !== 1) return;
     const ledger = store.chestLedgerRecent(town.id, 8).map((e) => {
+      if (e.item === 'tending') return `${e.qty} overflow poured into the Tending — given by ${e.player_name}`;
       const noun = CHEST_ITEMS.includes(e.item) ? itemNoun(e.item, e.qty) : `the ${gearNoun(e.item)}`;
       return `${CHEST_ITEMS.includes(e.item) ? `${e.qty} ` : ''}${noun} — ${e.kind === 'gave' ? 'given by' : 'taken by'} ${e.player_name}`;
     });
     p.ws.send(JSON.stringify({
-      t: 'chest', town: town.name, items: store.chestContents(town.id),
+      t: 'chest', town: town.name, tending: town.tending || 0, overflow: p.overflow || 0, items: store.chestContents(town.id),
       pouch: {
         ...store.seedsOf(p.id), acorn: p.pouch,
         berries: store.stackCount(p.id, 'berries'), blooms: store.stackCount(p.id, 'blooms'),
@@ -3697,6 +3843,42 @@ function createServer(overrides = {}) {
       gear: store.chestGear(town.id).map(gearWire),
       myGear: store.gearOf(p.id).map(gearWire),
     }));
+  }
+
+  // The Tending's one verb: an elder pours ALL the overflow they
+  // carry into the town whose chest they stand at. The town's
+  // total grows; the gift enters the ledger like any other; the
+  // giver's renown grows a little (one per ten poured — standing,
+  // never power: renown buys nothing but itself). When the pour
+  // crosses a threshold the town dresses for it at once, and the
+  // whole world hears. There is no hero-to-hero pour, by design:
+  // what overflows, tends the place — it isn't currency.
+  function tendPour(p, now) {
+    const town = chestNear(p);
+    if (!town) return sendNote(p, 'The Tending is poured at a town’s chest, on its green.');
+    const amount = p.overflow || 0;
+    if (amount <= 0) return sendNote(p, 'You carry no overflow yet. Overflow is what an elder earns past the ladder’s top — pour it here when you do.');
+    const before = town.tending || 0;
+    p.overflow = 0;
+    town.tending = before + amount;
+    store.addTending(town.id, amount);
+    store.chestLedgerAdd(town.id, p.id, p.name, 'tending', amount, 'gave', now);
+    p.renown += Math.max(1, Math.round(amount / 10));
+    persist(p);
+    const crossed = TENDING_TIERS.filter((t) => before < t.at && town.tending >= t.at);
+    if (crossed.length) {
+      applyFlourishes(town);
+      rebuildObjects();
+      rebuildPermLight();
+      for (const q of players.values()) {
+        if (q.ws.readyState !== 1) continue;
+        q.ws.send(JSON.stringify({ t: 'map', map: terrain.str, mw: world.w, mh: world.h }));
+        q.ws.send(JSON.stringify({ t: 'obj', obj: objList }));
+        sendNote(q, `${town.name} flourishes: ${crossed.map((t) => t.name).join(' · ')} — the gift of its elders’ tending.`);
+      }
+    }
+    sendNote(p, `You pour ${amount} overflow into ${town.name}’s Tending — the town holds ${town.tending} now. What overflows, tends the place.`);
+    sendChest(p, town);
   }
 
   // The chest's standing whisper, shared by seed gifts and gear gifts
@@ -4278,7 +4460,7 @@ function createServer(overrides = {}) {
           .map((e) => [e[0], e[1], e[2], e[3], e[4] | (e[4] & 1 ? 4 : 0) | (e[5] === p.id ? 8 : 0)]),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
-          rn: p.renown, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
+          rn: p.renown, ov: p.overflow || 0, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
           plot: p.plotId, tn: townNameAt(p.x, p.y), zn: zoneNameAt(Math.floor(p.x), Math.floor(p.y)),
           ring: ringOf(p), pb: pendingOffer(p),
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
@@ -4387,6 +4569,7 @@ module.exports = {
   createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, MONSTER_KINDS,
   WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
   heftFraction, NATIVE_HEFT, HEFT_FRACTIONS, isExclusive, EXCLUSIVE_IDS,
+  xpNeed, MAX_LEVEL,
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,
   FLOOR, VILLAGE, PLOT_W, PLOT_H,
   TOWN_NAMES, NOTABLE_DEFS, TOWN_W, TOWN_H, TOWN_GAP, VALE_ZONES,

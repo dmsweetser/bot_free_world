@@ -214,7 +214,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
   <h4>How to play</h4>
   <p>Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use. Strike: Space · Use: E · Seeds: 1–3.</p>
-  <p>Claim a tilled plot with Use. Levels 2, 3 and 4 wait in the panel until you choose their boon. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
+  <p>Claim a tilled plot with Use. The ladder climbs to level 10, and every level from 2 up waits in the panel until you choose its boon — one of two gifts of your calling, and the higher rungs carry the cultivating gifts beside the martial ones. The climb steepens as it rises: the top is earned over many days of living here, not an evening. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
+  <p><b>The ladder ends — and that is not the end.</b> At level 10 you are an elder: levels and health stop climbing, but standing never stops being earnable. What you earn past the top is kept as <b>overflow</b>, shown in your pack. At any town's community chest you may pour your overflow into that town's <b>Tending</b> — and the town answers visibly: lanterns lit on the green, flower beds, new trees, a commons garden anyone may gather from, and grander things beyond. Each pour is written in the chest's ledger and raises your renown — standing, never power. Overflow cannot pass from hero to hero: what overflows, tends the place — it isn't currency.</p>
   <p>Health comes back by eating, and by rest. From your pack: a basket of berries mends 4 health, honeycomb mends 8, an herb bundle mends 12 — eat anywhere, even out in the dark. Choosing a level's boon also mends you whole, and if you fall you wake whole at the green — but your carried goods stay where you fell. Nothing else out there will patch you up, so carry food.</p>
   <h4>The garden</h4>
   <p>Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while it has water: a planting drinks, and while its drink lasts it grows; dry, it simply waits — nothing here wilts or dies for want of you. Water one square deeply with Use, or the whole garden at once from the panel. A tree with a free square beside it grows great; flowers beside a garden row brighten it, and a brightened row yields double. Grown, thriving plants yield produce — baskets of berries, cut blooms, herb bundles, honeycomb, the odd golden acorn — into your pouch, and produce can be given at the chest like seeds. Water a neighbor's planting for kindness.</p>
@@ -910,7 +911,8 @@ function gearLine(kind,idx){return kind===0?gearStats(idx):armorLine(idx)}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
-  let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}<br>Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`;
+  let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}<br>Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
+    (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const[item,nm,heal]of[['berries','Baskets of berries',4],['herbs','Herb bundles',12],['honeycomb','Honeycomb',8]]){
     const n=st[item]||0;
     h+=`<div class="crow"><span>${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health</span></span>`+
@@ -1003,7 +1005,14 @@ const CHEST_ROWS=[['sapling','Acorns (sapling seed)'],['garden','Garden seeds'],
 function openChest(m){
   chestAt=myPos?{x:myPos.x,y:myPos.y}:null;
   $('chestTitle').textContent=m.town+' — the community chest';
-  $('chestRows').innerHTML=CHEST_ROWS.map(([item,label])=>{
+  // The Tending: what the town's elders have poured, and the
+  // pouring itself. The total is the town's; the flourishes it
+  // buys — lanterns, flower beds, trees, the commons garden —
+  // are already standing outside for anyone to see.
+  const tendNext=[[50,'lanterns on the green'],[150,'flower beds'],[400,'new trees'],[800,'the commons garden'],[1500,'the grand tending']].find(([at])=>(m.tending||0)<at);
+  $('chestRows').innerHTML=`<div class="crow"><span><b>The Tending of ${m.town}: ${m.tending||0}</b><br><span class="small">Overflow poured in by the town’s elders${tendNext?` · next, at ${tendNext[0]}: ${tendNext[1]}`:' · the grand tending stands complete'}.</span></span>`+
+    ((m.overflow||0)>0?`<span class="cb"><button data-tend="1">Pour your overflow (${m.overflow})</button></span>`:`<span class="small">Elders at the ladder’s top pour their overflow here.</span>`)+`</div>`;
+  $('chestRows').innerHTML+=CHEST_ROWS.map(([item,label])=>{
     const inChest=m.items[item]||0,inPouch=m.pouch[item]||0;
     return `<div class="crow"><span>${label}<br><span class="small">chest holds ${inChest} · you hold ${inPouch}</span></span>`+
       `<span class="cb"><button data-give="${item}" ${inPouch>0?'':'disabled'}>Give 1</button>`+
@@ -1018,6 +1027,7 @@ function openChest(m){
   $('chestLedger').innerHTML=(m.ledger&&m.ledger.length)
     ? m.ledger.map(l=>`<div>${l}</div>`).join('')
     : '<div>Nothing yet. The first gift is waiting to be given.</div>';
+  $('chestRows').querySelectorAll('[data-tend]').forEach(b=>b.onclick=()=>send({t:'tend'}));
   $('chestRows').querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>send({t:'chestgive',item:b.dataset.give}));
   $('chestRows').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'chesttake',item:b.dataset.take}));
   $('chestRows').querySelectorAll('[data-givegear]').forEach(b=>b.onclick=()=>send({t:'chestgivegear',id:+b.dataset.givegear}));
@@ -1458,8 +1468,8 @@ function onState(){
   const sd=me.sd||[0,0,0,0];
   const wName=me.wd>=0&&WCAT[me.wd]?WCAT[me.wd][0]:'Bare hands';
   const aName=me.ad>=0&&ACAT[me.ad]?ACAT[me.ad][0]:'No armor';
-  $('hudStats').innerHTML=`Lv ${me.lv} ${CN[me.cls]||me.cls} · Standing ${me.xp}/${me.xn}<br>`+
-    `Renown ${me.rn} · Golden acorns ${me.ac}<br>${wName} · ${aName}<br>`+
+  $('hudStats').innerHTML=`Lv ${me.lv} ${CN[me.cls]||me.cls} · Standing ${me.lv>=10?'— the ladder’s top':`${me.xp}/${me.xn}`}<br>`+
+    `Renown ${me.rn}${me.ov?` · Overflow ${me.ov}`:''} · Golden acorns ${me.ac}<br>${wName} · ${aName}<br>`+
     `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]} · arrows ${sd[3]||0}<br>`+
     (me.zn?`— ${me.zn} —<br>`:me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
     (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet');
