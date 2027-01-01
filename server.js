@@ -405,26 +405,39 @@ const MONSTER_KINDS = [
   { name: 'cave troll',    hp: 130, atk: 14, def: 3, xp: 25,  spd: 2.5, aggro: 6, drop: 1.0,  maxTier: 3, respawnMs: 180_000, count: 2,  seedDrop: 1.0,  seedType: null },
 ];
 const PLANT_TYPES = ['sapling', 'garden', 'flowers'];
-// Forage — every seed in the Vale is found, never given. Berry bushes
-// bear garden seeds, wildflower patches hold flower seeds, and the
-// great oaks drop the acorns that grow into saplings. A gathered source
-// rests (regrows) on a wall-clock timer before it can be gathered again.
+// Forage — everything plantable in the Vale is found, never given.
+// Berry bushes bear BERRIES (Daniel, Jan 1, 2027: a bush gives fruit,
+// not "garden seeds" — the fruit is eaten for health or planted, for
+// a berry carries its seeds), wildflower patches hold flower seeds,
+// and the great oaks drop the acorns that grow into saplings. Garden
+// seeds — which plant the same berry row a berry does — are goblin
+// loot. A gathered source rests (regrows) on a wall-clock timer
+// before it can be gathered again.
 const FORAGE = {
-  garden:  { tile: 'b', range: 1.9,  regrowMs: 12 * 60_000, label: 'berry bush',       verb: 'Gather garden seeds' },
-  flowers: { tile: 'w', range: 1.35, regrowMs: 8 * 60_000,  label: 'wildflower patch', verb: 'Gather flower seeds' },
+  berries: { tile: 'b', range: 1.9,  regrowMs: 12 * 60_000, label: 'berry bush',       verb: 'Gather berries' },
+  flowers: { tile: 'w', range: 1.35, regrowMs: 8 * 60_000, label: 'wildflower patch', verb: 'Gather flower seeds' },
   sapling: { tile: 'O', range: 1.9,  regrowMs: 10 * 60_000, label: 'great oak',        verb: 'Gather fallen acorns' },
-  arrow:   { tile: 'y', range: 1.9,  regrowMs: 6 * 60_000,  label: 'coppice',          verb: 'Cut arrow shafts' },
+  arrow:   { tile: 'y', range: 1.9,  regrowMs: 6 * 60_000, label: 'coppice',          verb: 'Cut arrow shafts' },
 };
-const FORAGE_TYPES = ['garden', 'flowers', 'sapling', 'arrow']; // wire order in the fg feed
-const SEED_NOUN = { sapling: ['acorn', 'acorns'], garden: ['garden seed', 'garden seeds'], flowers: ['flower seed', 'flower seeds'], arrow: ['arrow', 'arrows'] };
-const SEED_NEED = { sapling: 'an acorn', garden: 'a garden seed', flowers: 'a flower seed' };
+const FORAGE_TYPES = ['berries', 'flowers', 'sapling', 'arrow']; // wire order in the fg feed
+const SEED_NOUN = { sapling: ['acorn', 'acorns'], garden: ['garden seed', 'garden seeds'], flowers: ['flower seed', 'flower seeds'], berries: ['basket of berries', 'baskets of berries'], arrow: ['arrow', 'arrows'] };
+const SEED_NEED = { sapling: 'an acorn', garden: 'a garden seed', flowers: 'a flower seed', berries: 'a berry' };
 const SEED_WHERE = {
   sapling: 'Oaks drop them — look for fallen acorns beneath the great oaks.',
-  garden: 'Berry bushes in the wilds are heavy with them.',
+  garden: 'Goblins carry them, now and then. A berry plants the same row, and bushes bear those.',
   flowers: 'Wildflower patches in the meadows hold them.',
+  berries: 'The berry bushes in the wilds bear them — and your own rows yield them.',
   arrow: 'Cut straight shafts at a coppice in the wilds — or find them on goblins and wolves.',
 };
-const PLANT_LABEL = { sapling: 'a sapling', garden: 'a garden row', flowers: 'flowers' };
+const PLANT_LABEL = { sapling: 'a sapling', garden: 'a berry row', flowers: 'flowers', berries: 'a berry row' };
+// What a planting is CALLED when the game speaks of it (item 27,
+// Daniel, Jan 1, 2027: "it doesn't say what each plant is" — a
+// 'garden' planting is a berry row, and now says so).
+const PLANT_NAME = { sapling: 'sapling', garden: 'berry row', flowers: 'flowers' };
+// What each plantable good GROWS: a berry plants a berry row, for a
+// berry carries its seeds (item 31). Keys are pouch goods; values
+// are planting types.
+const PLANT_FROM = { sapling: 'sapling', garden: 'garden', flowers: 'flowers', berries: 'garden' };
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
 const MAX_PLANTS_PER_PLOT = 12;
 const PROJECT = { key: 'barn', goal: 30 }; // "Raise the harvest barn"
@@ -1196,7 +1209,7 @@ function createServer(overrides = {}) {
     plantWaterMs: overrides.plantWaterMs ?? 1 * 3600_000, // the damp soil a seed is planted into
     produceMs: overrides.produceMs ?? 8 * 3600_000, // a thriving grown plant yields on this timer
     ripenMs: overrides.ripenMs ?? 15 * 60_000, // orchard fruit ripens again
-    forageRegrowMs: overrides.forageRegrowMs ?? { garden: FORAGE.garden.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs, arrow: FORAGE.arrow.regrowMs },
+    forageRegrowMs: overrides.forageRegrowMs ?? { berries: FORAGE.berries.regrowMs, flowers: FORAGE.flowers.regrowMs, sapling: FORAGE.sapling.regrowMs, arrow: FORAGE.arrow.regrowMs },
     authorCredIds: overrides.authorCredIds ?? [],
     // Sponsored notices, paid properly: Stripe Checkout when the host
     // has configured it (a secret key, a webhook secret, a price in
@@ -3310,12 +3323,10 @@ function createServer(overrides = {}) {
       doAct(p, now);
     } else if (msg.t === 'seed') {
       if (PLANT_TYPES.includes(msg.pt)) p.seed = msg.pt;
-    } else if (msg.t === 'waterall') {
-      waterWholeGarden(p, now);
     } else if (msg.t === 'gwaterall') {
       // The garden view's own whole-garden watering: the deed, then
-      // the view re-rendered. (The panel's can sends 'waterall' and
-      // must never be answered with a view it did not ask for.)
+      // the view re-rendered. (The drawer's old 'waterall' message
+      // died with item 30 — watering lives at the garden now.)
       waterWholeGarden(p, now);
       if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p);
     } else if (msg.t === 'gopen') {
@@ -3328,6 +3339,9 @@ function createServer(overrides = {}) {
       if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p);
     } else if (msg.t === 'gharvest') {
       gardenHarvest(p, msg, now);
+      if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p);
+    } else if (msg.t === 'gclear') {
+      gardenClear(p, msg, now);
       if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p);
     } else if (msg.t === 'release') {
       releaseWildPlanting(p);
@@ -3559,22 +3573,12 @@ function createServer(overrides = {}) {
   // "what should the prompt bar promise?" (the state feed), so the
   // promise and the deed can never drift apart. Ranges are float
   // distances from where collision actually stops the actor.
-  // The pouch-first seed (item 23, Daniel, Jan 1, 2027): on a
-  // garden plot, the planting offer follows what the pouch
-  // actually holds, read from the store — never the one kind the
-  // hand last rested on, and never a stale snapshot. If the hand's
-  // kind is held, it stays the offer; if not, the hand takes up
-  // the first kind the pouch does hold, so a free square never
-  // dead-ends at "Look" while any plantable seed rides along.
-  // Returns the kind to offer, or null when the pouch holds no
-  // seed at all. (Wild planting keeps the deliberate panel-chosen
-  // kind — see wildPlantAction.)
-  function heldSeedKind(p) {
-    const seeds = store.seedsOf(p.id);
-    p.seeds = seeds;
-    if (seeds[p.seed] > 0) return p.seed;
-    for (const t of PLANT_TYPES) if (seeds[t] > 0) { p.seed = t; return t; }
-    return null;
+  // The plot's square index (row-major over the plot), for the
+  // garden view's focus: Use on a square opens the view ON it.
+  function plotFocus(plotId, tx, ty) {
+    const plot = world.plots.find((pl) => pl.plot_id === plotId);
+    if (!plot) return -1;
+    return (ty - plot.y) * PLOT_W + (tx - plot.x);
   }
 
   function plotAction(p, plotId, tx, ty, now) {
@@ -3589,32 +3593,33 @@ function createServer(overrides = {}) {
     if (hs.owner_id === p.id) {
       if (planting) {
         const stage = stageOf(planting, now);
-        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + planting.type };
-        if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your planting — it is dry' };
-        if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your planting' };
-        return { kind: 'note', label: stage === 0 ? 'A seed, drinking deep' : 'Growing, and watered', note: stage === 0 ? 'A seed, sleeping in damp soil.' : 'A sprout, reaching up. Its drink is fresh — no need to water yet.' };
+        const nm = PLANT_NAME[planting.type] || planting.type;
+        if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm };
+        if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your ' + nm + ' — it is dry' };
+        if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your ' + nm };
+        // Nothing urgent asks for the hands: Use opens the garden
+        // view on this very square (item 27, Daniel, Jan 1, 2027).
+        return { kind: 'openplot', label: 'Tend the garden', focus: plotFocus(plotId, tx, ty) };
       }
       if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) {
         return { kind: 'note', label: 'This plot is full', note: 'This plot is full — harvest something first.' };
       }
-      const heldKind = heldSeedKind(p);
-      if (!heldKind) {
-        return {
-          kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} — needs ${SEED_NEED[p.seed]}`,
-          note: `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`,
-        };
-      }
-      return { kind: 'plant', label: 'Plant ' + PLANT_LABEL[heldKind] };
+      // A free square of his own plot: HE picks what grows there
+      // (item 27, Daniel, Jan 1, 2027 — the item-23 auto-follow is
+      // retired). Use opens the garden view on this square, where
+      // the chooser names every plantable the pouch holds; nothing
+      // plants until he chooses.
+      return { kind: 'openplant', label: 'Plant — choose what grows here', focus: plotFocus(plotId, tx, ty) };
     }
     // A neighbor's plot: watering is the kindness the Vale remembers.
     if (planting) {
       if (isThirsty(planting, now)) return { kind: 'water', label: 'Water the garden' };
-      return { kind: 'note', label: 'It drinks deep still', note: 'Its drink is fresh — no need to water yet.' };
+      return { kind: 'openplot', label: 'Visit the garden', focus: plotFocus(plotId, tx, ty) };
     }
     const owner = store.getPlayer(hs.owner_id);
     return {
-      kind: 'note', label: `${owner ? owner.name : 'A neighbor'}’s homestead`,
-      note: `This is ${owner ? owner.name : 'a neighbor'}’s homestead${hs.home_name ? ` — “${hs.home_name}”` : ''}.`,
+      kind: 'openplot', label: `${owner ? owner.name : 'A neighbor'}’s homestead`,
+      focus: plotFocus(plotId, tx, ty),
     };
   }
 
@@ -3650,12 +3655,17 @@ function createServer(overrides = {}) {
     return '';
   }
   function wildAction(p, planting, now) {
+    const nm = PLANT_NAME[planting.type] || planting.type;
     if (isThirsty(planting, now)) {
-      return { kind: 'water', label: isWatered(planting, now) ? 'Water the wild ' + planting.type : 'Water the wild ' + planting.type + ' — it sleeps, dry' };
+      return { kind: 'water', label: isWatered(planting, now) ? 'Water the wild ' + nm : 'Water the wild ' + nm + ' — it sleeps, dry' };
     }
-    const whose = planting.planter_id === p.id
-      ? 'Your wild ' + planting.type
-      : planting.planter_id ? 'A wild ' + planting.type + ', planted by another hand' : 'A wild ' + planting.type + ', growing free';
+    // His own wild planting, content and drinking: the contextual
+    // deed here is the release (item 30, Daniel, Jan 1, 2027 — it
+    // lived in the pack panel; it belongs standing on the planting).
+    if (planting.planter_id === p.id) {
+      return { kind: 'release', label: 'Release your wild ' + nm + ' — let it grow free' };
+    }
+    const whose = planting.planter_id ? 'A wild ' + nm + ', planted by another hand' : 'A wild ' + nm + ', growing free';
     return { kind: 'note', label: whose, note: whose + ' — it drinks deep still, and holds its light.' };
   }
   // What Use offers on open wild ground: the planting of the seed in
@@ -3663,10 +3673,15 @@ function createServer(overrides = {}) {
   // the planter's measure already full.
   function wildPlantAction(p, tx, ty) {
     if (wildGroundRefusal(tx, ty)) return null;
-    // The wild keeps the older discipline — planting out there is
-    // deliberate, kind chosen in the panel — so the offer follows
-    // the hand's kind alone (item 23's pouch-first rule governs
-    // the garden plot, where the dead end was).
+    // The wild keeps the deliberate discipline — the kind in hand
+    // (keys 1–3) — but the pouch-first mercy of item 23 rides
+    // along: if the hand's kind is spent, the hand takes up the
+    // first kind the pouch does hold, so open ground never
+    // dead-ends while any seed rides along.
+    if (p.seeds[p.seed] <= 0) {
+      const held = PLANT_TYPES.find((t) => p.seeds[t] > 0);
+      if (held) p.seed = held;
+    }
     if (p.seeds[p.seed] <= 0) {
       return {
         kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} here — needs ${SEED_NEED[p.seed]}`,
@@ -3678,7 +3693,7 @@ function createServer(overrides = {}) {
     if (store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
       return {
         kind: 'note', label: 'Your wild plantings are at their measure',
-        note: `You tend ${wildCapFor(p.level)} wild plantings — the measure for a hero of your level. Release one back to the wild (the panel offers it, standing on the planting) to plant another.`,
+        note: `You tend ${wildCapFor(p.level)} wild plantings — the measure for a hero of your level. Release one back to the wild (Use offers it, standing on the planting) to plant another.`,
       };
     }
     return { kind: 'wildplant', label: 'Plant ' + PLANT_LABEL[p.seed] + ' in the wild' };
@@ -3874,14 +3889,17 @@ function createServer(overrides = {}) {
   }
 
   // One planting deed, shared by the in-world Use and the
-  // full-screen garden view: spend the seed, set the plant, keep its
-  // garden state. The caller has already judged the ground.
-  function plantOnPlot(p, plotId, x, y, seedType, now) {
-    if (!store.takeSeed(p.id, seedType)) {
-      return sendNote(p, `No ${SEED_NOUN[seedType][1]} in your pouch. ${SEED_WHERE[seedType]} Nothing grows from nothing.`);
+  // full-screen garden view: spend the plantable good, set the
+  // plant it grows (PLANT_FROM — a berry grows a berry row), keep
+  // its garden state. The caller has already judged the ground.
+  function plantOnPlot(p, plotId, x, y, item, now) {
+    const plantType = PLANT_FROM[item];
+    if (!plantType) return;
+    if (!store.takeSeed(p.id, item)) {
+      return sendNote(p, `No ${SEED_NOUN[item][1]} in your pouch. ${SEED_WHERE[item]} Nothing grows from nothing.`);
     }
     p.seeds = store.seedsOf(p.id);
-    const row = store.addPlanting(plotId, x, y, seedType, now);
+    const row = store.addPlanting(plotId, x, y, plantType, now);
     const plot = world.plots.find((pl) => pl.plot_id === plotId);
     store.setPlantingGarden(row.id, {
       planterId: p.id, homeTownId: plot ? plot.town_id : null,
@@ -3896,7 +3914,7 @@ function createServer(overrides = {}) {
   // judged here, at the hero's feet, by the same law as the in-world
   // Use. Planting is the keeper's own work; watering any plot you
   // stand at is the neighborly act; the harvest is the keeper's.
-  function openGardenView(p) {
+  function openGardenView(p, focus) {
     const plotId = plotIdAt(Math.floor(p.x), Math.floor(p.y));
     if (plotId < 0) return sendNote(p, 'Stand on a plot — yours or a neighbor’s — to open its garden.');
     const hs = store.allHomesteads().find((h) => h.plot_id === plotId);
@@ -3923,14 +3941,16 @@ function createServer(overrides = {}) {
     if (p.ws.readyState === 1) {
       p.ws.send(JSON.stringify({
         t: 'garden', plot: plotId, ax: plot.x, ay: plot.y, cells,
+        focus: Number.isFinite(focus) ? focus : -1,
         own: !!hs && hs.owner_id === p.id,
         owner: hs ? hs.owner_name : '', home: hs ? (hs.home_name || '') : '',
         // The pouch rides along so the planting chooser can show
         // true counts (square-first planting, Daniel, Dec 31 2026)
         // — read from the store at this moment, never from the
         // runtime snapshot, so the counts can never go stale
-        // (item 23, Daniel, Jan 1, 2027).
-        seeds: store.seedsOf(p.id),
+        // (item 23, Daniel, Jan 1, 2027). Berries ride too: they
+        // are plantable since item 31 (a berry grows a berry row).
+        seeds: { ...store.seedsOf(p.id), berries: store.stackCount(p.id, 'berries') },
       }));
     }
   }
@@ -3952,8 +3972,24 @@ function createServer(overrides = {}) {
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Planting is the keeper’s own work — this plot is not yours to plant.');
     if (store.plantingAt(g.x, g.y)) return sendNote(p, 'Something already grows in that square.');
     if (store.countPlantings(g.plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This garden is full — a garden holds twelve plantings, no more.');
-    if (!PLANT_TYPES.includes(msg.seed)) return;
+    if (!PLANT_FROM[msg.seed]) return;
     return plantOnPlot(p, g.plotId, g.x, g.y, msg.seed, now);
+  }
+  // Clearing a square of his own plot (item 27, Daniel, Jan 1,
+  // 2027): the plant is dug up and gone, and the seed goes with
+  // it — the garden view's button says exactly that on its face,
+  // and this deed keeps the promise. His own plot only; a wild
+  // planting is released, never cleared, and a neighbor's square
+  // is a neighbor's.
+  function gardenClear(p, msg, now) {
+    const g = gardenPlotAtFeet(p, msg);
+    if (!g) return sendNote(p, 'You can only tend the plot beneath your feet.');
+    const hs = store.allHomesteads().find((h) => h.plot_id === g.plotId);
+    if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Clearing is the keeper’s own work — this plot is not yours.');
+    const planting = store.plantingAt(g.x, g.y);
+    if (!planting || planting.plot_id !== g.plotId) return sendNote(p, 'That square is already open earth.');
+    store.removePlanting(planting.id);
+    return sendNote(p, 'Cleared. The square is open earth again — the seed went with the plant, as the button promised.');
   }
   function gardenWater(p, msg, now) {
     const g = gardenPlotAtFeet(p, msg);
@@ -4001,6 +4037,7 @@ function createServer(overrides = {}) {
           return sendNote(p, `You cut ${n * 3} straight arrow-shafts from the coppice.`);
         }
         p.seeds[node.type] = store.addSeed(p.id, node.type, n);
+        if (node.type === 'berries') sendInv(p); // fruit rides the pack's produce, not the seed pouch — refresh it now
         awardStanding(p, 3, now);
         return sendNote(p, `You gather ${n} ${SEED_NOUN[node.type][n > 1 ? 1 : 0]} from the ${FORAGE[node.type].label}.`);
       }
@@ -4008,7 +4045,15 @@ function createServer(overrides = {}) {
         const plotId = plotIdAt(tx, ty);
         store.claimPlot(plotId, p.id);
         p.plotId = plotId;
-        return sendNote(p, 'This plot is yours. Name it from the panel; plant with Use; it grows while you are away.');
+        return sendNote(p, 'This plot is yours. Tend it with Use — the garden view names your home and plants your squares; it grows while you are away.');
+      }
+      case 'openplot': case 'openplant': {
+        // Use on a plot square opens the garden view ON that
+        // square (item 27): the choosing happens there, by hand.
+        return openGardenView(p, a.focus);
+      }
+      case 'release': {
+        return releaseWildPlanting(p);
       }
       case 'plant': {
         return plantOnPlot(p, plotIdAt(tx, ty), tx, ty, p.seed, now);

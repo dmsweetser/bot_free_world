@@ -57,7 +57,7 @@ test('the spawn model: band strength, company tables, shared kills, personal for
   const sMsg = [...h1.conn.msgs].reverse().find((m) => m.t === 's' && m.fg && m.fg.some((e) => e[3] === 1));
   const node = sMsg.fg.find((e) => e[3] === 1);
   const [nx, ny] = node;
-  const goods = (p) => p.seeds.sapling + p.seeds.garden + p.seeds.flowers + p.arrows;
+  const goods = (p) => p.seeds.sapling + p.seeds.garden + p.seeds.flowers + p.arrows + handle.store.stackCount(p.id, 'berries'); // berries are a pouch good (item 31)
   h1.p.x = nx + 0.5; h1.p.y = ny + 0.5;
   const g1 = goods(h1.p);
   h1.conn.ws.send(JSON.stringify({ t: 'act' }));

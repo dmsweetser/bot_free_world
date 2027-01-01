@@ -265,7 +265,7 @@ test('boons by class: no kit at the gate, and the level waits for its choice', a
   // Two gathers earn the level's standing — from two DIFFERENT
   // bushes: forage rests per hero now (item 14), so one bush will
   // not serve the same hands twice in a window.
-  const gardenNodes = handle.internals.forageNodes.filter((n) => n.type === 'garden');
+  const gardenNodes = handle.internals.forageNodes.filter((n) => n.type === 'berries'); // berry bushes (item 31)
   for (let i = 0; i < 2; i++) {
     const node = gardenNodes[i];
     for (const k of handle.internals.forageReady.keys()) handle.internals.forageReady.set(k, Date.now() + 3_600_000);

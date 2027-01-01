@@ -69,6 +69,8 @@ body.touch #btns{display:flex}
 #cv{-webkit-tap-highlight-color:transparent}
 #btnHit{width:64px;height:64px;font-size:12px}
 #btnAct{width:74px;height:74px;font-size:12.5px;border-color:rgba(255,210,62,.65)}
+@keyframes hintPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,214,90,0)}50%{box-shadow:0 0 0 6px rgba(255,214,90,.9)}}
+.hinting{animation:hintPulse .9s ease-in-out 4}
 #btns button:active{background:rgba(96,128,62,.9)}
 #drawer{position:absolute;top:0;right:0;height:100%;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow-y:auto;padding:14px;box-sizing:border-box}
 #drawer.open{transform:none}
@@ -182,7 +184,6 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <canvas id="mm" width="128" height="128"></canvas><br>
   <button id="panelBtn">☰ The Vale</button>
 </div>
-<div id="obj" class="panelbox"><span id="objTxt"></span><button id="objX" aria-label="Dismiss">×</button></div>
 <div id="note"></div>
 <div id="prompt"><span id="promptTxt"></span><span id="promptKey"></span></div>
 <div id="joy"><div id="knob"></div></div>
@@ -195,22 +196,12 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="boonBox"></div>
   <h3 style="margin:10px 0 4px">Your pack</h3>
   <div id="invBox" class="small">Your things gather here.</div>
-  <div class="small" style="margin-top:8px">Plant on your plot — from your seed pouch:</div>
-  <div class="row" id="seeds">
-    <button data-s="sapling" class="on">1 Sapling</button>
-    <button data-s="garden">2 Garden row</button>
-    <button data-s="flowers">3 Flowers</button>
-  </div>
-  <div class="row">
-    <button id="waterAllBtn">Water whole garden</button>
-    <button id="gardenBtn">Tend the garden</button>
-    <button id="releaseBtn">Release this wild planting</button>
-  </div>
-  <div class="row">
-    <input id="hname" placeholder="Name your home" maxlength="24" size="15">
-    <button id="hbtn">Set name</button>
-  </div>
-  <div class="row"><button id="boardBtn">Notice board</button></div>
+  <!-- The pack holds only what an item itself does (item 30,
+  Daniel, Jan 1, 2027): the place-actions that squatted here are
+  gone to their places — watering lives in the garden view, the
+  garden opens with Use on the plot, releasing a wild planting is
+  offered standing on it, the home is named from its garden view,
+  and the notice board stands at the green, where it always did. -->
   <div id="townLine" class="small" style="margin:8px 0"></div>
   <h3 style="margin:10px 0 4px">Standing in the Vale</h3>
   <div id="lb"></div>
@@ -219,16 +210,16 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="menu"><div id="menuCard">
   <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
   <h4>How to play</h4>
-  <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move · <span class="key">Space</span> strike · <span class="key">E</span> use · <span class="key">1</span>–<span class="key">3</span> seeds — or click where you want to go. On touch: left thumb steers, the round buttons strike and use.</p>
+  <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move · <span class="key">Space</span> strike · <span class="key">E</span> use · <span class="key">1</span>–<span class="key">3</span> the seed in hand for wild planting — or click where you want to go. On touch: left thumb steers, the round buttons strike and use.</p>
   <p>To fight from a distance, take up a bow or a sling: striking then shoots along the way you face, as far as the weapon's range says. Bows spend arrows — keep them in your pouch (cut shafts at a coppice, gather them from fallen foes and caches); a sling's stones lie free. Bows and slings sleep in caches and on the greater beasts, and a hero with no way to shoot yet finds the caches kinder to them.</p>
   <p>Claim a tilled plot with Use. The ladder climbs to level 10; every level from 2 up waits in the panel until you choose its boon — one of two gifts of your calling. The climb steepens as it rises: the top is earned over many days of living here, not an evening. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
   <p>The farther from home, the harder the country bites: beasts in the deep country stand sturdier and strike harder than their cousins near the green, and they are worth more standing when they fall.</p>
   <p>And the country provides for the company it keeps: where heroes hunt together, more beasts stir and the fallen return sooner. A kill's standing is shared in full with everyone who struck the beast or stood within the fight's reach — though what it carried falls to the one who felled it. A berry bush gives its gather to each hero in turn, resting only for the one who picked it.</p>
   <p><b>The ladder ends — and that is not the end.</b> At level 10 you are an elder: levels and health stop climbing, but standing never stops being earnable. What you earn past the top is kept as <b>overflow</b>, shown in your pack. Pour it into a town's <b>Tending</b> at its community chest, and the town answers where you can see it — the chest shows the Tending, what it has grown, and what comes next. Each pour is written in the chest's ledger and raises your renown — standing, never power. Overflow cannot pass from hero to hero: what overflows, tends the place — it isn't currency.</p>
-  <p>Health comes back by eating, and by rest. From your pack: a basket of berries mends 4 health, honeycomb mends 8, an herb bundle mends 12 — eat anywhere, even out in the dark. Choosing a level's boon also mends you whole, and if you fall you wake whole at the green — but your carried goods stay where you fell. Nothing else out there will patch you up, so carry food.</p>
+  <p>Health comes back by eating, and by rest. From your pack: a basket of berries — gathered straight off the berry bushes, or yielded by your own rows — mends 4 health, honeycomb mends 8, an herb bundle mends 12 — eat anywhere, even out in the dark. Choosing a level's boon also mends you whole, and if you fall you wake whole at the green — but your carried goods stay where you fell. Nothing else out there will patch you up, so carry food.</p>
   <h4>The garden</h4>
-  <p>Planting spends a seed from your pouch — gather seeds at berry bushes, wildflower patches, and the great oaks, or from monsters you drive off. What you plant grows on real days while it has water; dry, it simply waits — nothing here wilts or dies for want of you. Grown plants yield produce into your pouch, and produce can be given at the chest like seeds. The garden panel itself shows each square's state and says what water does, at the moment you need it. Water a neighbor's planting for kindness.</p>
-  <p>You may also plant in the wild country itself, wherever open ground offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it from the panel, standing on it, and it grows free.</p>
+  <p>Planting spends what a plant carries: an acorn grows a sapling, a flower seed grows flowers, and a berry grows a berry row — a berry carries its seeds, so the bush's fruit plants as surely as it feeds. Gather them where they grow: berries on the berry bushes, acorns fallen beneath the great oaks, flower seeds in the wildflower patches — or take seeds from monsters you drive off (goblins carry garden seeds, which grow the same berry row). What you plant grows on real days while it has water; dry, it simply waits — nothing here wilts or dies for want of you. Grown plants yield produce into your pouch, and produce can be given at the chest like seeds. The garden view itself names each square's plant and its stage, and says what water does, at the moment you need it. Water a neighbor's planting for kindness.</p>
+  <p>You may also plant in the wild country itself, wherever open ground offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it with Use, standing on it, and it grows free.</p>
   <h4>Gear and heft</h4>
   <p>Gear is found, never bought: monsters drop it, caches hide it. Your pack shows the number that truly serves in your hands — heft tells: a thing serves at full strength at or below your calling's native heft (Wardens Heavy, Wayfarers Medium, Lorekeepers and Gardeners Light), less above it, and the pack marks what would serve you better. Each calling also has two marked treasures — a weapon and an armor no other calling may bear — found only from greater beasts and in caches; those alone may be gifted through a town's chest, so they can reach the hands they were made for.</p>
   <h4>The darkness</h4>
@@ -252,7 +243,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div>A place, not a race. Three first steps:</div>
   <ol style="margin:8px 0;padding-left:20px">
     <li><b>Claim a homestead.</b> Tilled plots ring the village — stand on one and use your hands (E, or the gold button).</li>
-    <li><b>Find seeds, then plant.</b> Nothing grows from nothing: berry bushes, wildflower patches, and fallen acorns under the great oaks. What you plant grows on real days, even while you're away.</li>
+    <li><b>Find what grows, then plant.</b> Nothing grows from nothing: berries on the bushes (eat them, or plant them — a berry grows a berry row), flower seeds in the wildflower patches, fallen acorns under the great oaks. What you plant grows on real days, even while you're away.</li>
     <li><b>Visit the community chest</b> on the green — take what you need, leave what you can — and read the notice board beside it.</li>
   </ol>
   <div class="small">Five minutes a visit is the whole rhythm. The Vale remembers you — and every few minutes it will ask your passkey to prove you're still here. That's the deal: no body, no entry.</div>
@@ -285,17 +276,23 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="garden"><div id="gardenCard">
   <div class="row" style="justify-content:space-between"><h3 id="gTitle" style="margin:2px 0">The garden</h3><button id="gClose">Back to the world ✕</button></div>
   <div id="gSub" class="small"></div>
+  <div class="row" id="gHomeRow" style="display:none;margin:4px 0">
+    <input id="gHname" placeholder="Name your home" maxlength="24" size="15">
+    <button id="gHbtn">Set name</button>
+  </div>
   <div id="gGrid"></div>
   <div class="row" id="gSeeds" style="display:none">
     <span class="small" style="align-self:center">Plant in this square:</span>
     <button data-s="sapling"></button>
     <button data-s="garden"></button>
+    <button data-s="berries"></button>
     <button data-s="flowers"></button>
   </div>
   <div class="row">
     <button id="gWaterOne">Water this square deeply</button>
     <button id="gWaterAll">Water the whole garden</button>
     <button id="gHarvest">Gather the produce</button>
+    <button id="gClear">Clear this square — the seed is lost</button>
   </div>
   <div id="gMsg" class="small" style="margin-top:8px"></div>
   <div class="small" style="margin-top:10px">A square with room around it grows a greater plant; flowers beside a garden row brighten it, and a brightened row yields double. A deep watering on one square lasts a day; the whole garden, half a day. Dry plants only wait — nothing here dies for want of you.</div>
@@ -352,7 +349,7 @@ const ACAT=[
  ['Boiled-Leather Cuirass',4,-0.1,'medium',null],['Brigandine of the Road',5,-0.15,'medium',null],['Ironwood Plate',6,-0.3,'heavy',null],['Barrow King\'s Mail',7,-0.4,'heavy',null]];
 const CLASS_KEYS=['wayfarer','lorekeeper','warden','gardener'];
 const CN={wayfarer:'Wayfarer',lorekeeper:'Lorekeeper',warden:'Warden',gardener:'Gardener'};
-const SHORT={board:'Board',claim:'Claim',plant:'Plant',wildplant:'Plant',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read',stone:'Read'};
+const SHORT={board:'Board',claim:'Claim',plant:'Plant',wildplant:'Plant',openplant:'Plant',openplot:'Tend',release:'Release',harvest:'Harvest',water:'Water',note:'Look',forage:'Gather',chest:'Chest',notable:'Read',stone:'Read'};
 // Heft, mirrored from the server: each calling's native heft, and
 // the share of a thing that serves above it.
 const HEFT_ORD={light:0,medium:1,heavy:2},NATIVE_HEFT={warden:'heavy',wayfarer:'medium',lorekeeper:'light',gardener:'light'},HEFT_FRAC=[1,0.7,0.45];
@@ -409,7 +406,7 @@ function shadeAt(x,y){
 const OBJ_SOLIDS=new Set();
 function buildObjSolids(){OBJ_SOLIDS.clear();for(const o of OBJL)if(o[0]!==8)OBJ_SOLIDS.add(o[1]+','+o[2])} // kind 8 (a fallen bundle) is walked onto, never blocked by
 let myPos=null,myFace=[0,1],moveTarget=null,inputVec={x:0,y:0},mySwing=0;
-let ads=[],adIx=0,adTimer=null,boardAt=null,objOff=false,noteTimer=null,lastTown=null;
+let ads=[],adIx=0,adTimer=null,boardAt=null,noteTimer=null,lastTown=null;
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 function note(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteTimer);noteTimer=setTimeout(()=>n.style.opacity=0,4200)}
 
@@ -804,13 +801,8 @@ let hitTimer=null;
 $('btnHit').addEventListener('pointerdown',e=>{e.preventDefault();document.body.classList.add('touch');doStrike();clearInterval(hitTimer);hitTimer=setInterval(doStrike,360)});
 ['pointerup','pointerleave','pointercancel'].forEach(t=>$('btnHit').addEventListener(t,()=>clearInterval(hitTimer)));
 $('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();send({t:'act'});sndAct()});
-function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.prompt[0]:'';if(['plant','wildplant','water','harvest','forage'].includes(k))Snd.pat()}
-function setSeed(s){seed=s;document.querySelectorAll('#seeds button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));send({t:'seed',pt:s})}
-document.querySelectorAll('#seeds button').forEach(b=>b.onclick=()=>setSeed(b.dataset.s));
-$('waterAllBtn').onclick=()=>send({t:'waterall'});
-$('releaseBtn').onclick=()=>send({t:'release'});
-$('hbtn').onclick=()=>{send({t:'hname',text:$('hname').value});$('hname').value=''};
-$('boardBtn').onclick=()=>{closeDrawer();send({t:'board'})};
+function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.prompt[0]:'';if(['plant','wildplant','openplant','water','harvest','forage'].includes(k))Snd.pat()}
+function setSeed(s){seed=s;send({t:'seed',pt:s})} // keys 1–3: the seed in hand, for wild planting
 $('panelBtn').onclick=()=>$('drawer').classList.toggle('open');
 $('drawerX').onclick=()=>closeDrawer();
 function closeDrawer(){$('drawer').classList.remove('open')}
@@ -819,8 +811,6 @@ $('menuX').onclick=()=>{$('menu').style.display='none'};
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').style.display='none'});
 $('startGo').onclick=()=>hideStart();
 function hideStart(){if($('start').style.display==='flex'){localStorage.setItem('bfwSeen','1');$('start').style.display='none'}}
-$('objX').onclick=()=>{objOff=true;$('obj').style.display='none'};
-
 // ---------------- notice board ----------------
 let boardNews=[];
 function openBoard(list,news){ads=list||[];boardNews=news||[];boardAt=myPos?{x:myPos.x,y:myPos.y}:null;$('board').style.display='flex';drawAds()}
@@ -840,15 +830,18 @@ function drawAds(){ // the board in two chambers (Daniel, Dec 31,
 // plot under your feet, square by square. The server re-sends the
 // whole view after every garden deed, so what you see is the
 // ground truth; stepping off the plot closes it.
-let gView=null,gSel=-1,gSeedKind='sapling';
-const GKIND={sapling:'Sapling',garden:'Garden row',flowers:'Flowers'};
+let gView=null,gSel=-1,gSeedKind='sapling',gClearArm=-1;
+const GKIND={sapling:'Sapling',garden:'Berry row',flowers:'Flowers'};
 const GSTAGE=['a seed in the earth','growing','grown'];
 function openGarden(m){
   gView=m;
+  if(Number.isFinite(m.focus)&&m.focus>=0&&m.focus<m.cells.length)gSel=m.focus; // Use on a square opens the view ON it (item 27)
   if(gSel<0||gSel>=m.cells.length)gSel=-1;
   $('garden').style.display='block';
   $('gTitle').textContent=m.home?('The garden of '+m.home):'The garden';
   $('gSub').textContent=m.own?'Your own plot. Choose a square, then plant, water, or gather below.':('This is '+m.owner+'’s plot. You may water any square — the neighborly act — but planting and gathering are theirs.');
+  $('gHomeRow').style.display=m.own?'flex':'none'; // the home is named from its own garden (item 30)
+  if(m.own)$('gHname').value=m.home||'';
   drawGarden();
 }
 function closeGarden(){gView=null;gSel=-1;$('garden').style.display='none'}
@@ -890,21 +883,29 @@ function drawGarden(){
     const sd=gView.seeds||{};
     document.querySelectorAll('#gSeeds button').forEach(b=>{
       const k=b.dataset.s,n=sd[k]||0;
-      b.textContent=(k==='sapling'?'A sapling (tree seed)':k==='garden'?'A garden row':'Flowers')+' · you hold '+n;
+      b.textContent=({sapling:'A sapling (from an acorn)',garden:'A berry row (from a garden seed)',berries:'A berry row (from a berry)',flowers:'Flowers'})[k]+' · you hold '+n;
       b.disabled=n<=0;
     });
   }
   $('gWaterOne').disabled=!(gSel>=0&&sel);
   $('gWaterAll').disabled=false;
   $('gHarvest').disabled=!(gView.own&&sel&&sel.stage>=2);
+  // Clearing (item 27): his own plot, a planted square — the
+  // button's face states the cost, and the deed takes two taps.
+  if(gClearArm!==gSel){gClearArm=-1;$('gClear').textContent='Clear this square — the seed is lost'}
+  $('gClear').disabled=!(gView.own&&sel);
+  $('gClear').style.display=gView.own?'':'none';
   $('gMsg').textContent=gSel<0?'Tap a square of the garden.':(sel?('That square holds '+(GKIND[sel.type]||sel.type)+', '+GSTAGE[sel.stage]+(sel.wet?', and it has drink.':', and it is dry — it waits, patient.')+(sel.stage>=2?' Its produce is ready to gather.':'')):'That square is open earth.'+(gView.own?' What will you plant in it?':' Only its keeper may plant here.'));
 }
 document.querySelectorAll('#gSeeds button').forEach(b=>b.onclick=()=>{if(gView&&gSel>=0)send({t:'gplant',i:gSel,seed:b.dataset.s})});
 $('gWaterOne').onclick=()=>{if(gView&&gSel>=0)send({t:'gwater',i:gSel})};
 $('gWaterAll').onclick=()=>send({t:'gwaterall'});
 $('gHarvest').onclick=()=>{if(gView&&gSel>=0)send({t:'gharvest',i:gSel})};
+$('gClear').onclick=()=>{if(!gView||gSel<0)return;
+  if(gClearArm!==gSel){gClearArm=gSel;$('gClear').textContent='Clear it? The seed is lost — tap again to be sure';return}
+  gClearArm=-1;$('gClear').textContent='Clear this square — the seed is lost';send({t:'gclear',i:gSel})};
+$('gHbtn').onclick=()=>{send({t:'hname',text:$('gHname').value});$('gMsg').textContent='Your home has its name.'};
 $('gClose').onclick=closeGarden;
-$('gardenBtn').onclick=()=>send({t:'gopen'});
 
 // A death is announced, never a silent reset: the fallen hero's
 // own screen marks the moment before the wake.
@@ -998,8 +999,8 @@ function renderInv(){
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const[item,nm,heal]of[['berries','Baskets of berries',4],['herbs','Herb bundles',12],['honeycomb','Honeycomb',8]]){
     const n=st[item]||0;
-    h+=`<div class="crow"><span><img class="ic" src="${iconURL(item)}" alt=""> ${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health</span></span>`+
-       (n>0?`<span class="cb"><button data-eat="${item}">Eat · +${heal}</button></span>`:'')+`</div>`;
+    h+=`<div class="crow"><span><img class="ic" src="${iconURL(item)}" alt=""> ${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health${item==='berries'?' · or plant one on a plot square — a berry grows a berry row':''}</span></span>`+
+       (n>0?`<span class="cb"><button class="eatBtn" data-eat="${item}">Eat · +${heal}</button></span>`:'')+`</div>`;
   }
   // Gear sorts itself by what it does IN YOUR HANDS (Daniel, Dec
   // 31, 2026): weapons first, then armor, best effective number
@@ -1022,6 +1023,7 @@ function renderInv(){
   box.innerHTML=h;
   box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
+  if(S&&S.me&&S.me.hp<S.me.max){const eb=box.querySelector('.eatBtn');if(eb)Hints.fire('eat',eb)} // first hurt with food aboard: the Eat option carries the eye (item 32)
   box.querySelectorAll('[data-det]').forEach(s=>s.onclick=()=>{const d=$('det'+s.dataset.det);if(d)d.style.display=d.style.display==='none'?'block':'none'});
 }
 // ---------------- sound ----------------
@@ -1680,7 +1682,29 @@ function drawMinimap(){
   for(const p of S.ps){if(p[0]===myId)continue;mmc.fillStyle='rgba(255,255,255,0.55)';mmc.fillRect((p[3]-sx)*2-1,(p[4]-sy)*2-1,2,2)}
   if(me){mmc.fillStyle='#fff';mmc.beginPath();mmc.arc((me[3]-sx)*2,(me[4]-sy)*2,2.6,0,7);mmc.fill();mmc.strokeStyle='#101408';mmc.lineWidth=1;mmc.stroke()}
 }
-// ---------------- HUD, prompt, objective ----------------
+// ---------------- hints: teaching in the moment ----------------
+// The tips panel is gone (item 32, Daniel, Jan 1, 2027): nothing
+// sits on the screen reciting "Next:". Instead, the first time a
+// situation arises, the option that answers it pulses — in place,
+// where the decision lives — once, and never again. Which hints
+// have fired is remembered on THIS DEVICE only (localStorage, the
+// sound settings' precedent): no server storage, nothing new for
+// /privacy to name. The field guide stays the reference for
+// anyone who goes looking.
+const Hints=(()=>{
+  let fired=new Set();
+  try{fired=new Set(JSON.parse(localStorage.getItem('bfw-hints')||'[]'))}catch(e){}
+  function fire(id,el){
+    if(fired.has(id))return false;
+    fired.add(id);
+    try{localStorage.setItem('bfw-hints',JSON.stringify([...fired]))}catch(e){}
+    if(el){el.classList.remove('hinting');void el.offsetWidth;el.classList.add('hinting');setTimeout(()=>el.classList.remove('hinting'),4000)}
+    return true;
+  }
+  return{fire,has:(id)=>fired.has(id)};
+})();
+
+// ---------------- HUD, prompt ----------------
 let lastLv=0,lastGoods=-1;const msHp=new Map();
 function onState(){
   const me=S.me;if(!me)return;
@@ -1706,7 +1730,6 @@ function onState(){
     `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]} · arrows ${sd[3]||0}<br>`+
     (me.zn?`— ${me.zn} —<br>`:me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
     (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet');
-  document.querySelectorAll('#seeds button').forEach((b,i)=>{b.textContent=`${i+1} ${['Sapling','Garden row','Flowers'][i]} (×${sd[i]})`});
   $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
   if(me.cls&&me.cls!==myCls){myCls=me.cls;renderInv()}
   renderBoon(me.pb||null);
@@ -1719,28 +1742,13 @@ function onState(){
   const p=me.prompt;
   if(p){$('prompt').style.display='block';$('promptTxt').textContent=p[1];$('promptKey').textContent=document.body.classList.contains('touch')?'':'E';$('btnAct').textContent=SHORT[p[0]]||'Use'}
   else{$('prompt').style.display='none';$('btnAct').textContent='Use'}
-  // The garden buttons answer to where you stand: the whole-garden
-  // can when you stand on your own plot; Release when you stand on
-  // a wild planting of your own (the state feed marks it yours).
-  if(myPos){
-    const mTx=Math.floor(myPos.x),mTy=Math.floor(myPos.y);
-    const anchor=me.plot>=0?PL[me.plot]:null;
-    $('waterAllBtn').disabled=!(anchor&&mTx>=anchor[0]&&mTx<anchor[0]+5&&mTy>=anchor[1]&&mTy<anchor[1]+4);
-    $('releaseBtn').disabled=!(S.wp||[]).some(w=>w[0]===mTx&&w[1]===mTy&&(w[4]&8));
-  }
-  if(!objOff){
-    let txt='';
-    if(me.plot<0)txt='Next: claim a homestead — tilled plots ring the village. Stand on one and use your hands.';
-    else{const mine=S.hs.find(h=>h[0]===me.plot);
-      if(mine&&mine[3].length===0){
-        const sd2=me.sd||[0,0,0];
-        txt=(sd2[0]+sd2[1]+sd2[2])===0
-          ?'Next: find seeds — nothing grows from nothing. Berry bushes, wildflower patches, and the great oaks provide; monsters sometimes drop them.'
-          :'Next: plant something on your plot. It grows on real days, even while you are away.';
-      }
-      else txt='Next: visit your town’s community chest on the green — take what you need, leave what you can. Then wander: water a neighbor’s garden, gather ripe acorns, greet whoever you meet.'}
-    if(txt){$('obj').style.display='block';$('objTxt').textContent=txt}
-  }
+  // Teaching lives in the moment (item 32, Daniel, Jan 1, 2027 —
+  // the "Next:" tips panel is gone): the first time a situation
+  // arises, the option that answers it carries the eye, once, on
+  // this device, and never again.
+  if(p){const hk={openplant:'plant',water:'water',harvest:'harvest',chest:'chest',board:'board',forage:'forage'}[p[0]];if(hk)Hints.fire(hk,$('btnAct'))}
+  if(me.hp<me.max&&INV&&INV.stack&&(INV.stack.berries||INV.stack.herbs||INV.stack.honeycomb))Hints.fire('eat',$('panelBtn'));
+  if(me.zn&&Hints.fire('dark',null))note('Dark country — you see what your light touches; ground you have walked stays in memory.');
   if(boardAt&&myPos&&Math.hypot(myPos.x-boardAt.x,myPos.y-boardAt.y)>2.6)closeBoard();
   if(chestAt&&myPos&&Math.hypot(myPos.x-chestAt.x,myPos.y-chestAt.y)>2.6)closeChest();
   drawMinimap();

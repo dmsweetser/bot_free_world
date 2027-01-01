@@ -228,24 +228,21 @@ test('water in two sizes: a deep drink by hand, a shorter drink for the whole ga
   act(a.conn);
   await waitFor(() => handle.store.homesteadByOwner(a.p.id));
   giveSeeds(handle, a.p, 'garden', 3);
-  send(a.conn, { t: 'seed', pt: 'garden' });
   const A = plotTile(0, 0, 0), B = plotTile(0, 1, 0);
-  Object.assign(a.p, { x: A.x + 0.5, y: A.y + 0.5 });
-  await sleep(300); act(a.conn);
+  // Planting is chosen in the garden sheet (item 27): squares 0 and 1.
+  send(a.conn, { t: 'gplant', i: 0, seed: 'garden' });
   await waitFor(() => handle.store.plantingAt(A.x, A.y));
-  Object.assign(a.p, { x: B.x + 0.5, y: B.y + 0.5 });
-  await sleep(300); act(a.conn);
+  send(a.conn, { t: 'gplant', i: 1, seed: 'garden' });
   await waitFor(() => handle.store.plantingAt(B.x, B.y));
 
-  // A deep drink for square A alone.
-  Object.assign(a.p, { x: A.x + 0.5, y: A.y + 0.5 });
-  await sleep(300); act(a.conn);
+  // A deep drink for square A alone — the sheet's water-one deed.
+  send(a.conn, { t: 'gwater', i: 0 });
   await waitFor(() => handle.store.plantingAt(A.x, A.y).water_until > Date.now() + 4000);
   const deepA = handle.store.plantingAt(A.x, A.y).water_until;
 
   // The whole garden at once: B drinks the shorter drink; A's deep
   // drink is not shortened by it.
-  send(a.conn, { t: 'waterall' });
+  send(a.conn, { t: 'gwaterall' });
   await waitFor(() => handle.store.plantingAt(B.x, B.y).water_until > Date.now() + 1500);
   const rowB = handle.store.plantingAt(B.x, B.y);
   assert.ok(rowB.water_until - Date.now() <= 2500, 'the whole-garden drink is the shorter one');
@@ -564,44 +561,65 @@ test('held light: a tended wild planting is a lamp; asleep, it holds nothing', a
 // free square of his own garden offered only "Look". The world-view
 // offer hinged on the ONE seed kind pre-selected in the panel: with
 // the hand on an empty kind, a pouch holding other seeds still read
-// as a dead end. The offer must follow the pouch: any plantable
-// kind the hero actually holds is offered on a free own-plot
-// square, and the garden sheet's chooser counts come from the
-// store, never from a stale snapshot.
+// as a dead end. Item 23 made the offer follow the pouch and plant
+// on the spot.
+//
+// Item 27 (Daniel, later that morning) retired the planting half of
+// it: "garden plots auto select what to plant but I want to pick."
+// Use on a free own-plot square now OPENS the garden sheet on that
+// square; nothing plants until the player picks a kind in the
+// chooser — which still counts the store's truth, berries included
+// (item 31: a berry plants a berry row). The tests below pin the
+// item-27 law.
 // ---------------------------------------------------------------------------
 
-test('item 23: a free own-plot square offers whatever seed the pouch holds — flowers included', async (t) => {
+test('item 27: Use on a free own-plot square opens the chooser on that square — nothing plants until he picks', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'FlowerKeeper', 'gardener');
   Object.assign(a.p, plotTile(5, 2, 1));
   act(a.conn); // claim plot 5
   await waitFor(() => handle.store.homesteadByOwner(a.p.id));
-  // ONLY flower seeds in the pouch; the hand still rests on the
-  // default kind (sapling), which he does not hold.
   giveSeeds(handle, a.p, 'flowers', 2);
-  assert.equal(a.p.seed, 'sapling');
+  handle.store.addStack(a.p.id, 'berries', 1);
   Object.assign(a.p, plotTile(5, 2, 1));
   await sleep(300);
-  act(a.conn); // Use on the free square: flowers must be planted
+  act(a.conn); // Use on the free square: the sheet opens, focused there
+  await waitFor(() => a.conn.msgs.some((m) => m.t === 'garden'));
+  const view = [...a.conn.msgs].reverse().find((m) => m.t === 'garden');
+  assert.equal(view.own, true);
+  assert.equal(view.focus, 7, 'the sheet opens on the square he used (row 1, column 2)');
+  await sleep(300);
+  assert.equal(handle.store.plantingsByPlot(5).length, 0, 'nothing planted itself — the pick is his');
+  // He picks flowers: exactly those plant, exactly one seed spent.
+  send(a.conn, { t: 'gplant', i: 7, seed: 'flowers' });
   await waitFor(() => handle.store.plantingsByPlot(5).length === 1);
   const row = handle.store.plantingsByPlot(5)[0];
-  assert.equal(row.type, 'flowers', 'the held kind is what gets planted');
+  assert.equal(row.type, 'flowers', 'the picked kind is what gets planted');
   assert.equal(handle.store.seedsOf(a.p.id).flowers, 1, 'exactly one flower seed spent');
+  // And a berry picked on the next square grows a berry row (item 31).
+  send(a.conn, { t: 'gplant', i: 8, seed: 'berries' });
+  await waitFor(() => handle.store.plantingsByPlot(5).length === 2);
+  const brow = handle.store.plantingsByPlot(5).find((r) => r.x !== row.x || r.y !== row.y);
+  assert.equal(brow.type, 'garden', 'a berry grows a berry row');
+  assert.equal(handle.store.stackCount(a.p.id, 'berries'), 0, 'the berry itself was spent');
   a.conn.ws.close();
 });
 
-test('item 23: the same pouch-first offer holds for garden seed alone, and for acorns alone', async (t) => {
+test('item 27: garden seed and acorns plant by the same pick — the hand no longer decides', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const g = await joinPlayer(handle, base, wsBase, makeCredential(), 'RowKeeper', 'gardener');
   Object.assign(g.p, plotTile(6, 2, 1));
   act(g.conn);
   await waitFor(() => handle.store.homesteadByOwner(g.p.id));
-  giveSeeds(handle, g.p, 'garden', 1); // hand rests on sapling, unheld
+  giveSeeds(handle, g.p, 'garden', 1);
   Object.assign(g.p, plotTile(6, 2, 1));
   await sleep(300);
-  act(g.conn);
+  act(g.conn); // opens the sheet; the pick follows
+  await waitFor(() => g.conn.msgs.some((m) => m.t === 'garden'));
+  assert.equal(handle.store.plantingsByPlot(6).length, 0, 'still unplanted before the pick');
+  send(g.conn, { t: 'gplant', i: 7, seed: 'garden' });
   await waitFor(() => handle.store.plantingsByPlot(6).length === 1);
   assert.equal(handle.store.plantingsByPlot(6)[0].type, 'garden');
   const s = await joinPlayer(handle, base, wsBase, makeCredential(), 'AcornKeeper', 'gardener');
@@ -609,16 +627,18 @@ test('item 23: the same pouch-first offer holds for garden seed alone, and for a
   act(s.conn);
   await waitFor(() => handle.store.homesteadByOwner(s.p.id));
   giveSeeds(handle, s.p, 'sapling', 1);
-  s.p.seed = 'flowers'; // the hand rests on an unheld kind this time
+  s.p.seed = 'flowers'; // the wild-planting hand is irrelevant to the sheet
   Object.assign(s.p, plotTile(7, 2, 1));
   await sleep(300);
   act(s.conn);
+  await waitFor(() => s.conn.msgs.some((m) => m.t === 'garden'));
+  send(s.conn, { t: 'gplant', i: 7, seed: 'sapling' });
   await waitFor(() => handle.store.plantingsByPlot(7).length === 1);
   assert.equal(handle.store.plantingsByPlot(7)[0].type, 'sapling');
   g.conn.ws.close(); s.conn.ws.close();
 });
 
-test('item 23: the garden sheet chooser counts the store’s truth, not a stale snapshot', async (t) => {
+test('item 27: the garden sheet chooser counts the store’s truth, not a stale snapshot — berries included', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'SheetKeeper', 'gardener');
@@ -634,7 +654,7 @@ test('item 23: the garden sheet chooser counts the store’s truth, not a stale 
   await waitFor(() => a.conn.msgs.some((m) => m.t === 'garden'));
   const view = [...a.conn.msgs].reverse().find((m) => m.t === 'garden');
   assert.equal(view.own, true);
-  assert.deepEqual(view.seeds, { sapling: 0, garden: 0, flowers: 3 }, 'the chooser counts match the pouch truthfully');
+  assert.deepEqual(view.seeds, { sapling: 0, garden: 0, flowers: 3, berries: 0 }, 'the chooser counts match the pouch truthfully');
   // And planting flowers from the sheet spends from that same truth.
   send(a.conn, { t: 'gplant', i: 0, seed: 'flowers' });
   await waitFor(() => handle.store.plantingsByPlot(8).length === 1);

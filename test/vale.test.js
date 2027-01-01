@@ -14,6 +14,7 @@ const { PLOT_ANCHORS } = require('../server');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const act = (conn) => conn.ws.send(JSON.stringify({ t: 'act' }));
+const send = (conn, obj) => conn.ws.send(JSON.stringify(obj));
 const plotCenter = (i) => ({ x: PLOT_ANCHORS[i][0] + 2, y: PLOT_ANCHORS[i][1] + 1 });
 
 async function joinPlayer(handle, base, wsBase, cred, name, cls = 'wayfarer') {
@@ -50,9 +51,13 @@ function standAtNode(handle, p, type) {
 async function forageOnce(handle, conn, p, type) {
   standAtNode(handle, p, type);
   await sleep(300); // act cooldown
-  const before = handle.store.seedsOf(p.id)[type];
+  // Berries are a pouch good, not a seed-pouch kind (item 31).
+  const count = () => type === 'berries'
+    ? handle.store.stackCount(p.id, 'berries')
+    : handle.store.seedsOf(p.id)[type];
+  const before = count();
   act(conn);
-  await waitFor(() => handle.store.seedsOf(p.id)[type] > before);
+  await waitFor(() => count() > before);
 }
 
 test('homesteads: one plot per player, and an owned plot cannot be taken', async (t) => {
@@ -87,17 +92,18 @@ test('plants grow on wall-clock timestamps: seed → sprout → grown → harves
   Object.assign(a.p, plotCenter(2));
   act(a.conn); // claim
   await waitFor(() => handle.store.homesteadByOwner(a.p.id));
-  // Seeds are found, not given: gather garden seeds at a berry bush first.
-  await forageOnce(handle, a.conn, a.p, 'garden');
+  // Fruit is found, not given: gather berries at a berry bush first.
+  await forageOnce(handle, a.conn, a.p, 'berries');
   Object.assign(a.p, plotCenter(2));
   await sleep(300);
-  a.conn.ws.send(JSON.stringify({ t: 'seed', pt: 'garden' }));
-  const seedsBefore = handle.store.seedsOf(a.p.id).garden;
-  act(a.conn); // plant a garden row on the tile underfoot — spends the seed
+  const fruitBefore = handle.store.stackCount(a.p.id, 'berries');
+  // The garden sheet is where planting is chosen (item 27): a berry
+  // plants a berry row, for a berry carries its seeds (item 31).
+  send(a.conn, { t: 'gplant', i: 7, seed: 'berries' }); // the square underfoot (plotCenter)
   await waitFor(() => handle.store.plantingsByPlot(2).length === 1);
   const planting = handle.store.plantingsByPlot(2)[0];
   assert.equal(planting.type, 'garden');
-  assert.equal(handle.store.seedsOf(a.p.id).garden, seedsBefore - 1, 'planting spent exactly one found seed');
+  assert.equal(handle.store.stackCount(a.p.id, 'berries'), fruitBefore - 1, 'planting spent exactly one found berry');
   // Stage comes from the stored timestamp, not from play time.
   assert.equal(handle.internals.stageOf(planting, Date.now()), 0);
   assert.equal(handle.internals.stageOf(planting, planting.planted_at + 70), 1);
@@ -134,7 +140,7 @@ test('watering a neighbor’s plant is a kindness the Vale remembers', async (t)
   await forageOnce(handle, a.conn, a.p, 'sapling');
   Object.assign(a.p, plotCenter(3));
   await sleep(300);
-  act(a.conn); // plant a sapling (default seed) underfoot
+  send(a.conn, { t: 'gplant', i: 7, seed: 'sapling' }); // planting is chosen in the garden sheet (item 27); the square underfoot
   await waitFor(() => handle.store.plantingsByPlot(3).length === 1);
   const fresh = handle.store.allPlantings()[0];
   // The damp soil's drink is short, and when it is gone the growth
@@ -282,39 +288,41 @@ test('nothing grows from nothing: an empty pouch cannot plant', async (t) => {
   act(a.conn); // claim
   await waitFor(() => handle.store.homesteadByOwner(a.p.id));
   await sleep(300);
-  act(a.conn); // try to plant with an empty pouch
+  act(a.conn); // Use on a free square opens the garden sheet (item 27)
+  await waitFor(() => a.conn.msgs.some((m) => m.t === 'garden'));
+  const view = [...a.conn.msgs].reverse().find((m) => m.t === 'garden');
+  assert.equal(view.own, true);
+  assert.deepEqual(view.seeds, { sapling: 0, garden: 0, flowers: 0, berries: 0 },
+    'the chooser counts an empty pouch truthfully — every kind at none');
+  // …and even naming a kind he does not hold plants nothing.
+  send(a.conn, { t: 'gplant', i: 0, seed: 'flowers' });
   await sleep(400);
   assert.equal(handle.store.plantingsByPlot(4).length, 0, 'no planting appeared from nothing');
   assert.deepEqual(handle.store.seedsOf(a.p.id), { sapling: 0, garden: 0, flowers: 0 });
-  // …and the prompt itself says what is needed and where it grows.
-  await waitFor(() => {
-    const s = latestState(a.conn);
-    return s?.me.prompt && /needs an acorn/.test(s.me.prompt[1]);
-  });
   a.conn.ws.close();
 });
 
 test('forage: a gathered source rests for its gatherer, then bears for them again', async (t) => {
-  const regrow = { garden: 500, flowers: 500, sapling: 500 };
+  const regrow = { berries: 500, flowers: 500, sapling: 500, arrow: 500 };
   const { handle, base, wsBase } = await startTestServer({ forageRegrowMs: regrow });
   t.after(() => handle.close());
   const a = await joinPlayer(handle, base, wsBase, makeCredential(), 'Forager');
-  const node = standAtNode(handle, a.p, 'garden');
+  const node = standAtNode(handle, a.p, 'berries');
   await sleep(300);
-  act(a.conn); // gather
-  await waitFor(() => handle.store.seedsOf(a.p.id).garden >= 1);
-  const afterFirst = handle.store.seedsOf(a.p.id).garden;
+  act(a.conn); // gather — a bush gives berries (item 31)
+  await waitFor(() => handle.store.stackCount(a.p.id, 'berries') >= 1);
+  const afterFirst = handle.store.stackCount(a.p.id, 'berries');
   a.p.actCdUntil = 0;
   act(a.conn); // the bush rests for these hands now — nothing more to take
   await sleep(250);
-  assert.equal(handle.store.seedsOf(a.p.id).garden, afterFirst, 'a resting source gives its gatherer nothing');
+  assert.equal(handle.store.stackCount(a.p.id, 'berries'), afterFirst, 'a resting source gives its gatherer nothing');
   // The regrow window passes; the same hands may gather again.
   // (That the rest is personal — another hero is served at once —
   // is proven in the spawn-model test.)
   await sleep(700);
   a.p.actCdUntil = 0;
   act(a.conn);
-  await waitFor(() => handle.store.seedsOf(a.p.id).garden > afterFirst);
+  await waitFor(() => handle.store.stackCount(a.p.id, 'berries') > afterFirst);
   a.conn.ws.close();
 });
 
