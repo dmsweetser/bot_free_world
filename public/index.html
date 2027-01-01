@@ -2835,16 +2835,19 @@ if(fy>-0.35){ // a face, when the Vale can see it: oval eyes, close-set, pupils 
   const ox=fx*1.3*u,oy=fy*0.9*u;
   pEll(cx,sx-3.7*u+ox,cy+0.6*u+oy,2.5*u,3.7*u,'#ffffff');
   pEll(cx,sx+3.7*u+ox,cy+0.6*u+oy,2.5*u,3.7*u,'#ffffff');
-  dot(sx-3.7*u+fx*2*u,cy+0.6*u+fy*1.3*u,1.15*u,'#14100c');
-  dot(sx+3.7*u+fx*2*u,cy+0.6*u+fy*1.3*u,1.15*u,'#14100c');
+  dot(sx-3.7*u+fx*2*u,cy+0.6*u+fy*1.3*u,1.35*u,'#14100c');
+  dot(sx+3.7*u+fx*2*u,cy+0.6*u+fy*1.3*u,1.35*u,'#14100c');
   if(o.cls==='warden')cx.fillStyle='#78879c',cx.fillRect(sx-1.1*u,cy+0.4*u,2.2*u,5.2*u); // the nasal, dropping between the pupils
   // Two moods (Daniel, Dec 31, 2026): at rest a slightly comical
   // face — brows up in mild surprise, one a touch higher than
   // the other, a small lopsided smile — and the moment a swing
   // starts, THE FIGHTING FACE: brows down hard, mouth set in a
-  // line, until the swing is spent.
+  // line, until the swing is spent. The strokes wear a bolder
+  // line since item 41 (Daniel, Jan 1, 2027): at play distance,
+  // phone included, the fine lines washed out and the moods
+  // stopped reading — same faces, same moods, thicker ink.
   const fighting=o.swing>0&&o.swing<1;
-  cx.strokeStyle='rgba(60,35,20,0.9)';cx.lineWidth=1.15*u;cx.lineCap='round';
+  cx.strokeStyle='rgba(60,35,20,0.9)';cx.lineWidth=1.6*u;cx.lineCap='round';
   if(fighting){
     cx.beginPath();cx.moveTo(sx-6.1*u+ox,cy-3.4*u+oy);cx.lineTo(sx-1.3*u+ox,cy-2*u+oy);cx.moveTo(sx+6.1*u+ox,cy-3.4*u+oy);cx.lineTo(sx+1.3*u+ox,cy-2*u+oy);cx.stroke();
     if(fy>0.25){cx.strokeStyle='rgba(120,60,40,0.95)';cx.beginPath();cx.moveTo(sx-2.3*u+ox,cy+6.6*u+oy);cx.lineTo(sx+2.3*u+ox,cy+6.6*u+oy);cx.stroke()}
@@ -2854,7 +2857,7 @@ if(fy>-0.35){ // a face, when the Vale can see it: oval eyes, close-set, pupils 
     cx.moveTo(sx-6.1*u+ox,cy-4.3*u+oy-lift);cx.quadraticCurveTo(sx-3.7*u+ox,cy-5.7*u+oy-lift,sx-1.3*u+ox,cy-4.3*u+oy-lift);
     cx.moveTo(sx+1.3*u+ox,cy-4.3*u+oy-lift2);cx.quadraticCurveTo(sx+3.7*u+ox,cy-5.7*u+oy-lift2,sx+6.1*u+ox,cy-4.3*u+oy-lift2);
     cx.stroke();
-    if(fy>0.25){cx.strokeStyle='rgba(150,90,70,0.85)';cx.lineWidth=0.95*u;cx.beginPath();cx.arc(sx+fx*1.3*u+0.7*u,cy+4.1*u,2.3*u,Math.PI*0.15,Math.PI*0.85);cx.stroke()}
+    if(fy>0.25){cx.strokeStyle='rgba(150,90,70,0.85)';cx.lineWidth=1.4*u;cx.beginPath();cx.arc(sx+fx*1.3*u+0.7*u,cy+4.1*u,2.3*u,Math.PI*0.15,Math.PI*0.85);cx.stroke()}
   }
 }
 const hasW=o.wd!=null&&o.wd>=0&&WCAT[o.wd];
