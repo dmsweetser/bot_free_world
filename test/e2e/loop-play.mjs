@@ -343,15 +343,15 @@ async function main() {
     await waitPrompt(page, 'Plant — choose what grows here');
     await page.keyboard.press('KeyE');
     // The sheet opens on the server's 'garden' message; judge it
-    // the way the probes do (computed state, not selector
-    // visibility), with one re-press if the first Use was eaten —
-    // a player would simply tap again.
-    const gardenOpen = () => page.evaluate(() => { const g = document.getElementById('garden'); return !!g && g.style.display !== 'none' && !g.hidden; });
+    // by COMPUTED style (the inline style is '' until the first
+    // open, which fooled a plain check once), with one re-press
+    // if the first Use was eaten — a player would tap again.
+    const gardenOpen = () => page.evaluate(() => { const g = document.getElementById('garden'); return !!g && getComputedStyle(g).display !== 'none'; });
     if (!(await gardenOpen())) {
       await page.waitForTimeout(3000);
       if (!(await gardenOpen())) { await page.keyboard.press('KeyE'); }
     }
-    await page.waitForFunction(() => { const g = document.getElementById('garden'); return g && g.style.display !== 'none' && !g.hidden; }, null, { timeout: 8000 });
+    await page.waitForFunction(() => { const g = document.getElementById('garden'); return g && getComputedStyle(g).display !== 'none'; }, null, { timeout: 8000 });
     await page.fill('#gHname', 'Loop Cottage');
     await page.click('#gHbtn');
     await page.waitForFunction(() => (S.hs || []).some((h) => h[2] === 'Loop Cottage'), null, { timeout: 8000 });
