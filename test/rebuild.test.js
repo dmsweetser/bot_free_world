@@ -30,7 +30,7 @@ function parkMonsters(handle, except = []) {
 const act = (conn) => conn.ws.send(JSON.stringify({ t: 'act' }));
 const send = (conn, m) => conn.ws.send(JSON.stringify(m));
 
-test('death: the fallen bundle spills, is announced three ways, holds light, and can be gathered by another', async (t) => {
+test('death: the fallen bundle spills, is announced three ways, holds light, and belongs to its owner alone (item 55)', async (t) => {
   const { handle, base, wsBase } = await startTestServer();
   t.after(() => handle.close());
   const I = handle.internals;
@@ -90,14 +90,25 @@ test('death: the fallen bundle spills, is announced three ways, holds light, and
   // The bundle's tile holds light while it waits.
   await waitFor(() => I.dark.isLitAt(b.x, b.y, Date.now()), 6000);
 
-  // Another hero gathers it: the goods enter THEIR pouch.
+  // Item 55 (Daniel, Jan 1, 2027): giving, not stealing. Another
+  // hero standing at the bundle is told whose it is and that it
+  // is not theirs to take — and even a forged 'bundle' deed
+  // (bypassing the offer) is refused at the server: the bundle
+  // stays, contents intact.
   Object.assign(witness.p, { x: b.x + 0.5, y: b.y + 0.5 });
   await sleep(250);
   act(witness.conn);
+  await waitFor(() => witness.conn.msgs.some((m) => m.t === 'note' && /waits for its owner/.test(m.text)));
+  assert.equal(handle.store.allBundles().length, 1, 'the bundle still waits after another hero’s Use');
+  assert.deepEqual(handle.store.seedsOf(witness.p.id), { sapling: 0, garden: 0, flowers: 0 }, 'the finder keeps nothing');
+  // The owner gathers it: everything returns to THEIR pouch.
+  Object.assign(victim.p, { x: b.x + 0.5, y: b.y + 0.5 });
+  await sleep(250);
+  act(victim.conn);
   await waitFor(() => handle.store.allBundles().length === 0);
-  assert.deepEqual(handle.store.seedsOf(witness.p.id), { sapling: 1, garden: 3, flowers: 0 }, 'the finder keeps the seeds');
-  assert.equal(handle.store.stackCount(witness.p.id, 'berries'), 2, 'and the produce');
-  assert.equal(handle.store.pouchAcorns(witness.p.id), 2, 'and the golden acorns');
+  assert.deepEqual(handle.store.seedsOf(victim.p.id), { sapling: 1, garden: 3, flowers: 0 }, 'the owner’s seeds come home');
+  assert.equal(handle.store.stackCount(victim.p.id, 'berries'), 2, 'and the produce');
+  assert.equal(handle.store.pouchAcorns(victim.p.id), 2, 'and the golden acorns');
   victim.conn.ws.close(); witness.conn.ws.close();
 });
 

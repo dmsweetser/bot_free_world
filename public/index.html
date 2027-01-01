@@ -1180,7 +1180,7 @@ $('gClose').onclick=closeGarden;
 function showDeath(m){
   Snd.sting();
   $('deathText').innerHTML='You fell '+escHtml(m.place||'in the wild country')+'.<br><br>'+(m.bundle
-    ?'What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there until someone gathers it: you, or whoever finds it first.'
+    ?'What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there for YOU — no other hand may gather it. The Vale gives; it does not take.'
     :'You carried nothing that could spill; your gear and arrows never leave you.');
   $('death').style.display='flex';
 }

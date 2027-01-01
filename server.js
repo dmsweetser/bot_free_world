@@ -2202,8 +2202,9 @@ function createServer(overrides = {}) {
       if ((pl.water_until || 0) > now) stampLight(pl.x + 0.5, pl.y + 0.5, PLANT_LIGHT_R, now + 45_000);
     }
     // A fallen bundle holds its light while it waits — a small lamp
-    // on dark country, marking where a hero fell until someone comes
-    // for what they carried. Renewed each tick, like a tended plant.
+    // on dark country, marking where a hero fell until its owner
+    // comes back for what they carried. Renewed each tick, like a
+    // tended plant.
     for (const b of store.allBundles()) {
       stampLight(b.x + 0.5, b.y + 0.5, PLANT_LIGHT_R, now + 45_000);
     }
@@ -4123,13 +4124,17 @@ function createServer(overrides = {}) {
     // The Stone of the Promise: reading is all it offers. No cache,
     // no claim, no count — the promise is not a mechanic.
     if (distToTile(p, STONE_POS.x, STONE_POS.y) <= 1.9) return { kind: 'stone', label: 'Read the Stone of the Promise' };
-    // A fallen bundle underfoot: yours to gather up, or another
-    // hero's to pick up — what is found on the road is kept.
+    // A fallen bundle underfoot: its owner's to gather up, and
+    // no one else's (item 55, Daniel, Jan 1, 2027 — "we want
+    // giving not stealing"). Another hero standing at it sees
+    // whose it is and that it is not theirs to take; the bundle
+    // waits for its owner however long that takes.
     const fb = store.bundleAt(tx, ty);
     if (fb) {
+      if (fb.owner_id === p.id) return { kind: 'bundle', bundle: fb, label: 'Gather up your fallen bundle' };
       return {
-        kind: 'bundle', bundle: fb,
-        label: fb.owner_id === p.id ? 'Gather up your fallen bundle' : `Pick up ${fb.owner_name}’s fallen bundle`,
+        kind: 'note', label: `${fb.owner_name}’s fallen bundle`,
+        note: `${fb.owner_name}’s fallen bundle — it waits for its owner, and no other hand may gather it. The Vale gives; it does not take.`,
       };
     }
     const fn = forageNodeNear(p, now);
@@ -4364,6 +4369,10 @@ function createServer(overrides = {}) {
       case 'bundle': {
         const b = store.bundleAt(tx, ty);
         if (!b) return;
+        // The ownership law, enforced at the deed and not only at
+        // the offer (item 55): a bundle belongs to the hero who
+        // fell, and only they may gather it.
+        if (b.owner_id !== p.id) return sendNote(p, `That bundle is ${b.owner_name}’s — it waits for its owner. The Vale gives; it does not take.`);
         const c = b.contents || {};
         for (const t of ['sapling', 'garden', 'flowers']) if (c[t] > 0) store.addSeed(p.id, t, c[t]);
         if (c.berries > 0) store.addStack(p.id, 'berries', c.berries);
@@ -4379,9 +4388,7 @@ function createServer(overrides = {}) {
         rebuildObjects();
         broadcastObjects();
         sendInv(p);
-        return sendNote(p, b.owner_id === p.id
-          ? 'You gather up your bundle — everything you carried is back in your pouch.'
-          : `You pick up ${b.owner_name}’s bundle, and what it held is yours now. What is found on the road is kept; that is the way of it.`);
+        return sendNote(p, 'You gather up your bundle — everything you carried is back in your pouch.');
       }
       case 'wildplant': {
         // The offer was judged when it was made (currentAction);
@@ -4847,8 +4854,9 @@ function createServer(overrides = {}) {
   // A death is never a silent reset. The hero's carried pouch goods
   // — seeds, produce, golden acorns; NEVER gear, NEVER arrows —
   // spill where they fell as a fallen bundle under their name, and
-  // the bundle waits there, holding a little light, until someone
-  // picks it up. The fall is announced three ways: a note to
+  // the bundle waits there, holding a little light, until its
+  // OWNER gathers it — no other hand may (item 55's law: giving,
+  // not stealing). The fall is announced three ways: a note to
   // everyone online, a notice on the shared board, and a death
   // notice on the fallen hero's own screen. Then the wake, exactly
   // as it has always been: home at the green, whole.
