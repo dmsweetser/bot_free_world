@@ -394,6 +394,7 @@ const ALPHA_DROPS = [
   { gear: [['star-forged-blade', 0.5], ['star-silver-mail', 0.35], ['wardens-broadsword', 0.3], ['oathworn-mail', 0.12], ['hearthkeepers-apron', 0.10], ['the-iron-pot', 0.06], ['oathkeeper', 0.06], ['farshot', 0.06], ['starwood-staff', 0.06], ['executioners-axe', 0.30], ['starfall-spear', 0.25], ['barrow-kings-mail', 0.20], ['road-brigandine', 0.30]], arrows: [1, 2, 4] },
 ];
 const CACHE_GEAR = ['vale-longknife', 'short-bow', 'padded-gambeson', 'lorekeepers-robe', 'ring-mail', 'shepherds-crook', 'foresters-axe', 'boiled-leather', 'pilgrims-staff', 'fen-bow', 'quilted-coat', 'herdsman-sling'];
+const CACHE_RANGED = CACHE_GEAR.filter((id) => WEAPON_BY_ID[id] && WEAPON_BY_ID[id].ranged);
 const PROJ_SPEED = 15; // tiles per second, an arrow's honest flight
 // kind index is the wire order: 0 goblin, 1 great wolf, 2 forest spider, 3 cave troll
 // spd is tiles per second (actors now glide on float positions).
@@ -3994,9 +3995,16 @@ function createServer(overrides = {}) {
     if (Math.random() < 0.35 * cacheMult) {
       // A cache is one of the world's finest places: now and then
       // what sleeps in the oiled cloth is a calling's marked treasure.
+      // And a hero with no way to shoot yet finds the cloth kinder
+      // to bows and slings (Daniel's ranged round, Dec 31, 2026):
+      // the first bow should be findable, not fabled — half of
+      // such a hero's cache gear is drawn from the ranged shelf.
+      const hasRanged = store.gearOf(p.id).some((g) => { const d = WEAPON_BY_ID[g.def]; return d && d.ranged; });
       const defId = Math.random() < 0.12
         ? EXCLUSIVE_IDS[Math.floor(Math.random() * EXCLUSIVE_IDS.length)]
-        : CACHE_GEAR[Math.floor(Math.random() * CACHE_GEAR.length)];
+        : (!hasRanged && Math.random() < 0.5)
+          ? CACHE_RANGED[Math.floor(Math.random() * CACHE_RANGED.length)]
+          : CACHE_GEAR[Math.floor(Math.random() * CACHE_GEAR.length)];
       store.addGear(defId, { ownerId: p.id });
       sendInv(p);
       const gdef = WEAPON_BY_ID[defId] || ARMOR_BY_ID[defId];

@@ -107,6 +107,11 @@ body.touch #btns{display:flex}
 .crow .cb{display:flex;gap:6px}
 .ledger{font-size:12.5px;margin-top:4px}
 .ledger div{margin:2px 0}
+.ic{width:30px;height:30px;vertical-align:-9px}
+.ics{width:18px;height:18px;vertical-align:-5px}
+.crow.upg{border-color:#ffe251;background:#3d4a26}
+.crow .up{color:#ffe251}
+.grow{cursor:pointer}
 .ad{border:2px solid #0d1409;border-radius:8px;padding:8px;margin:8px 0;background:#2b3d24}
 .ad b{font-size:11px;letter-spacing:.06em}
 @media (max-width:520px){#obj{top:150px;max-width:180px}#mm{width:92px;height:92px}#hud{font-size:11.5px}}
@@ -214,6 +219,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
   <h4>How to play</h4>
   <p>Move: WASD / arrows, or click where you want to go. On touch: left thumb is a joystick, the round buttons strike and use. Strike: Space · Use: E · Seeds: 1–3.</p>
+  <p>To fight from a distance, take up a bow or a sling: striking then shoots along the way you face, as far as the weapon's range says. Bows spend arrows — keep them in your pouch (cut shafts at a coppice, gather them from fallen foes and caches); a sling's stones lie free. Bows and slings sleep in caches and on the greater beasts, and a hero with no way to shoot yet finds the caches kinder to them.</p>
   <p>Claim a tilled plot with Use. The ladder climbs to level 10, and every level from 2 up waits in the panel until you choose its boon — one of two gifts of your calling, and the higher rungs carry the cultivating gifts beside the martial ones. The climb steepens as it rises: the top is earned over many days of living here, not an evening. Beyond the towns the country has names — the Goblin Warrens, Wolfwood, Hollow Webs, the Troll's Hill — and each holds a lair and a greater beast.</p>
   <p><b>The ladder ends — and that is not the end.</b> At level 10 you are an elder: levels and health stop climbing, but standing never stops being earnable. What you earn past the top is kept as <b>overflow</b>, shown in your pack. At any town's community chest you may pour your overflow into that town's <b>Tending</b> — and the town answers visibly: lanterns lit on the green, flower beds, new trees, a commons garden anyone may gather from, and grander things beyond. Each pour is written in the chest's ledger and raises your renown — standing, never power. Overflow cannot pass from hero to hero: what overflows, tends the place — it isn't currency.</p>
   <p>Health comes back by eating, and by rest. From your pack: a basket of berries mends 4 health, honeycomb mends 8, an herb bundle mends 12 — eat anywhere, even out in the dark. Choosing a level's boon also mends you whole, and if you fall you wake whole at the green — but your carried goods stay where you fell. Nothing else out there will patch you up, so carry food.</p>
@@ -912,24 +918,87 @@ function armorLine(idx){const a=ACAT[idx];if(!a)return'';
   const tail=a[4]?`${CN[a[4]]} only`:`${a[3]} heft`;
   return `${prot}${spd} · ${tail}`}
 function gearLine(kind,idx){return kind===0?gearStats(idx):armorLine(idx)}
+// ---------------- item icons ----------------
+// Every thing in the pack wears its own little cutout portrait,
+// drawn once in code and kept: bold flat shapes with dark edges,
+// so a bow reads as a bow before its name is read (Daniel's
+// ranged-legibility round, Dec 31, 2026).
+const iconCache={};
+function iconURL(key){
+  if(iconCache[key])return iconCache[key];
+  const c=mkC(44,44),g=c.getContext('2d'),ink='#14100a',wood='#8a5a2b',steel='#c8ccd4',gold='#ffe251';
+  const L=(x1,y1,x2,y2,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+  const circ=(x,y,r,col)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=col;g.fill();g.lineWidth=1.6;g.strokeStyle=ink;g.stroke()};
+  const poly=(pts,col)=>{g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.closePath();g.fillStyle=col;g.fill();g.lineWidth=1.6;g.strokeStyle=ink;g.lineJoin='round';g.stroke()};
+  const bow=(r,w)=>{g.beginPath();g.arc(30,22,r,-1.05,1.05);g.strokeStyle=wood;g.lineWidth=w;g.stroke();const y1=22-r*Math.sin(1.05),y2=22+r*Math.sin(1.05),x=30+r*Math.cos(1.05);L(x,y1,x,y2,'#e8e4d8',1.6);L(6,22,x-2,22,wood,2.4);poly([x-2,22,x-9,18.6,x-9,25.4],steel);L(9,22,5,17,'#c94f4f',2);L(9,22,5,27,'#c94f4f',2)};
+  switch(key){
+    case 'blade': L(31,5,16,28,steel,5.5);L(11,25,21,33,'#4a3820',4.4);L(24,32,31,39,wood,4.4);break;
+    case 'hatchet': L(15,39,25,11,wood,4.4);poly([19,4,35,8,31,19,18,15],steel);break;
+    case 'crook': L(19,40,19,12,wood,4.4);g.beginPath();g.arc(25,12,6,Math.PI,Math.PI*1.95);g.strokeStyle=wood;g.lineWidth=4.4;g.lineCap='round';g.stroke();break;
+    case 'staff': L(22,41,22,9,wood,4.4);circ(22,7,4.4,gold);break;
+    case 'sickle': L(11,37,19,25,wood,4.4);g.beginPath();g.arc(25,21,10.5,-2.6,0.6);g.strokeStyle=steel;g.lineWidth=4.4;g.lineCap='round';g.stroke();break;
+    case 'spear': L(13,39,31,9,wood,3.6);poly([26,5,38,3,33,16],steel);break;
+    case 'pot': circ(22,27,10.5,'#3a3f46');g.fillStyle='#26292e';g.fillRect(12,15,20,4.4);g.beginPath();g.arc(22,15,7,Math.PI,Math.PI*2);g.strokeStyle='#26292e';g.lineWidth=3;g.stroke();break;
+    case 'bow': bow(15.5,4);break;
+    case 'longbow': bow(18.5,3.4);break;
+    case 'sling': L(9,7,27,20,'#a8854f',2.6);L(9,37,27,24,'#a8854f',2.6);g.beginPath();g.ellipse(29,22,6.5,4.2,0,0,7);g.fillStyle='#6b4a26';g.fill();g.lineWidth=1.6;g.strokeStyle=ink;g.stroke();circ(29,22,3,'#9aa0a8');break;
+    case 'arrow': L(8,36,33,11,wood,3);poly([33,11,26,9,31,16],steel);L(11,33,5,30,'#c94f4f',2.4);L(11,33,8,39,'#c94f4f',2.4);break;
+    case 'acorn': g.beginPath();g.ellipse(22,27,8,10,0,0,7);g.fillStyle='#b5772e';g.fill();g.lineWidth=1.6;g.strokeStyle=ink;g.stroke();g.beginPath();g.ellipse(22,19,9,5,0,0,7);g.fillStyle='#6b4a26';g.fill();g.stroke();L(22,14,24,9,wood,2.6);break;
+    case 'sapling': g.beginPath();g.ellipse(22,30,6.5,8,0,0,7);g.fillStyle='#b5772e';g.fill();g.lineWidth=1.6;g.strokeStyle=ink;g.stroke();L(22,23,22,13,'#4a7a34',2.6);g.beginPath();g.ellipse(17,12,4.6,2.4,-0.6,0,7);g.fillStyle='#57b34c';g.fill();g.stroke();g.beginPath();g.ellipse(27,11,4.6,2.4,0.6,0,7);g.fillStyle='#57b34c';g.fill();g.stroke();break;
+    case 'garden': g.beginPath();g.ellipse(22,33,14,6,0,Math.PI,0);g.fillStyle='#5a4028';g.fill();g.lineWidth=1.6;g.strokeStyle=ink;g.stroke();L(22,32,22,18,'#4a7a34',2.6);g.beginPath();g.ellipse(16,17,5,2.6,-0.6,0,7);g.fillStyle='#57b34c';g.fill();g.stroke();g.beginPath();g.ellipse(28,15,5,2.6,0.6,0,7);g.fillStyle='#57b34c';g.fill();g.stroke();circ(22,10,2.6,'#7ac74f');break;
+    case 'flowers': L(14,38,14,20,'#4a7a34',2.4);L(22,38,22,16,'#4a7a34',2.4);L(30,38,30,22,'#4a7a34',2.4);circ(14,16,4.6,'#e88bb0');circ(22,12,5.2,'#f2f0e6');circ(30,18,4.6,'#c9a0e8');circ(22,12,2,gold);break;
+    case 'berries': circ(17,20,5.4,'#5b3a8c');circ(27,19,5.4,'#6d47a3');circ(22,27,5.6,'#4a2f73');circ(15,29,4.8,'#6d47a3');circ(29,29,4.8,'#5b3a8c');g.beginPath();g.ellipse(22,11,5.4,2.8,-0.3,0,7);g.fillStyle='#57b34c';g.fill();g.lineWidth=1.4;g.strokeStyle=ink;g.stroke();break;
+    case 'blooms': for(let i=0;i<5;i++){const a=i/5*Math.PI*2-Math.PI/2;circ(22+Math.cos(a)*7,22+Math.sin(a)*7,5.6,'#e88bb0')}circ(22,22,4,gold);break;
+    case 'herbs': g.beginPath();g.ellipse(16,18,4.6,9,-0.5,0,7);g.fillStyle='#4a7a34';g.fill();g.lineWidth=1.5;g.strokeStyle=ink;g.stroke();g.beginPath();g.ellipse(23,15,4.6,10,0.15,0,7);g.fillStyle='#57b34c';g.fill();g.stroke();g.beginPath();g.ellipse(29,19,4.4,8.4,0.55,0,7);g.fillStyle='#3d662b';g.fill();g.stroke();g.fillStyle='#a8854f';g.fillRect(12,29,22,4);break;
+    case 'honeycomb': {const hx=(x,y)=>{g.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2+0.52;i?g.lineTo(x+Math.cos(a)*6,y+Math.sin(a)*6):g.moveTo(x+Math.cos(a)*6,y+Math.sin(a)*6)}g.closePath();g.fillStyle='#e8a41c';g.fill();g.lineWidth=1.5;g.strokeStyle='#8a5f10';g.stroke()};hx(16,17);hx(27,17);hx(21.5,26.5);hx(32,26.5);hx(16,26.5);break}
+    default: { // armor: a shield in the piece's own tint
+      const n=parseInt(key.slice(5),10)||0,tint=`hsl(${(n*47)%360},38%,46%)`;
+      g.beginPath();g.moveTo(22,4);g.lineTo(36,8);g.lineTo(36,23);g.quadraticCurveTo(36,33,22,40);g.quadraticCurveTo(8,33,8,23);g.lineTo(8,8);g.closePath();g.fillStyle='#7a8699';g.fill();g.lineWidth=2;g.strokeStyle=ink;g.lineJoin='round';g.stroke();
+      g.fillStyle=tint;g.fillRect(19.4,9,5.2,24);break}
+  }
+  return iconCache[key]=c.toDataURL();
+}
+function gearEff(kind,idx){ // the number that truly serves in YOUR hands
+  if(kind===0){const w=WCAT[idx];return w?Math.round(w[2]*heftFracC(w[7],w[8],myCls)):0}
+  const a=ACAT[idx];return a?Math.round(a[1]*heftFracC(a[3],a[4],myCls)):0}
+function gearCompact(kind,idx,arrows){ // icon + name + ONE number line
+  if(kind===0){const w=WCAT[idx];if(!w)return'';const eff=gearEff(0,idx);
+    return w[5]?`+${eff} · range ${w[4]}${w[6]?(arrows==null?'':` · arrows ${arrows}`):' · stones free'}`:`+${eff} · reach ${w[4]}`}
+  const a=ACAT[idx];return a?`prot ${gearEff(1,idx)}`:''}
+function iconFor(kind,idx){return iconURL(kind===0?(WCAT[idx]?WCAT[idx][1]:'blade'):('armor'+idx))}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
-  let h=`<div>Arrows ×${st.arrow||0} · Golden acorns ×${st.acorn||0}<br>Seeds — acorn ${st.sapling||0} · garden ${st.garden||0} · flowers ${st.flowers||0}<br>Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
+  const ic=(k)=>`<img class="ics" src="${iconURL(k)}" alt="">`;
+  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0}<br>Seeds — ${ic('sapling')} acorn ${st.sapling||0} · ${ic('garden')} garden ${st.garden||0} · ${ic('flowers')} flowers ${st.flowers||0}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const[item,nm,heal]of[['berries','Baskets of berries',4],['herbs','Herb bundles',12],['honeycomb','Honeycomb',8]]){
     const n=st[item]||0;
-    h+=`<div class="crow"><span>${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health</span></span>`+
+    h+=`<div class="crow"><span><img class="ic" src="${iconURL(item)}" alt=""> ${nm} ×${n}<br><span class="small">Food — eating one mends ${heal} health</span></span>`+
        (n>0?`<span class="cb"><button data-eat="${item}">Eat · +${heal}</button></span>`:'')+`</div>`;
   }
-  if(!INV.gear.length)h+='<div style="margin-top:4px">No gear yet — the wilds provide.</div>';
-  for(const[id,kind,idx,eq]of INV.gear){
-    h+=`<div class="crow"><span>${gearName(kind,idx)}${eq?' <b>· '+(eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">${gearLine(kind,idx)}</span></span>`+
-       `<span class="cb"><button data-eq="${id}">${eq?'Put away':'Take up'}</button></span></div>`;
+  // Gear sorts itself by what it does IN YOUR HANDS (Daniel, Dec
+  // 31, 2026): weapons first, then armor, best effective number
+  // first — the heft-adjusted truth, never the raw boast. A piece
+  // that beats what you carry wears a gold edge and its gain as a
+  // small mark (+3), not a sentence; the equipped piece is marked
+  // plainly; and a piece's long story waits behind its tap.
+  const rows=INV.gear.map(([id,kind,idx,eq])=>({id,kind,idx,eq,eff:gearEff(kind,idx)}))
+    .sort((a,b)=>a.kind-b.kind||b.eff-a.eff);
+  const eqW=rows.find(r=>r.eq==='w'),eqA=rows.find(r=>r.eq==='a');
+  const eqWEff=eqW?eqW.eff:0,eqAEff=eqA?eqA.eff:0;
+  if(!rows.length)h+='<div style="margin-top:4px">No gear yet — the wilds provide.</div>';
+  for(const r of rows){
+    const gain=r.kind===0?r.eff-eqWEff:r.eff-eqAEff;
+    const up=!r.eq&&gain>0;
+    h+=`<div class="crow${up?' upg':''}"><span class="grow" data-det="${r.id}"><img class="ic" src="${iconFor(r.kind,r.idx)}" alt=""> ${gearName(r.kind,r.idx)}${r.eq?' <b>· '+(r.eq==='w'?'in hand':'worn')+'</b>':''}<br><span class="small">${gearCompact(r.kind,r.idx,st.arrow||0)}${up?` <b class="up">+${gain}</b>`:''}</span></span>`+
+       `<span class="cb"><button data-eq="${r.id}">${r.eq?'Put away':'Take up'}</button></span></div>`+
+       `<div class="small" id="det${r.id}" style="display:none;margin:-2px 0 6px 6px">${gearLine(r.kind,r.idx)}</div>`;
   }
   box.innerHTML=h;
   box.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>send({t:'equip',id:+b.dataset.eq}));
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
+  box.querySelectorAll('[data-det]').forEach(s=>s.onclick=()=>{const d=$('det'+s.dataset.det);if(d)d.style.display=d.style.display==='none'?'block':'none'});
 }
 // ---------------- leaving for good ----------------
 // Deleting your hero is yours to do, here, in one confirmed step —
@@ -1022,11 +1091,11 @@ function openChest(m){
       `<span class="cb"><button data-give="${item}" ${inPouch>0?'':'disabled'}>Give 1</button>`+
       `<button data-take="${item}" ${inChest>0?'':'disabled'}>Take 1</button></span></div>`;
   }).join('');
-  const cg=(m.gear||[]).map(g=>`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">a marked treasure, in the chest · ${gearLine(g[1],g[2])}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
+  const cg=(m.gear||[]).map(g=>`<div class="crow"><span><img class="ic" src="${iconFor(g[1],g[2])}" alt=""> ${gearName(g[1],g[2])}<br><span class="small">a marked treasure, in the chest · ${gearCompact(g[1],g[2],null)}</span></span><span class="cb"><button data-takegear="${g[0]}">Take</button></span></div>`).join('');
   const isExcl=g=>g[1]===0?(WCAT[g[2]]&&WCAT[g[2]][8]):(ACAT[g[2]]&&ACAT[g[2]][4]);
   const mg=(m.myGear||[]).map(g=>isExcl(g)
-    ?`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">a marked treasure, in your pack · ${gearLine(g[1],g[2])}</span></span><span class="cb"><button data-givegear="${g[0]}">Give</button></span></div>`
-    :`<div class="crow"><span>${gearName(g[1],g[2])}<br><span class="small">in your pack · earned, never traded</span></span></div>`).join('');
+    ?`<div class="crow"><span><img class="ic" src="${iconFor(g[1],g[2])}" alt=""> ${gearName(g[1],g[2])}<br><span class="small">a marked treasure, in your pack · ${gearCompact(g[1],g[2],null)}</span></span><span class="cb"><button data-givegear="${g[0]}">Give</button></span></div>`
+    :`<div class="crow"><span><img class="ic" src="${iconFor(g[1],g[2])}" alt=""> ${gearName(g[1],g[2])}<br><span class="small">in your pack · earned, never traded</span></span></div>`).join('');
   if(cg||mg)$('chestRows').innerHTML+=`<h4 style="margin:12px 0 2px">Marked treasures — the chest's one gear-gift</h4><div class="small" style="margin-bottom:4px">Gear is earned, never traded — except a calling's own marked treasures, which may be given here so they can reach the hands they were made for.</div>`+cg+mg;
   $('chestLedger').innerHTML=(m.ledger&&m.ledger.length)
     ? m.ledger.map(l=>`<div>${l}</div>`).join('')
