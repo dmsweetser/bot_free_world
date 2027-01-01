@@ -817,7 +817,7 @@ function drawAds(){ // the board in two chambers (Daniel, Dec 31,
   // flows below it, capped at the latest twelve.
   const spHead='<div style="margin:10px 0 2px"><b style="letter-spacing:.06em">SPONSORED</b> <span class="small">— newest first; every one stays</span></div>';
   const sp=ads.length?ads.map(a=>`<div class="ad">${a.date?`<span class="small">${new Date(a.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</span><br>`:''}${escHtml(a.text)}<br><span class="small">— ${escHtml(a.by)}</span></div>`).join(''):'<div class="small">No sponsored notices yet.</div>';
-  const nwHead=`<div style="margin:12px 0 2px"><b style="letter-spacing:.06em">THE VALE’S NEWS</b> <span class="small">— the board holds the latest ${boardNews.length}${boardNews.length>=12?' of twelve; older news blows away':''}</span></div>`;
+  const nwHead=`<div style="margin:12px 0 2px"><b style="letter-spacing:.06em">THE VALE’S NEWS</b> <span class="small">— the board holds the latest twelve${boardNews.length>=12?'; it is full, and older news blows away':''}</span></div>`;
   const nw=boardNews.length?boardNews.map(n=>`<div class="ad">${escHtml(n)}</div>`).join(''):'<div class="small">All quiet in the Vale.</div>';
   $('ads').innerHTML=spHead+`<div style="max-height:34vh;overflow:auto">${sp}</div>`+nwHead+nw}
 
