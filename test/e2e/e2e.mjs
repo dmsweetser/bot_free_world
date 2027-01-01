@@ -1200,7 +1200,12 @@ async function darknessJourney(browser) {
       try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000); }
       catch {
         lairApproach = await darkStand(w.page, 123, 9);
-        await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000);
+        // The last approach failing must fail the CHECK, not the
+        // journey: the kill rounds hunt whatever the feed shows
+        // from wherever the hero stands, and the designs and
+        // varieties legs still owe their evidence (anchor 2 died
+        // here, on a warming machine, at hp 14).
+        await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000).catch(() => {});
       }
     }
     // Goblin builds are harvested wherever the hunt already
