@@ -2042,7 +2042,14 @@ function drawMinimap(){
     if(wx>=MW||wy>=MH)continue;
     const s=shadeAt(wx,wy);
     if(s===2)continue;
-    mmc.fillStyle=s===1?'rgba(5,8,20,0.55)':'#04050a';
+    // Item 56 (Daniel, Jan 1, 2027): remembered ground is
+    // MEMORY, not light — it wears a deep shade (0.86) so the
+    // only bright country on the little map is the country
+    // truly lit (shade 2: the hero's ring, pooled and stamped
+    // light — the same shape the world view enforces). The old
+    // 0.55 wash made every explored acre glow like a huge
+    // square of light the hero never had.
+    mmc.fillStyle=s===1?'rgba(5,8,20,0.86)':'#04050a';
     mmc.fillRect(xx*2,yy*2,2,2);
   }
   if(!S)return;
@@ -2052,8 +2059,15 @@ function drawMinimap(){
   for(const o of OBJL){if(o[0]===0)continue;if(shadeAt(o[1],o[2])===0)continue;mmc.fillRect((o[1]-sx)*2-1,(o[2]-sy)*2-1,3,3)}
   mmc.fillStyle='#ffb63e'; // a fallen bundle glows a touch larger on the little map
   for(const o of OBJL){if(o[0]!==8)continue;if(shadeAt(o[1],o[2])===0)continue;mmc.fillRect((o[1]-sx)*2-2,(o[2]-sy)*2-2,5,5)}
-  for(const p of S.ps){if(p[0]===myId)continue;mmc.fillStyle='rgba(255,255,255,0.55)';mmc.fillRect((p[3]-sx)*2-1,(p[4]-sy)*2-1,2,2)}
-  if(me){mmc.fillStyle='#fff';mmc.beginPath();mmc.arc((me[3]-sx)*2,(me[4]-sy)*2,2.6,0,7);mmc.fill();mmc.strokeStyle='#101408';mmc.lineWidth=1;mmc.stroke()}
+  for(const p of S.ps){if(p[0]===myId)continue;mmc.fillStyle='rgba(255,255,255,0.5)';mmc.fillRect((p[3]-sx)*2-1,(p[4]-sy)*2-1,2,2)}
+  // Item 56: YOU are gold, and you breathe — a gold disc with a
+  // white heart and a dark edge, ringed by a slow pulse. Other
+  // heroes stay small pale squares; no one mistakes the two.
+  if(me){const mx=(me[3]-sx)*2,my2=(me[4]-sy)*2,pulse=4.6+Math.sin(now/340)*1.3;
+    mmc.strokeStyle='rgba(255,210,62,0.55)';mmc.lineWidth=1.4;mmc.beginPath();mmc.arc(mx,my2,pulse,0,7);mmc.stroke();
+    mmc.fillStyle='#ffd23e';mmc.beginPath();mmc.arc(mx,my2,3.1,0,7);mmc.fill();
+    mmc.strokeStyle='#101408';mmc.lineWidth=1.2;mmc.stroke();
+    mmc.fillStyle='#fff';mmc.beginPath();mmc.arc(mx,my2,1.4,0,7);mmc.fill()}
 }
 // ---------------- hints: teaching in the moment ----------------
 // The tips panel is gone (item 32, Daniel, Jan 1, 2027): nothing
