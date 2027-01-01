@@ -1770,10 +1770,10 @@ function sampleActors(){
 const anim=new Map();
 function animFor(key,x,y){
   let a=anim.get(key);
-  if(!a){a={lx:x,ly:y,phase:0,moving:false};anim.set(key,a)}
+  if(!a){a={lx:x,ly:y,phase:0,moving:false,dx:0,dy:0};anim.set(key,a)}
   const d=Math.hypot(x-a.lx,y-a.ly);
   a.moving=d>0.002;
-  if(a.moving)a.phase+=d*7;
+  if(a.moving){a.phase+=d*7;a.dx=x-a.lx;a.dy=y-a.ly}
   a.lx=x;a.ly=y;
   return a;
 }
@@ -2145,6 +2145,9 @@ function drawPlant(pl,now){
 const WBL=[11,12,14,15,0,0,17,19,21,0,0,0,0,20,0,0,11,0,0,0,9,13,0,0,0,16,15,24,0,0],WBC=['#483d34','#8696a8','#afbbc8','#cdd7e4','','','#dfeaf8','#cdd7e4','#fff3b9','','','','','#f5e29a','','','#8696a8','#afbbc8','','','#a7b3c2','#8696a8','#afbbc8','','','#cdd7e4','#7b8ca0','#211d1b','#fff3b9',''];
 function drawWeapon(sx,sy,o,bob){
 const wd=o.wd;if(wd==null||wd<0||!WCAT[wd])return;
+if(o.fv[1]<=-0.35&&!(o.swing>0&&o.swing<1))return; // seen from
+// behind at rest, the weapon rides the back instead (drawFigure
+// carries it there); mid-swing it sweeps as ever, from any side
 const kind=WCAT[wd][1],u=TILE/48*(o.scale||1);
 const fx=o.fv[0],fy=o.fv[1],baseA=Math.atan2(fy,fx);
 const hx=sx+Math.cos(baseA)*10*u,hy=sy-16*u+bob+Math.sin(baseA)*2.5*u;
@@ -2521,27 +2524,95 @@ drawArmor(sx,sy,o,bob,u,now);
 if(o.ad!==3&&o.ad!==9&&o.ad!==11){cx.fillStyle='#30261d';cx.fillRect(sx-10.4*u,sy-10.6*u+bob,20.8*u,2.6*u);
   cx.fillStyle='#ffe251';cx.fillRect(sx-1.3*u,sy-10.6*u+bob,2.6*u,2.6*u)}
 drawKitGear(sx,sy,o,bob,u,now); // the calling's gear rides the body — behind the great round head
-// arms: sleeved paper strips, skin mittens
+// Carried gear, seen from behind (Daniel's backs audit): what a
+// hero bears rides the back, where a follower's eye expects it —
+// the bow slung diagonal with its quiver over the other
+// shoulder, the staff shouldered, the Pot at the hip, a blade
+// sheathed point-down. (From the front the hands carry it, as
+// ever; drawWeapon stands down from behind at rest.)
+const bk=(o.wd!=null&&o.wd>=0&&WCAT[o.wd])?WCAT[o.wd][1]:null;
+if(fy<=-0.35&&bk){
+  if(bk==='bow'||bk==='longbow'){
+    const R=(bk==='longbow'?12.5:10)*u;
+    cx.save();cx.translate(sx,sy-14.5*u+bob);cx.rotate(0.62);
+    cx.strokeStyle='#5a4028';cx.lineWidth=3.2*u;cx.lineCap='round';
+    cx.beginPath();cx.arc(0,0,R,-1.15,1.15);cx.stroke();
+    cx.strokeStyle='#e8e2d2';cx.lineWidth=1.1*u;
+    cx.beginPath();cx.moveTo(Math.cos(-1.15)*R,Math.sin(-1.15)*R);cx.lineTo(Math.cos(1.15)*R,Math.sin(1.15)*R);cx.stroke();
+    cx.restore();
+    cx.save();cx.translate(sx+5.5*u,sy-15*u+bob);cx.rotate(-0.5);
+    cx.fillStyle='#624a2b';cx.beginPath();cx.roundRect(-2.2*u,-6*u,4.4*u,12*u,2*u);cx.fill();
+    cx.strokeStyle='#8a6a42';cx.lineWidth=1.5*u;cx.beginPath();cx.moveTo(-1*u,-6*u);cx.lineTo(-1*u,-9.5*u);cx.moveTo(1.2*u,-6*u);cx.lineTo(1.2*u,-9.5*u);cx.stroke();
+    tri(-2.4*u,-9.3*u,0*u,-9.3*u,-1.2*u,-12.2*u,'#c23a30');tri(0.1*u,-9.3*u,2.5*u,-9.3*u,1.3*u,-12.2*u,'#c23a30');
+    cx.restore();
+  }else if(bk==='staff'||bk==='crook'){
+    pLine(cx,sx-6.5*u,sy-24*u+bob,sx-8*u,sy-4*u+bob,'#5a4028',3*u);
+    dot(sx-6.5*u,sy-24.5*u+bob,1.8*u,'#ffe251');
+  }else if(bk==='pot'){
+    pCirc(cx,sx+8.8*u,sy-8*u+bob,4.6*u,'#3a3f46');
+    cx.fillStyle='#26292e';cx.fillRect(sx+4.8*u,sy-12.4*u+bob,8*u,1.8*u);
+  }else{
+    cx.save();cx.translate(sx-8.6*u,sy-8.5*u+bob);cx.rotate(0.5);
+    cx.fillStyle='#4a3820';cx.fillRect(-1.5*u,-1*u,3*u,9*u);
+    cx.strokeStyle='#c8ccd4';cx.lineWidth=2.2*u;cx.beginPath();cx.moveTo(0,8*u);cx.lineTo(0,11.5*u);cx.stroke();
+    cx.restore();
+  }
+}
+// arms: sleeved paper strips, skin mittens — two segments and an
+// elbow now (Daniel, Dec 31, 2026): the elbow bends on the
+// wind-up and drives through the strike, and even at rest the
+// arm hangs with a natural slight bend, never a plank
 const sleeve=o.ad===4?'#78899d':o.ad===5?'#718ba1':o.ad===7?'#637489':o.ad===9?'#23233c':o.ad===3?'#36386a':o.ad===6?'#6b5d49':o.ad===2||o.ad===10?'#574c3f':o.ad===1||o.ad===14?'#392e26':o.ad===17?'#3f3731':o.ad===16?'#29211b':o.ad===15?'#413a32':o.ad===13?'#323d2f':o.ad===12?'#59687b':o.ad===11?'#59514a':col;
 const swg=o.moving?Math.sin(o.phase)*2.4*u:Math.sin(now*0.0016+seed*2)*0.4*u;
-pLine(cx,sx-7.8*u,sy-21.5*u+bob,sx-11.5*u+swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,sleeve,5.6*u);
-pCirc(cx,sx-11.5*u+swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,2.7*u,'#dba77b');
+// one arm, two segments: shoulder → elbow → hand. The elbow is
+// the midpoint pushed along the arm's outward perpendicular by
+// `bend` — a slight bow at rest, a deep cock on the wind-up,
+// driving near-straight through the strike. The hand's endpoint
+// never moves, so the weapon (and the server's arc it must
+// match) is exactly where it always was.
+const armTo=(shx,shy,hx,hy,bend)=>{
+  const dx=hx-shx,dy=hy-shy,dl=Math.hypot(dx,dy)||1;
+  const ex=shx+dx/2+dy*bend,ey=shy+dy/2-dx*bend;
+  pLine(cx,shx,shy,ex,ey,sleeve,5.6*u);
+  pLine(cx,ex,ey,hx,hy,sleeve,5.2*u);
+  pCirc(cx,hx,hy,2.7*u,'#dba77b');
+};
+const lhx=sx-11.5*u+swg*0.4,lhy=sy-10.5*u+bob+Math.abs(swg)*0.3;
+armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,-0.14); // the off arm, bowed outward
+if(o.ad>=0&&ACAT[o.ad]&&(ACAT[o.ad][3]==='medium'||ACAT[o.ad][3]==='heavy')){
+  // a shield rides the off arm when the armor is stout enough
+  // to bear one — round, steel-banded, bossed in gold
+  pCirc(cx,lhx-0.6*u,lhy-0.6*u,5.4*u,'#78879c');
+  cx.strokeStyle='#5a6775';cx.lineWidth=1.4*u;cx.beginPath();cx.arc(lhx-0.6*u,lhy-0.6*u,5.4*u,0,7);cx.stroke();
+  dot(lhx-0.6*u,lhy-0.6*u,1.5*u,'#ffe251');
+}
 // the head: big and round, half the figure — the paper way
 const cy=sy-31*u+bob,hair=HAIRC[seed%8],hstyle=seed%3;
 if(o.cls==='wayfarer')pCirc(cx,sx,cy+1.5*u,12.6*u,col); // the hood's mass, behind the face
 if(o.cls!=='wayfarer'){pCirc(cx,sx-10.9*u,cy+1*u,2.1*u,'#dba77b');pCirc(cx,sx+10.9*u,cy+1*u,2.1*u,'#dba77b')} // ears
 pCirc(cx,sx,cy,11*u,'#dba77b');
-if(fy<=-0.35){ // the back of the head: hair, and nothing to read
-  pCirc(cx,sx,cy-0.4*u,11.1*u,hair);
-  cx.strokeStyle='rgba(255,240,200,0.25)';cx.lineWidth=1.4*u;
-  cx.beginPath();cx.arc(sx,cy-0.4*u,10.2*u,Math.PI*1.12,Math.PI*1.6);cx.stroke();
+if(fy<=-0.35){ // the back of the head: no face to read — hair,
+  // or the hood for a Wayfarer (Daniel's backs audit: a follower
+  // should see the back of the calling, not a face turned away)
+  if(o.cls==='wayfarer'){
+    pCirc(cx,sx,cy-0.4*u,11.1*u,col); // the hood from behind, in cloak cloth
+    cx.strokeStyle=tone(col,-20);cx.lineWidth=1.6*u;
+    cx.beginPath();cx.arc(sx,cy-0.4*u,9.2*u,Math.PI*1.14,Math.PI*1.86);cx.stroke(); // its seam
+    cx.strokeStyle='rgba(255,240,200,0.18)';cx.lineWidth=1.3*u;
+    cx.beginPath();cx.arc(sx,cy-0.4*u,10.2*u,Math.PI*1.12,Math.PI*1.5);cx.stroke();
+  }else{
+    pCirc(cx,sx,cy-0.4*u,11.1*u,hair);
+    if(hstyle===1){cx.fillStyle=hair;cx.beginPath();cx.roundRect(sx-11.7*u,cy-0.6*u,3*u,8.6*u,1.4*u);cx.roundRect(sx+8.7*u,cy-0.6*u,3*u,8.6*u,1.4*u);cx.fill()} // long hair hangs at the back
+    cx.strokeStyle='rgba(255,240,200,0.25)';cx.lineWidth=1.4*u;
+    cx.beginPath();cx.arc(sx,cy-0.4*u,10.2*u,Math.PI*1.12,Math.PI*1.6);cx.stroke();
+  }
 }
 if(o.cls==='lorekeeper'&&fy>0.3){ // the beard, a white paper wedge
   pPoly(cx,[[sx-4.6*u,cy+5.5*u],[sx+4.6*u,cy+5.5*u],[sx+1.6*u,cy+14.5*u],[sx,cy+16.2*u],[sx-1.6*u,cy+14.5*u]],'#e8e6df');
 }
 if(o.cls==='wayfarer'){
-  cx.strokeStyle=tone(col,-22);cx.lineWidth=2.2*u; // the hood's rim around the face
-  cx.beginPath();cx.arc(sx,cy,11.4*u,Math.PI*1.06,Math.PI*1.94);cx.stroke();
+  if(fy>-0.35){cx.strokeStyle=tone(col,-22);cx.lineWidth=2.2*u; // the hood's rim around the face
+  cx.beginPath();cx.arc(sx,cy,11.4*u,Math.PI*1.06,Math.PI*1.94);cx.stroke()}
   tri(sx-1.5*u,cy-11*u,sx+3.5*u,cy-14.8*u,sx+5.2*u,cy-10.2*u,col); // the hood's folded point
 }else if(o.cls==='lorekeeper'){
   const bend=(seed%2?1.6:-1.6)*u;
@@ -2570,15 +2641,39 @@ if(fy>-0.35){ // a face, when the Vale can see it: oval eyes, close-set, pupils 
   dot(sx-3.7*u+fx*2*u,cy+0.6*u+fy*1.3*u,1.15*u,'#14100c');
   dot(sx+3.7*u+fx*2*u,cy+0.6*u+fy*1.3*u,1.15*u,'#14100c');
   if(o.cls==='warden')cx.fillStyle='#78879c',cx.fillRect(sx-1.1*u,cy+0.4*u,2.2*u,5.2*u); // the nasal, dropping between the pupils
-  if(fy>0.25){cx.strokeStyle='rgba(150,90,70,0.85)';cx.lineWidth=0.9*u;cx.beginPath();cx.arc(sx+fx*1.3*u,cy+4.4*u,2.1*u,Math.PI*0.2,Math.PI*0.8);cx.stroke()}
+  // Two moods (Daniel, Dec 31, 2026): at rest a slightly comical
+  // face — brows up in mild surprise, one a touch higher than
+  // the other, a small lopsided smile — and the moment a swing
+  // starts, THE FIGHTING FACE: brows down hard, mouth set in a
+  // line, until the swing is spent.
+  const fighting=o.swing>0&&o.swing<1;
+  cx.strokeStyle='rgba(60,35,20,0.9)';cx.lineWidth=1.15*u;cx.lineCap='round';
+  if(fighting){
+    cx.beginPath();cx.moveTo(sx-6.1*u+ox,cy-3.4*u+oy);cx.lineTo(sx-1.3*u+ox,cy-2*u+oy);cx.moveTo(sx+6.1*u+ox,cy-3.4*u+oy);cx.lineTo(sx+1.3*u+ox,cy-2*u+oy);cx.stroke();
+    if(fy>0.25){cx.strokeStyle='rgba(120,60,40,0.95)';cx.beginPath();cx.moveTo(sx-2.3*u+ox,cy+6.6*u+oy);cx.lineTo(sx+2.3*u+ox,cy+6.6*u+oy);cx.stroke()}
+  }else{
+    const lift=(seed%2?0.95:0.15)*u, lift2=0.95*u-lift;
+    cx.beginPath();
+    cx.moveTo(sx-6.1*u+ox,cy-4.3*u+oy-lift);cx.quadraticCurveTo(sx-3.7*u+ox,cy-5.7*u+oy-lift,sx-1.3*u+ox,cy-4.3*u+oy-lift);
+    cx.moveTo(sx+1.3*u+ox,cy-4.3*u+oy-lift2);cx.quadraticCurveTo(sx+3.7*u+ox,cy-5.7*u+oy-lift2,sx+6.1*u+ox,cy-4.3*u+oy-lift2);
+    cx.stroke();
+    if(fy>0.25){cx.strokeStyle='rgba(150,90,70,0.85)';cx.lineWidth=0.95*u;cx.beginPath();cx.arc(sx+fx*1.3*u+0.7*u,cy+4.1*u,2.3*u,Math.PI*0.15,Math.PI*0.85);cx.stroke()}
+  }
 }
 const hasW=o.wd!=null&&o.wd>=0&&WCAT[o.wd];
 if(hasW){const ba=Math.atan2(fy,fx);
-  pLine(cx,sx+7.8*u,sy-21.5*u+bob,sx+Math.cos(ba)*10.5*u,sy-16*u+bob+Math.sin(ba)*3*u,sleeve,5.6*u);
-  pCirc(cx,sx+Math.cos(ba)*10.5*u,sy-16*u+bob+Math.sin(ba)*3*u,2.7*u,'#dba77b');
+  const swp=o.swing||0,inSw=swp>0&&swp<1;
+  if(fy<=-0.35&&!inSw){
+    // from behind at rest the weapon rides the back — so the
+    // weapon arm hangs at the side like its fellow, gripping air
+    // no longer (backs audit, second look)
+    armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
+  }else{
+    const bend=inSw?(swp<0.45?0.16+0.42*(swp/0.45):0.58-0.52*((swp-0.45)/0.55)):0.16;
+    armTo(sx+7.8*u,sy-21.5*u+bob,sx+Math.cos(ba)*10.5*u,sy-16*u+bob+Math.sin(ba)*3*u,bend);
+  }
 }else{
-  pLine(cx,sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,sleeve,5.6*u);
-  pCirc(cx,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,2.7*u,'#dba77b');
+  armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
 }
 drawWeapon(sx,sy,o,bob);
 cx.restore();
@@ -2621,6 +2716,10 @@ if(myPos){const dx=myPos.x-m.x,dy=myPos.y-m.y,d=Math.hypot(dx,dy);
   if(d>0.01&&d<1.6){const s=Math.sin(now*0.009+m.idx*1.7);
   const dip=(Math.pow(0.5+0.5*s,3)*2.6-Math.pow(0.5-0.5*s,2)*0.9)*u;sx+=dx/d*dip;sy+=dy/d*dip}}
 cx.save();cx.translate(sx,sy);
+if((m.kind===1||m.kind===2)&&a.dx<-0.002)cx.scale(-1,1); // the
+// quadrupeds walk the way they face (Daniel's backs audit): a
+// wolf or spider travelling west wears its head west — tail
+// behind, spine streak and shell reading the same animal
 if(m.kind===0){ // goblin — spearman, brute, and sneak
   const skins=['#368438','#2b6b2d','#28512f'],faces=['#46a146','#3c863e','#315832'];
   const g=u*(v===1?1.22:1.06),bob=(a.moving?Math.abs(Math.sin(ph))*1.6*g:0)+(v===2?2.4*u:0),stride=a.moving?Math.sin(ph)*2.6*g:0;
