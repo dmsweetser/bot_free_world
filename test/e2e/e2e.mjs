@@ -1170,20 +1170,32 @@ async function darknessJourney(browser) {
     // cross, and then every approach reads no-route while the
     // hero stands at the column (full run 10).
     const lip = await objStand(w.page, 'Goblin Warrens');
+    let lairApproach = { x: lip.x - 0.5, y: lip.y - 0.5 };
     let atLip = false;
     try { await walkTo(w.page, lip.x, lip.y, 150000); atLip = true; }
     catch { /* the long way round, then */ }
     if (!atLip) {
-      let lairApproach = await darkStand(w.page, 129, 9);
+      lairApproach = await darkStand(w.page, 129, 9);
       try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000); }
       catch {
         lairApproach = await darkStand(w.page, 123, 9);
         await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000);
       }
     }
+    // Goblin builds are harvested wherever the hunt already
+    // stands — the varieties section below used to re-walk the
+    // whole north road after the designs sheet just to LOOK at
+    // variants the kill rounds had already shown (and that road,
+    // walked hurt at level 1, ate runs 5, 6, 10, and 11).
+    let earlyVariants = new Set();
+    const harvestVariants = async () => {
+      const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]).catch(() => []);
+      vs.forEach((v) => earlyVariants.add(v));
+    };
     const rn0 = await w.page.evaluate(() => S.me.rn);
     let killTile = null;
     for (let round = 0; round < 4 && !killTile; round++) {
+      await harvestVariants();
       // A lone goblin, not the pack's heart: a level-1 warden wins
       // a fair fight and loses a brawl, and there is no mending
       // this side of a level. Choose the visible goblin with the
@@ -1261,6 +1273,7 @@ async function darknessJourney(browser) {
         if (rn > rn0) killTile = await Promise.race([killWatch, sleep(1500).then(() => null)]);
       }
     }
+    await harvestVariants();
     ok(!!killTile, 'darkness: the warden felled a goblin of the Warrens');
     ok(await w.page.evaluate(() => stampWin !== null && stampWin !== undefined), 'darkness: the client holds the stamped-light window');
     if (killTile) {
@@ -1366,32 +1379,30 @@ async function darknessJourney(browser) {
     await w.page.screenshot({ path: path.join(shots, 'designs-heroes.png') });
     ok(true, 'darkness: the designs sheet — the four callings on the green');
     // ---- and the monsters, in their varieties ----
-    // The straight road to the Warrens runs through the troll's
-    // country in the new world, and a lone level-1 hero does not
-    // survive it — so go the way a careful player would: north up
-    // the middle of the country first, then east along the north
-    // edge into the Warrens. And if he is still felled on the
-    // road, walk again, tapping the death screen away each time.
-    await walkTo(w.page, 78.5, 9.5, 120000).catch(() => {});
-    const lairStand = await darkStand(w.page, 129, 9);
-    let atLair = false;
-    // Five tries, not three: the doubled country's road is half
-    // again as long, the warden walks it at whatever health the
-    // goblin fight left him, and under full-suite load every leg
-    // of it runs slower (runs 5–6 each spent all three tries).
-    for (let attempt = 0; attempt < 5 && !atLair; attempt++) {
-      await dismissDeath(w.page);
-      try { await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 120000); atLair = true; }
-      catch { /* felled or wedged on the long road — walk again */ }
-    }
-    if (!atLair) throw new Error('darkness: the road to the Warrens could not be walked');
-    let variants = new Set();
-    for (let stop = 0; stop < 3 && variants.size < 2; stop++) {
-      const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]);
-      vs.forEach((v) => variants.add(v));
-      if (variants.size < 2) {
-        const other = await darkStand(w.page, 125, 12);
-        await walkTo(w.page, other.x + 0.5, other.y + 0.5, 45000).catch(() => {});
+    // The kill rounds already stood among the Warrens' goblins
+    // and harvested their builds; if two builds were seen there,
+    // the varieties are proven and no road is owed. Only a short
+    // harvest sends the warden north again — the way a careful
+    // player would go: up the middle of the country first, then
+    // east along the north edge, walking again after any fall.
+    let variants = new Set(earlyVariants);
+    if (variants.size < 2) {
+      await walkTo(w.page, 78.5, 9.5, 120000).catch(() => {});
+      const lairStand = await darkStand(w.page, 129, 9);
+      let atLair = false;
+      for (let attempt = 0; attempt < 5 && !atLair; attempt++) {
+        await dismissDeath(w.page);
+        try { await walkTo(w.page, lairStand.x + 0.5, lairStand.y + 0.5, 120000); atLair = true; }
+        catch { /* felled or wedged on the long road — walk again */ }
+      }
+      if (!atLair) throw new Error('darkness: the road to the Warrens could not be walked');
+      for (let stop = 0; stop < 3 && variants.size < 2; stop++) {
+        const vs = await w.page.evaluate(() => [...new Set(S.ms.filter((m) => m[1] === 0).map((m) => m[6]))]);
+        vs.forEach((v) => variants.add(v));
+        if (variants.size < 2) {
+          const other = await darkStand(w.page, 125, 12);
+          await walkTo(w.page, other.x + 0.5, other.y + 0.5, 45000).catch(() => {});
+        }
       }
     }
     ok(variants.size >= 2, `darkness: the Warrens show more than one goblin build (${[...variants].join(', ')})`);
