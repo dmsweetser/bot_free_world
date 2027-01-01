@@ -398,10 +398,16 @@ const CACHE_RANGED = CACHE_GEAR.filter((id) => WEAPON_BY_ID[id] && WEAPON_BY_ID[
 const PROJ_SPEED = 15; // tiles per second, an arrow's honest flight
 // kind index is the wire order: 0 goblin, 1 great wolf, 2 forest spider, 3 cave troll
 // spd is tiles per second (actors now glide on float positions).
+// Open-country counts (item 38, Daniel, Jan 1, 2027): the doubling
+// quadrupled the land and the counts never moved, so the density a
+// walker FEELS fell to a quarter in the open country. These restore
+// the old per-mile density, and a touch more — his verdict outranks
+// the earlier 'snitch'. The cave troll stays at 2: its bodies are
+// the nook's keepers, placed by hand, and scarce by design.
 const MONSTER_KINDS = [
-  { name: 'goblin',        hp: 20,  atk: 4,  def: 0, xp: 5,   spd: 3.2, aggro: 4, drop: 0.30, maxTier: 2, respawnMs: 90_000,  count: 18, seedDrop: 0.35, seedType: 'garden' },
-  { name: 'great wolf',    hp: 16,  atk: 6,  def: 0, xp: 6,   spd: 4.6, aggro: 5, drop: 0.30, maxTier: 2, respawnMs: 120_000, count: 11, seedDrop: 0.30, seedType: 'sapling' },
-  { name: 'forest spider', hp: 26,  atk: 7,  def: 1, xp: 8,   spd: 3.2, aggro: 4, drop: 0.38, maxTier: 3, respawnMs: 120_000, count: 10, seedDrop: 0.40, seedType: 'flowers' },
+  { name: 'goblin',        hp: 20,  atk: 4,  def: 0, xp: 5,   spd: 3.2, aggro: 4, drop: 0.30, maxTier: 2, respawnMs: 90_000,  count: 76, seedDrop: 0.35, seedType: 'garden' },
+  { name: 'great wolf',    hp: 16,  atk: 6,  def: 0, xp: 6,   spd: 4.6, aggro: 5, drop: 0.30, maxTier: 2, respawnMs: 120_000, count: 46, seedDrop: 0.30, seedType: 'sapling' },
+  { name: 'forest spider', hp: 26,  atk: 7,  def: 1, xp: 8,   spd: 3.2, aggro: 4, drop: 0.38, maxTier: 3, respawnMs: 120_000, count: 42, seedDrop: 0.40, seedType: 'flowers' },
   { name: 'cave troll',    hp: 130, atk: 14, def: 3, xp: 25,  spd: 2.5, aggro: 6, drop: 1.0,  maxTier: 3, respawnMs: 180_000, count: 2,  seedDrop: 1.0,  seedType: null },
 ];
 const PLANT_TYPES = ['sapling', 'garden', 'flowers'];
@@ -715,18 +721,18 @@ const CHEST_STANDING_CAP = 10; // …capped per day, so giving is never farmed
 // ---------------------------------------------------------------------------
 const ALPHA_RESPAWN_MS = 10 * 60_000;
 const VALE_ZONES = [
-  { name: 'Goblin Warrens', x0: 33, y0: 2, x1: 48, y1: 12, spawns: { 0: 10 }, lair: { x: 44, y: 5 }, alphaKind: 0, alphaName: 'Old Grubjaw' },
-  { name: 'Wolfwood', x0: 2, y0: 42, x1: 13, y1: 61, spawns: { 1: 9 }, lair: { x: 6, y: 52 }, alphaKind: 1, alphaName: 'Greyfang' },
-  { name: 'Hollow Webs', x0: 14, y0: 42, x1: 24, y1: 61, spawns: { 2: 9 }, lair: { x: 19, y: 55 }, alphaKind: 2, alphaName: 'The Widow of the Webs' },
-  { name: "The Troll's Hill", x0: 47, y0: 7, x1: 62, y1: 21, spawns: { 0: 4 }, lair: { x: 57, y: 14 }, alphaKind: 3, alphaName: 'Boulderback' },
+  { name: 'Goblin Warrens', x0: 33, y0: 2, x1: 48, y1: 12, spawns: { 0: 17 }, lair: { x: 44, y: 5 }, alphaKind: 0, alphaName: 'Old Grubjaw' },
+  { name: 'Wolfwood', x0: 2, y0: 42, x1: 13, y1: 61, spawns: { 1: 13 }, lair: { x: 6, y: 52 }, alphaKind: 1, alphaName: 'Greyfang' },
+  { name: 'Hollow Webs', x0: 14, y0: 42, x1: 24, y1: 61, spawns: { 2: 15 }, lair: { x: 19, y: 55 }, alphaKind: 2, alphaName: 'The Widow of the Webs' },
+  { name: "The Troll's Hill", x0: 47, y0: 7, x1: 62, y1: 21, spawns: { 0: 9 }, lair: { x: 57, y: 14 }, alphaKind: 3, alphaName: 'Boulderback' },
 ];
 const TOWN_ZONE_TEMPLATES = [
-  { name: 'The Howling Pines', spawns: { 1: 6, 2: 5 }, alphaKind: 1, alphaName: 'The White Wolf' },
-  { name: 'Bramble Deep', spawns: { 0: 9, 2: 4 }, alphaKind: 0, alphaName: 'King Bramble' },
-  { name: 'The Sunken Fen', spawns: { 2: 8, 0: 4 }, alphaKind: 2, alphaName: 'The Fen Widow' },
-  { name: 'Crowhaunt Wood', spawns: { 1: 5, 0: 6 }, alphaKind: 1, alphaName: 'Old Crowhaunt' },
-  { name: 'The Ashen Hollow', spawns: { 0: 8, 2: 5 }, alphaKind: 0, alphaName: 'Mother Ash' },
-  { name: 'Thornbrake', spawns: { 0: 6, 1: 5 }, alphaKind: 1, alphaName: 'Thornback' },
+  { name: 'The Howling Pines', spawns: { 1: 10, 2: 8 }, alphaKind: 1, alphaName: 'The White Wolf' },
+  { name: 'Bramble Deep', spawns: { 0: 15, 2: 7 }, alphaKind: 0, alphaName: 'King Bramble' },
+  { name: 'The Sunken Fen', spawns: { 2: 13, 0: 7 }, alphaKind: 2, alphaName: 'The Fen Widow' },
+  { name: 'Crowhaunt Wood', spawns: { 1: 8, 0: 10 }, alphaKind: 1, alphaName: 'Old Crowhaunt' },
+  { name: 'The Ashen Hollow', spawns: { 0: 13, 2: 8 }, alphaKind: 0, alphaName: 'Mother Ash' },
+  { name: 'Thornbrake', spawns: { 0: 10, 1: 8 }, alphaKind: 1, alphaName: 'Thornback' },
 ];
 
 // One town's canvas, in local tiles. The Vale's grammar at a slightly
@@ -2380,7 +2386,7 @@ function createServer(overrides = {}) {
   // Phase A densities: each town beyond the first stocks its region.
   function topUpMonsters() {
     const extra = Math.max(0, world.towns.length - 1);
-    const bonus = [8 * extra, 5 * extra, 4 * extra, 0];
+    const bonus = [32 * extra, 20 * extra, 18 * extra, 0]; // item 38: the same proportion of the raised counts
     MONSTER_KINDS.forEach((spec, i) => {
       let have = monsters.reduce((n, m) => n + (m.kind === i ? 1 : 0), 0);
       while (have < spec.count + bonus[i]) {

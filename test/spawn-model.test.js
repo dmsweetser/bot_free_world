@@ -44,9 +44,13 @@ test('the spawn model: band strength, company tables, shared kills, personal for
   const wg = I.monsters.find((m) => m.zone === warrens && m.kind === 0 && !m.alpha);
   assert.equal(wg.maxHp, 27, 'a Marches goblin is a harder thing than a Commons one');
 
-  // -- Item 13: the snitch of density. The Warrens table is 10 now.
+  // -- Item 13: the snitch of density. The Warrens table was 10.
+  // -- Item 38 (Daniel, Jan 1, 2027) outranks it: the doubled
+  // country diluted every table; the Warrens hold 17 now, matched
+  // to their re-seeded ground, and the open country restocked to
+  // its old per-mile density and a touch more.
   const zoneBodies = (z, kind) => I.monsters.filter((m) => m.zone === z && m.kind === kind && !m.alpha);
-  assert.equal(zoneBodies(warrens, 0).length, 10, 'the Warrens hold ten goblins, up from eight');
+  assert.equal(zoneBodies(warrens, 0).length, 17, 'the Warrens hold seventeen goblins (item 38)');
 
   // -- Item 14.3 first, while the heroes still stand at the green
   // where the feed can see ripe forage: a bush serves two heroes in
@@ -81,7 +85,7 @@ test('the spawn model: band strength, company tables, shared kills, personal for
   h1.p.x = zx + 0.5; h1.p.y = zy + 0.5; h2.p.x = zx + 1.5; h2.p.y = zy + 1.5;
   I.ensureZoneMonsters();
   const living = zoneBodies(warrens, 0).filter((m) => m.deadUntil <= Date.now()).length;
-  assert.ok(living >= 14, `two heroes in the zone raise its table toward 15 (living: ${living})`);
+  assert.ok(living >= 24, `two heroes in the zone raise its table toward 26 (living: ${living})`);
 
   // -- Item 14.2: a shared kill pays the whole fight, in full.
   const wolf = I.monsters.find((m) => m.kind === 1 && !m.alpha);
