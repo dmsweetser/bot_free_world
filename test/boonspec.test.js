@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer, registerPlayer, makeCredential, tryConnect, waitFor } = require('./helper');
-const { specOfBoon, BOON_BY_ID } = require('../server');
+const { specOfBoon, specShortOfBoon, BOON_BY_ID } = require('../server');
 
 test('specOfBoon: working keys state exact figures — and after item 69, nothing in the book is silent', async (t) => {
   const spec = (id) => specOfBoon(BOON_BY_ID[id]);
@@ -39,6 +39,19 @@ test('specOfBoon: working keys state exact figures — and after item 69, nothin
     assert.ok(s.startsWith('In plain figures:'), `${b.id} spec opens plainly`);
     assert.match(s, /In plain figures: .+\./, `${b.id} spec says something`);
     assert.doesNotMatch(s, /not true yet/, `${b.id} does everything it claims`);
+  }
+});
+
+test('item 70: the short technical line — same truth, a glance long', async (t) => {
+  assert.equal(specShortOfBoon(BOON_BY_ID['seed-sense']), 'luck +20%');
+  assert.equal(specShortOfBoon(BOON_BY_ID['the-tending-hand']), 'deep drink 48h');
+  assert.equal(specShortOfBoon(BOON_BY_ID['star-sight']), 'cache gear 53% · light 6.5');
+  assert.match(specShortOfBoon(BOON_BY_ID['wayfinders-eye']), /cache gear 53%/);
+  for (const b of Object.values(BOON_BY_ID)) {
+    const short = specShortOfBoon(b);
+    assert.ok(short.length > 0, `${b.id} has a short line`);
+    assert.ok(short.length < specOfBoon(b).length, `${b.id}: the short line is shorter than the full spec`);
+    assert.doesNotMatch(short, /In plain figures/, `${b.id}: the short line drops the preamble`);
   }
 });
 

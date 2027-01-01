@@ -684,6 +684,31 @@ function specOfBoon(b) {
   }
   return `In plain figures: ${parts.join('; ')}.`;
 }
+// Item 70 (Daniel, Jan 1, 2027): the SHORT technical line —
+// the same truth as specOfBoon, compressed to a glance, for
+// the character panel where a hero's OWN boons live compactly.
+// The full sentence keeps its homes: the level-up choice, the
+// choosing note, and the guide appendix.
+function specShortOfBoon(b) {
+  const parts = [];
+  const pct = (v) => Math.round(v * 100);
+  const num = (v) => String(Math.round(v * 100) / 100);
+  for (const [k, v] of Object.entries(b.fx || {})) {
+    switch (k) {
+      case 'road': parts.push(`roads +${pct(v)}%`); break;
+      case 'speed': parts.push(`speed +${num(v)}`); break;
+      case 'haste': parts.push(`swing −${pct(v)}%`); break;
+      case 'bow': parts.push(`bow range +${v}`); break;
+      case 'luck': parts.push(`luck +${pct(v)}%`); break;
+      case 'water': parts.push(`deep drink ${num(24 * (1 + v))}h`); break;
+      case 'cache': parts.push(`cache gear ${Math.round(35 * (1 + v))}%`); break;
+      case 'ward': parts.push(`defense +${v}`); break;
+      case 'ring': parts.push(`light 6.5`); break;
+      default: break; // silent keys no longer exist in the book (item 69)
+    }
+  }
+  return parts.length ? parts.join(' · ') : 'no mechanical effect';
+}
 // What each class is OFFERED at levels 2, 3, and 4 — one of two,
 // chosen, permanent. Each pair marries the class's two old lines.
 // Item 69 (Daniel, Jan 1, 2027): the silent boons are REMOVED
@@ -5984,7 +6009,7 @@ function createServer(overrides = {}) {
           rn: p.renown, ov: p.overflow || 0, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
           plot: p.plotId, tn: townNameAt(p.x, p.y), zn: zoneNameAt(Math.floor(p.x), Math.floor(p.y)),
           ring: ringOf(p), pb: pendingOffer(p),
-          bs: (p.boons || []).map((id) => { const b = BOON_BY_ID[id]; return b ? [b.name, specOfBoon(b)] : null; }).filter(Boolean),
+          bs: (p.boons || []).map((id) => { const b = BOON_BY_ID[id]; return b ? [b.name, specOfBoon(b), specShortOfBoon(b)] : null; }).filter(Boolean),
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
           prompt: act ? [act.kind, act.label] : null,
         },
@@ -6101,7 +6126,7 @@ if (require.main === module) {
 
 module.exports = {
   createServer, generateTerrain, generateTownCanvas, carveRoad, CLASSES, MONSTER_KINDS,
-  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS, specOfBoon, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
+  WEAPON_DEFS, ARMOR_DEFS, WEAPON_BY_ID, ARMOR_BY_ID, BOONS, BOON_BY_ID, ALL_BOONS, specOfBoon, specShortOfBoon, DROP_TABLE, ALPHA_DROPS, mayBear, lawOf,
   heftFraction, NATIVE_HEFT, HEFT_FRACTIONS, isExclusive, EXCLUSIVE_IDS,
   xpNeed, MAX_LEVEL,
   PLANT_TYPES, FORAGE, FORAGE_TYPES, STONES, GATE_TILE, PLOT_ANCHORS, WORLD_W, WORLD_H,

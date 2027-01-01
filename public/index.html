@@ -2117,7 +2117,7 @@ function onState(){
     `Seed pouch: acorns ${sd[0]} · garden ${sd[1]} · flowers ${sd[2]} · arrows ${sd[3]||0}<br>`+
     (me.zn?`— ${me.zn} —<br>`:me.tn?`— ${me.tn} —<br>`:'— the wilds —<br>')+
     (me.plot>=0?`Homestead: ${home&&home[2]?('“'+home[2]+'”'):'claimed, unnamed'}`:'No homestead yet')+
-    (me.bs&&me.bs.length?'<br><br><b>Your boons, in plain figures:</b><br>'+me.bs.map(b=>b[0]+' — '+b[1]).join('<br>'):'');
+    (me.bs&&me.bs.length?'<br><br><b>Your boons</b> <span class="small">(the full word on each lives in the guide)</span><div style="max-height:104px;overflow-y:auto;overscroll-behavior:contain;margin-top:3px;padding:4px 6px;border:1px solid #0003;border-radius:6px;background:#0002">'+me.bs.map(b=>`<div style="margin:1px 0"><b>${b[0]}</b> <span class="small">${b[2]||''}</span></div>`).join('')+'</div>':'');
   $('meLine').textContent=`${CN[me.cls]||me.cls} · Level ${me.lv} · Renown ${me.rn}`;
   if(me.cls&&me.cls!==myCls){myCls=me.cls;renderInv()}
   renderBoon(me.pb||null);
