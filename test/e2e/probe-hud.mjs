@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('/home/hatch/workspace/survival-game/tests/node_modules/playwright-core');
+const TAG = process.argv[3] || 'now';
 const Database = require('/home/hatch/workspace/bot_free_world/node_modules/better-sqlite3');
 
 const PORT = 18783, BASE = `http://localhost:${PORT}`;
@@ -64,7 +65,7 @@ try {
   ok(!rest.statsTextShown, 'the standing sprawl is NOT on screen at rest');
   ok(!rest.panelBtn && !rest.drawer, 'the old right-side pack button and drawer are gone');
   ok(rest.btn.includes('⋯'), 'the ⋯ button rides beside the hearts');
-  await P.page.screenshot({ path: 'test/e2e/shots/hud-rest-phone.png' });
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-rest-phone.png' });
 
   // Over-fill the pack so the scroll region has something to prove.
   const db = new Database(DB);
@@ -90,29 +91,35 @@ try {
     const stats = document.getElementById('hudStats');
     const inv = document.getElementById('invBox');
     const sc = document.getElementById('packScroll');
+    const cc = document.getElementById('charCard');
+    const pc = document.getElementById('packCard');
     const pr = panel.getBoundingClientRect(), sr = stats.getBoundingClientRect(), ir = inv.getBoundingClientRect();
+    const cr = cc ? cc.getBoundingClientRect() : null, kr = pc ? pc.getBoundingClientRect() : null;
     return {
       statsText: stats.textContent.slice(0, 30), infoAbovePack: sr.top < ir.top && sr.top >= pr.top,
       scrollable: sc.scrollHeight > sc.clientHeight + 4,
       panelW: pr.width, panelLeft: pr.left,
+      twoCards: !!(cc && pc), cardGap: cr && kr ? kr.top - cr.bottom : -1,
+      cardsSeparate: !!(cr && kr && kr.top >= cr.bottom && cc.contains(stats) && pc.contains(sc) && !cc.contains(sc)),
     };
   });
-  ok(opened.statsText.length > 5, `opened panel shows the standing ("${opened.statsText}…")`);
-  ok(opened.infoAbovePack, 'info sits above the pack in one panel');
-  ok(opened.scrollable, 'the pack region scrolls under the steady info header (item 36 kept)');
-  ok(opened.panelLeft < 20 && opened.panelW <= 330, 'the panel lives at the top-left, phone-width');
-  // Wheel the pack to its bottom: the last row must be reachable.
+  ok(opened.statsText.length > 5, 'opened panel shows the standing');
+  ok(opened.infoAbovePack, 'info sits above the pack');
+  ok(opened.twoCards && opened.cardsSeparate, 'item 73: character and pack are two separate panels (charCard / packCard)');
+  ok(opened.cardGap >= 4, 'item 73: a real gap between the two panels (' + opened.cardGap + 'px)');
+  ok(opened.scrollable, 'the pack region scrolls inside its own panel (item 36 kept)');
+  ok(opened.panelLeft < 20 && opened.panelW <= 330, 'the panels live at the top-left, phone-width');
   const reached = await P.page.evaluate(() => {
     const sc = document.getElementById('packScroll');
     sc.scrollTop = sc.scrollHeight;
     const lb = document.getElementById('lb');
-    const r = lb.getBoundingClientRect(), pr = document.getElementById('hudPanel').getBoundingClientRect();
+    const r = lb.getBoundingClientRect(), pr = document.getElementById('packCard').getBoundingClientRect();
     return r.bottom <= pr.bottom + 2 && sc.scrollTop > 0;
   });
-  ok(reached, 'scrolled to the pack’s last row (Standing) — nothing unreachable');
+  ok(reached, 'scrolled to the pack\u2019s last row (Standing) \u2014 nothing unreachable');
   await P.page.evaluate(() => { document.getElementById('packScroll').scrollTop = 0; });
   await sleep(250);
-  await P.page.screenshot({ path: 'test/e2e/shots/hud-open-phone.png' });
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-open-phone.png' });
 
   // ---- item actions still work inside the new home: eat a berry ----
   const ate = await P.page.evaluate(() => {
@@ -135,11 +142,11 @@ try {
 
   // ---- desktop frames ----
   const D = await hero({ width: 1280, height: 800 }, 'Hud Desk', 'desktop');
-  await D.page.screenshot({ path: 'test/e2e/shots/hud-rest-desktop.png' });
+  await D.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-rest-desktop.png' });
   await D.page.click('#hudBtn');
   await D.page.waitForSelector('#hudPanel.open', { timeout: 5000 });
   await sleep(400);
-  await D.page.screenshot({ path: 'test/e2e/shots/hud-open-desktop.png' });
+  await D.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-open-desktop.png' });
   ok(true, 'desktop frames taken');
   await D.ctx.close();
 
