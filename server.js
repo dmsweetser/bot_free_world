@@ -444,6 +444,62 @@ const PLANT_NAME = { sapling: 'sapling', garden: 'berry row', flowers: 'flowers'
 // berry carries its seeds (item 31). Keys are pouch goods; values
 // are planting types.
 const PLANT_FROM = { sapling: 'sapling', garden: 'garden', flowers: 'flowers', berries: 'garden' };
+
+// Item 48 (Daniel, Jan 1, 2027): varieties and terroir. A variety
+// is a name + a palette + a shape family, crossed parametrically
+// — a flat bench of silhouettes wearing cultivar names and color
+// combinations, so the art burden stays flat while the variety
+// runs into the hundreds (60 berry sorts, 60 oaks, 72 flowers).
+// The berry bench is blueberries, properly (Daniel's rider):
+// real northern highbush names, a half-high or two, and a wild
+// lowbush for the open country. No town grows them all: each
+// town's soil — and each stretch of open country — carries its
+// own subset (the terroir), dealt by a steady hash, and the only
+// road to a sort your land lacks is a gift from someone who
+// lives where it ripens (stage B). A planting's variety is dealt
+// once, at planting, from its ground's subset, and kept.
+const VARIETY = {
+  garden: {
+    names: ['Duke', 'Bluecrop', 'Patriot', 'Jersey', 'Elliott', 'Chandler', 'Reka', 'Northland', 'Northblue', 'Chippewa', 'Polaris', 'Wild Lowbush'],
+    pals: 5, suffix: ' blueberries',
+  },
+  sapling: {
+    names: ['White Oak', 'Burr Oak', 'Red Oak', 'Scarlet Oak', 'Swamp White Oak', 'Pin Oak', 'Chestnut Oak', 'Shingle Oak', 'Willow Oak', 'Laurel Oak'],
+    pals: 6, suffix: '',
+  },
+  flowers: {
+    names: ['Purple Coneflower', 'Black-Eyed Susan', 'Wild Lupine', 'New England Aster', 'Goldenrod', 'Blazing Star', 'Milkweed', 'Wild Poppy', 'Bee Balm', 'Columbine', 'Coreopsis', 'Prairie Phlox'],
+    pals: 6, suffix: '',
+  },
+};
+const varietyCount = (kind) => VARIETY[kind].names.length * VARIETY[kind].pals;
+const varietyNameIdx = (kind, v) => Math.floor(v / VARIETY[kind].pals);
+const varietyPalIdx = (kind, v) => v % VARIETY[kind].pals;
+const varietyDisplay = (kind, v) => (v == null || v < 0 || !VARIETY[kind])
+  ? null
+  : VARIETY[kind].names[varietyNameIdx(kind, v)] + VARIETY[kind].suffix;
+// A steady little hash — the terroir must deal the same subsets
+// on every boot, with no stored table to keep.
+const vHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+// The terroir: a region keeps a variety if the hash says so
+// (~58% of each kind's sorts), with two standing rules — the
+// Wild Lowbush grows only in open country, never in a town's
+// soil, and a town's garden bench always holds at least the
+// honest staple sorts (the first three names of each kind).
+function varietyInTerroir(kind, v, region) {
+  const def = VARIETY[kind];
+  const nameIdx = varietyNameIdx(kind, v);
+  if (kind === 'garden' && nameIdx === def.names.length - 1) return region === 'open';
+  if (region !== 'open' && nameIdx < 3) return true;
+  return vHash(kind + ':' + v + ':' + region) % 100 < 58;
+}
+function pickVariety(kind, region, seed) {
+  const all = [];
+  for (let v = 0; v < varietyCount(kind); v++) if (varietyInTerroir(kind, v, region)) all.push(v);
+  const pool = all.length ? all : Array.from({ length: varietyCount(kind) }, (_, v) => v);
+  return pool[vHash(kind + ':' + region + ':' + seed) % pool.length];
+}
+const plantingDisplay = (pl) => varietyDisplay(pl.type, pl.variety) || PLANT_NAME[pl.type] || pl.type;
 const HARVEST = { sapling: { acorns: 2, standing: 15 }, garden: { acorns: 4, standing: 15 }, flowers: { acorns: 0, standing: 20 } };
 const MAX_PLANTS_PER_PLOT = 12;
 const PROJECT = { key: 'barn', goal: 30 }; // "Raise the harvest barn"
@@ -3749,7 +3805,7 @@ function createServer(overrides = {}) {
     if (hs.owner_id === p.id) {
       if (planting) {
         const stage = stageOf(planting, now);
-        const nm = PLANT_NAME[planting.type] || planting.type;
+        const nm = plantingDisplay(planting);
         if (stage >= 2) return { kind: 'harvest', label: 'Harvest your ' + nm };
         if (!isWatered(planting, now)) return { kind: 'water', label: 'Water your ' + nm + ' — it is dry' };
         if (isThirsty(planting, now)) return { kind: 'water', label: 'Water your ' + nm };
@@ -3811,7 +3867,7 @@ function createServer(overrides = {}) {
     return '';
   }
   function wildAction(p, planting, now) {
-    const nm = PLANT_NAME[planting.type] || planting.type;
+    const nm = plantingDisplay(planting);
     if (isThirsty(planting, now)) {
       return { kind: 'water', label: isWatered(planting, now) ? 'Water the wild ' + nm : 'Water the wild ' + nm + ' — it sleeps, dry' };
     }
@@ -3943,11 +3999,11 @@ function createServer(overrides = {}) {
     }
     if (!(p.releaseArm && p.releaseArm.id === planting.id && now < p.releaseArm.until)) {
       p.releaseArm = { id: planting.id, until: now + 6000 };
-      return sendNote(p, 'Your wild ' + (PLANT_NAME[planting.type] || planting.type) + ' will be gone for good — Use again to let it go.');
+      return sendNote(p, 'Your wild ' + (plantingDisplay(planting)) + ' will be gone for good — Use again to let it go.');
     }
     p.releaseArm = null;
     store.removePlanting(planting.id);
-    return sendNote(p, 'Released. Your ' + (PLANT_NAME[planting.type] || planting.type) + ' is gone — the ground is as it was, and your measure has room again.');
+    return sendNote(p, 'Released. Your ' + (plantingDisplay(planting)) + ' is gone — the ground is as it was, and your measure has room again.');
   }
 
   // Fruitfulness for giving: a grown plant that is THRIVING —
@@ -4062,7 +4118,7 @@ function createServer(overrides = {}) {
   // full-screen garden view: spend the plantable good, set the
   // plant it grows (PLANT_FROM — a berry grows a berry row), keep
   // its garden state. The caller has already judged the ground.
-  function plantOnPlot(p, plotId, x, y, item, now) {
+  function plantOnPlot(p, plotId, x, y, item, now, forced = null) {
     const plantType = PLANT_FROM[item];
     if (!plantType) return;
     if (!store.takeSeed(p.id, item)) {
@@ -4075,6 +4131,15 @@ function createServer(overrides = {}) {
       planterId: p.id, homeTownId: plot ? plot.town_id : null,
       growthMs: 0, anchorAt: now, waterUntil: now + cfg.plantWaterMs, lastYieldAt: now,
     });
+    // Item 48: the ground deals the variety — this town's
+    // terroir subset, seeded by the planting itself, unless the
+    // seed came as a gift of a named sort (stage B's cuttings
+    // carry their variety with them, and their giver's name).
+    if (forced && forced.kind === plantType) {
+      store.setPlantingVariety(row.id, forced.v, forced.from || null);
+    } else {
+      store.setPlantingVariety(row.id, pickVariety(plantType, plot ? 'town' + plot.town_id : 'open', row.id));
+    }
     awardStanding(p, 10, now);
     return sendNote(p, 'Planted. It grows while it has water — tend it, and it will grow on real days, even while you are gone.');
   }
@@ -4103,6 +4168,10 @@ function createServer(overrides = {}) {
       const stage = stageOf(pl, now);
       cells.push({
         type: pl.type, stage,
+        vari: varietyDisplay(pl.type, pl.variety),
+        vp: pl.variety != null && pl.variety >= 0 ? varietyPalIdx(pl.type, pl.variety) : -1,
+        vn: pl.variety != null && pl.variety >= 0 ? varietyNameIdx(pl.type, pl.variety) : -1,
+        from: pl.gift_from || null,
         wet: (pl.water_until || 0) > now ? 1 : 0,
         // Item 43 (Daniel, Jan 1, 2027): how much drink is LEFT,
         // in hours — the sheet shows the depth of the drink, not
@@ -4279,6 +4348,7 @@ function createServer(overrides = {}) {
           planterId: p.id, homeTownId: home ? home.id : null,
           growthMs: 0, anchorAt: now, waterUntil: now + cfg.plantWaterMs, lastYieldAt: now,
         });
+        store.setPlantingVariety(row.id, pickVariety(p.seed, home ? 'town' + home.id : 'open', row.id));
         awardStanding(p, 10, now);
         return sendNote(p, `Planted in the wild country${home ? ' of ' + home.name : ''}. While it is tended and watered, it will hold a little light against the dark.`);
       }
@@ -4926,9 +4996,9 @@ function createServer(overrides = {}) {
       const row = [pl.x, pl.y, PLANT_TYPES.indexOf(pl.type), stageOf(pl, now), flags];
       if (pl.plot_id >= 0) {
         if (!byPlot.has(pl.plot_id)) byPlot.set(pl.plot_id, []);
-        byPlot.get(pl.plot_id).push(row);
+        byPlot.get(pl.plot_id).push([...row, pl.variety ?? -1]);
       } else {
-        wild.push([...row, pl.planter_id ?? 0]);
+        wild.push([...row, pl.planter_id ?? 0, pl.variety ?? -1]);
       }
     }
     const hs = store.allHomesteads().map((h) => [h.plot_id, h.owner_name, h.home_name, byPlot.get(h.plot_id) || []]);
@@ -4952,6 +5022,23 @@ function createServer(overrides = {}) {
       t: 's', ps, ms, pj, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
       st: gate.stones || [0, 0], hs, wp: wild,
     };
+  }
+
+  // Item 48 backfill: deal varieties to plantings planted
+  // before varieties existed, from their own ground's terroir.
+  for (const pl of store.allPlantings()) {
+    if (pl.variety != null || !VARIETY[pl.type]) continue;
+    let region = 'open';
+    if (pl.plot_id >= 0) {
+      const plot = world.plots.find((q) => q.plot_id === pl.plot_id);
+      region = plot ? 'town' + plot.town_id : 'open';
+    } else if (pl.home_town_id != null) {
+      region = 'town' + pl.home_town_id;
+    } else {
+      const home = homeTownAt(pl.x, pl.y);
+      region = home ? 'town' + home.id : 'open';
+    }
+    store.setPlantingVariety(pl.id, pickVariety(pl.type, region, pl.id));
   }
 
   const tickTimer = setInterval(() => {
@@ -5136,6 +5223,7 @@ function createServer(overrides = {}) {
       inDanger, isTownGround, moveMonsterAxis,
       maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
       forageNodes, forageReady,
+      pickVariety, varietyInTerroir, varietyDisplay, varietyCount, plantingDisplay,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList, addWorldNotice, ensureZoneMonsters,
       homeTownAt, bandOf, bandDistToCanvas, wildCapFor, effGrowthOf, isWatered, gardenOrder,
       stripeInfo: () => ({ configured: stripeConfigured(), priced: stripePriced(), ready: stripeReady(), priceCents: cfg.adPriceCents }),
