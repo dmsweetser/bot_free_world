@@ -132,6 +132,7 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 #gardenCard{max-width:640px;margin:18px auto 26px;padding:18px 16px 26px;box-sizing:border-box}
 #gGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
 .gsq{border:2px solid #0d1409;border-radius:8px;background:#3a2c1c;color:#e8e2c8;font-size:11px;line-height:1.25;padding:5px;box-sizing:border-box;cursor:pointer;text-align:left;min-height:62px;overflow-wrap:break-word}
+.gsq.gold{background:linear-gradient(180deg,#54400f,#2a1e05);border-color:#8a6a1d}
 .gsq svg{width:36px;height:36px;display:block;margin:0 auto 2px}
 .gsq .spk{animation:gtw 2.8s ease-in-out infinite}
 @keyframes gtw{0%,100%{opacity:.2}50%{opacity:.95}}
@@ -301,6 +302,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <h4>The garden</h4>
   <p><b>Gathering, in one breath:</b> every gather in the Vale takes from the ONE thing you stand at — this bush, this oak, this square — and its button says so on its face; nothing gathers everything at once. A wild source is ready when it SHOWS its fruit: berries bright on the bush, acorns fallen under the oak, an orchard tree or a grown planted tree wearing gold in its crown. Gather, and the fruit is gone — for you, until it grows again (a quarter-hour, give or take; another hero's gather is their own). In your garden the rhythm is kinder: a thriving plant leaves its produce in your pouch by itself as it ripens, and the garden sheet's <b>Harvest this square — for good</b> is the last harvest, which takes the plant up and leaves you its cutting.</p>
   <p>Planting spends what a plant carries: an acorn grows a sapling, a flower seed grows flowers, and a berry grows a blueberry bush — a berry carries its seeds, so the bush's fruit plants as surely as it feeds. Gather them where they grow: berries on the berry bushes, acorns fallen beneath the great oaks, flower seeds in the wildflower patches — or take seeds from monsters you drive off (goblins carry garden seeds, which grow the same blueberry bush). What you plant grows on real days while it has water; dry, it simply waits — nothing here wilts or dies for want of you. Grown plants yield produce into your pouch, and produce can be given at the chest like seeds. The garden view itself names each square's plant and its stage, and says what water does, at the moment you need it. Water a neighbor's planting for kindness.</p>
+  <p><b>And the golden acorn is never money.</b> It falls from great trees, orchard boughs, harvests, and caches, and it has exactly two roads: <b>plant it</b> — in your garden or the wild, from the same chooser as any seed — and it grows on real days into a <b>golden oak</b>, a landmark the whole town can see, which no hand may clear, harvest, or release; or <b>give it</b> at the community chest, as the treasure it plainly is. Nothing buys with it, nothing prices in it, and no sink spends it.</p>
     <p>And no two gardens grow quite the same: every plant here is a named <b>sort</b> — Duke and Bluecrop blueberries, White and Scarlet oaks, coneflowers and asters beyond counting — and each town's soil deals its own bench of them. A sort your ground lacks can reach you only one way: as a gift, seed or cutting, from a hero whose land ripens it. A plant grown from a gift says so, right in the garden, so a garden becomes a record of who has been generous to you. And a plant harvested for good leaves a <b>cutting</b> of its own sort in your pouch: plant it, and the sort lives on; leave it in the chest, and it may live on in a friend's garden.</p>
   <p>You may also plant in the wild country itself, wherever open ground offers and a couple of tiles of breathing room allow: a wild planting is yours to tend (the measure of them grows with your level), anyone may water it, and while it is watered it holds a little light against the dark. Release it with Use, standing on it, and it is gone for good — the ground as it was, your measure freed. (A thirsty planting asks for water first; Use asks twice for the release itself, and the second Use lets go.)</p>
   <h4>Gear and heft</h4>
@@ -373,6 +375,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
     <button data-s="garden"></button>
     <button data-s="berries"></button>
     <button data-s="flowers"></button>
+    <button data-s="acorn" style="display:none"></button>
   </div>
   <div class="row">
     <button id="gWaterOne">Water this square deeply</button>
@@ -562,6 +565,7 @@ function openWildPick(m){
   const LBL={sapling:'A sapling (from an acorn)',garden:'A blueberry bush (from a garden seed)',berries:'A blueberry bush (from a berry)',flowers:'Flowers'};
   for(const k of['sapling','garden','flowers']){const n=(m.seeds||{})[k]||0;if(n>0)rows.push(`<button data-wp="${k}">${LBL[k]} · you hold ${n}</button>`)}
   if(m.berries>0)rows.push(`<button data-wp="berries">${LBL.berries} · you hold ${m.berries}</button>`);
+  if(m.acorns>0)rows.push(`<button data-wp="acorn">A golden oak (from a golden acorn) — a landmark, for good · you hold ${m.acorns}</button>`);
   for(const c of(m.cuts||[]))rows.push(`<button data-wp="${escHtml(c.key)}">${escHtml(c.name)} cutting${c.from?' — given by '+escHtml(c.from):''} · you hold ${c.n}</button>`);
   $('wpRows').innerHTML=rows.join('')||'<div class="small">Nothing in the pouch can grow just now.</div>';
   $('wildPick').hidden=false;
@@ -1129,7 +1133,7 @@ function drawGarden(){
   if(!gView)return;
   const grid=$('gGrid');grid.innerHTML='';
   gView.cells.forEach((c,i)=>{
-    const d=document.createElement('button');d.className='gsq'+(i===gSel?' sel':'')+(c&&c.wet?' wet':'')+(c&&c.elbow?' elbow':'')+(c&&c.bright?' bright':'');
+    const d=document.createElement('button');d.className='gsq'+(i===gSel?' sel':'')+(c&&c.wet?' wet':'')+(c&&c.elbow?' elbow':'')+(c&&c.bright?' bright':'')+(c&&c.gold?' gold':'');
     if(c){d.innerHTML=plantSvg(c)+(c.wet?'<span class="wdot"></span>':'')+escHtml(c.vari||GKIND[c.type]||c.type)+'<small>'+[GSTAGE[c.stage],(c.stage>=2&&c.produce?'produce waiting':''),(c.elbow?'room to grow great':''),(c.bright?'brightened by flowers':''),drinkTag(c),(c.from?'from a seed given by '+escHtml(c.from):'')].filter(Boolean).join('<br>')+'</small>'}
     else d.innerHTML='<span style="color:#8a7a5c">open earth</span>';
     d.onclick=()=>{gSel=i;drawGarden()};
@@ -1150,7 +1154,15 @@ function drawGarden(){
   if(canPlant){
     const sd=gView.seeds||{};
     document.querySelectorAll('#gSeeds button').forEach(b=>{
-      const k=b.dataset.s,n=sd[k]||0;
+      const k=b.dataset.s;
+      if(k==='acorn'){ // item 57: the golden acorn plants a golden oak
+        const n=gView.acorns||0;
+        b.style.display=n>0?'':'none';
+        b.textContent='A golden oak (from a golden acorn) — a landmark, for good · you hold '+n;
+        b.disabled=n<=0;
+        return;
+      }
+      const n=sd[k]||0;
       b.textContent=({sapling:'A sapling (from an acorn)',garden:'A blueberry bush (from a garden seed)',berries:'A blueberry bush (from a berry)',flowers:'Flowers'})[k]+' · you hold '+n;
       b.disabled=n<=0;
     });
@@ -1326,7 +1338,7 @@ function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
   const ic=(k)=>`<img class="ics" src="${iconURL(k)}" alt="">`;
-  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0}<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
+  let h=`<div>${ic('arrow')} Arrows ×${st.arrow||0} · ${ic('acorn')} Golden acorns ×${st.acorn||0} — plant one to grow a golden oak, a landmark for good, or leave it in the chest as a gift; it is never money<br>Seeds you carry — planting anywhere offers the chooser:<br>${[['sapling','acorn'],['garden','garden'],['flowers','flowers']].map(([k,nm])=>`<span class="sdchip">${ic(k)} ${nm} ${st[k]||0}</span>`).join(' ')}<br>${ic('blooms')} Cut blooms ×${st.blooms||0} — flowers, for brightening and giving</div>`+
     (INV.ov?`<div style="margin-top:5px">Overflow ×${INV.ov} — standing earned past the ladder’s top. It is not spent and not traded: pour it into your town’s <b>Tending</b> at the community chest, and the town will show it.</div>`:'');
   for(const c of (INV.cuts||[])){
     h+=`<div class="crow"><span>${escHtml(c.name)} ×${c.n}<br><span class="small">A cutting of its sort${c.from?' — a gift from '+escHtml(c.from):''} · plant it where you stand — the planting chooser offers it, in the garden and in the wild — or give it at the town chest</span></span></div>`;
@@ -2574,7 +2586,9 @@ function drawPlant(pl,now){
     if(type===0){pLine(cx,px+TILE*0.64,py+TILE*0.88,px+TILE*0.62,py+TILE*0.3,'#563d26',2*u);dot(px+TILE*0.585,py+TILE*0.45,1.5*u,'#e2d8bc')} // the stake and its tie — someone means this tree to stand
   }
   else if(type===0){
-    const tc=wet?tp.w:tp.d, tall=vName===5, wide=vName===0||vName===1;
+    // Item 57: a golden oak's crown is gold in every light —
+    // the landmark reads from across the green.
+    const tc=(flags&64)?['#d9a92e','#b5772e','#ffd23e']:(wet?tp.w:tp.d), tall=vName===5, wide=vName===0||vName===1;
     const cr=(great?0.4:0.3)*(tall?0.84:wide?1.12:1),cr2=(great?0.23:0.17)*(tall?0.84:wide?1.12:1),ccy=tall?0.31:0.38;
     pRect(cx,px+TILE*0.44,py+TILE*0.5,TILE*0.12,TILE*0.42,'#563d26');
     pEll(cx,px+TILE*0.4,py+TILE*0.93,TILE*0.09,TILE*0.03,'rgba(43,32,18,0.55)');pEll(cx,px+TILE*0.6,py+TILE*0.93,TILE*0.09,TILE*0.03,'rgba(43,32,18,0.55)'); // the root flare, gripping the ground it grew in

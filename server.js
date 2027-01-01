@@ -1042,7 +1042,7 @@ function pickVariety(kind, region, seed) {
   const pool = all.length ? all : Array.from({ length: varietyCount(kind) }, (_, v) => v);
   return pool[vHash(kind + ':' + region + ':' + seed) % pool.length];
 }
-const plantingDisplay = (pl) => varietyDisplay(pl.type, pl.variety) || PLANT_NAME[pl.type] || pl.type;
+const plantingDisplay = (pl) => (pl.golden ? 'Golden Oak' : varietyDisplay(pl.type, pl.variety) || PLANT_NAME[pl.type] || pl.type);
 
 // Item 48, stage B: cuttings — a named sort that travels. A
 // grown planting's final harvest leaves one cutting of its own
@@ -4513,6 +4513,11 @@ function createServer(overrides = {}) {
     if (isThirsty(planting, now)) {
       return { kind: 'water', label: isWatered(planting, now) ? 'Water the wild ' + nm : 'Water the wild ' + nm + ' — it sleeps, dry' };
     }
+    // Item 57: a golden oak is never released — it is a landmark.
+    // The offer itself says so, standing at the tree.
+    if (planting.golden) {
+      return { kind: 'note', label: 'A golden oak — a landmark', note: 'A golden oak, planted to be seen and to stay. It may be watered and its fruit shaken down like any tree, but no hand releases or fells it.' };
+    }
     // His own wild planting, content and drinking: the contextual
     // deed here is the release (item 30, Daniel, Jan 1, 2027 — it
     // lived in the pack panel; it belongs standing on the planting).
@@ -4549,7 +4554,8 @@ function createServer(overrides = {}) {
     // ground. An empty pouch still gets the plain note.
     const holds = PLANT_TYPES.some((t) => p.seeds[t] > 0)
       || store.stackCount(p.id, 'berries') > 0
-      || store.stacksLike(p.id, 'cut:').length > 0;
+      || store.stacksLike(p.id, 'cut:').length > 0
+      || (p.pouch || 0) > 0; // item 57: a golden acorn is plantable too
     if (!holds) {
       return {
         kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} here — needs ${SEED_NEED[p.seed]}`,
@@ -4572,6 +4578,7 @@ function createServer(overrides = {}) {
       t: 'wildpick',
       seeds: { sapling: p.seeds.sapling || 0, garden: p.seeds.garden || 0, flowers: p.seeds.flowers || 0 },
       berries: store.stackCount(p.id, 'berries'),
+      acorns: p.pouch || 0, // item 57: golden acorns are plantable
       cuts,
     }));
   }
@@ -4587,9 +4594,15 @@ function createServer(overrides = {}) {
       return sendNote(p, 'The ground will not take a seed here, not now.');
     }
     const cut = parseCut(key);
-    if (!PLANT_FROM[key] && !cut) return;
-    let kind, forced = null;
-    if (cut) {
+    if (key !== 'acorn' && !PLANT_FROM[key] && !cut) return;
+    let kind, forced = null, golden = false;
+    if (key === 'acorn') {
+      // Item 57: the golden acorn's wild road — a golden oak for
+      // the open country, spent from the pouch, never the bag.
+      if (!store.takePouchAcorn(p.id)) return sendNote(p, 'You hold no golden acorn to plant.');
+      p.pouch = store.pouchAcorns(p.id);
+      kind = 'sapling'; golden = true;
+    } else if (cut) {
       const from = store.stackGiftFrom(p.id, key);
       if (!store.takeSeed(p.id, key)) return sendNote(p, 'You hold no such cutting to plant.');
       kind = cut.kind; forced = { v: cut.v, from };
@@ -4608,9 +4621,12 @@ function createServer(overrides = {}) {
     });
     if (forced) store.setPlantingVariety(row.id, forced.v, forced.from || null);
     else store.setPlantingVariety(row.id, pickVariety(kind, home ? 'town' + home.id : 'open', row.id));
+    if (golden) store.setPlantingGolden(row.id);
     sendInv(p);
     awardStanding(p, 10, now);
-    return sendNote(p, `Planted in the wild country${home ? ' of ' + home.name : ''}. While it is tended and watered, it will hold a little light against the dark.`);
+    return sendNote(p, golden
+      ? `Planted in the wild country${home ? ' of ' + home.name : ''} — a golden oak, a landmark that stays. While it is tended and watered, it will hold a little light against the dark.`
+      : `Planted in the wild country${home ? ' of ' + home.name : ''}. While it is tended and watered, it will hold a little light against the dark.`);
   }
 
   // The garden's order, computed from where things stand: a tree
@@ -4693,6 +4709,7 @@ function createServer(overrides = {}) {
     if (!planting || planting.plot_id >= 0 || planting.planter_id !== p.id) {
       return sendNote(p, 'Stand on one of your own wild plantings to release it.');
     }
+    if (planting.golden) return sendNote(p, 'A golden oak is a landmark — it stays. No hand releases it.');
     if (!(p.releaseArm && p.releaseArm.id === planting.id && now < p.releaseArm.until)) {
       p.releaseArm = { id: planting.id, until: now + 6000 };
       return sendNote(p, 'Your wild ' + (plantingDisplay(planting)) + ' will be gone for good — Use again to let it go.');
@@ -4847,13 +4864,19 @@ function createServer(overrides = {}) {
     // terroir subset, seeded by the planting itself, unless the
     // seed came as a gift of a named sort (stage B's cuttings
     // carry their variety with them, and their giver's name).
-    if (forced && forced.kind === plantType) {
+    if (forced && forced.kind === plantType && !forced.golden) {
       store.setPlantingVariety(row.id, forced.v, forced.from || null);
     } else {
       store.setPlantingVariety(row.id, pickVariety(plantType, plot ? 'town' + plot.town_id : 'open', row.id));
     }
+    // Item 57: a golden acorn grows a golden oak — the variety
+    // is an oak sort like any sapling's, and the golden flag is
+    // what makes it a landmark (see the deeds that refuse it).
+    if (forced && forced.golden) store.setPlantingGolden(row.id);
     awardStanding(p, 10, now);
-    sendNote(p, 'Planted. It grows while it has water — tend it, and it will grow on real days, even while you are gone.');
+    sendNote(p, forced && forced.golden
+      ? 'Planted — a golden oak rises here now, a landmark for the whole town. It grows while it has water, and no hand may cut it down.'
+      : 'Planted. It grows while it has water — tend it, and it will grow on real days, even while you are gone.');
     return 'ok';
   }
 
@@ -4881,7 +4904,8 @@ function createServer(overrides = {}) {
       const stage = stageOf(pl, now);
       cells.push({
         type: pl.type, stage,
-        vari: varietyDisplay(pl.type, pl.variety),
+        vari: pl.golden ? 'Golden Oak' : varietyDisplay(pl.type, pl.variety),
+        gold: pl.golden ? 1 : 0,
         vp: pl.variety != null && pl.variety >= 0 ? varietyPalIdx(pl.type, pl.variety) : -1,
         vn: pl.variety != null && pl.variety >= 0 ? varietyNameIdx(pl.type, pl.variety) : -1,
         from: pl.gift_from || null,
@@ -4911,6 +4935,9 @@ function createServer(overrides = {}) {
         // chooser — each names its sort and, when it came as a
         // gift, its giver.
         cuts: store.stacksLike(p.id, 'cut:').map((r) => ({ key: r.item, name: cutNameOf(r.item), n: r.qty, from: r.gift_from || null })),
+        // Item 57: golden acorns in the pouch, for the chooser —
+        // a golden acorn plants a golden oak.
+        acorns: store.pouchAcorns(p.id),
         // The two drinks, in hours, so the sheet can say honestly
         // what a watering would add (item 43): a deep drink by
         // hand REPLACES the square's drink with this span; the
@@ -4938,6 +4965,13 @@ function createServer(overrides = {}) {
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Planting is the keeper’s own work — this plot is not yours to plant.');
     if (store.plantingAt(g.x, g.y)) return sendNote(p, 'Something already grows in that square.');
     if (store.countPlantings(g.plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This garden is full — every one of its twenty squares is growing.');
+    if (msg.seed === 'acorn') {
+      // Item 57: the golden acorn's road — plant it, and a
+      // golden oak grows. The pouch is spent, never the seed bag.
+      if (!store.takePouchAcorn(p.id)) return sendNote(p, 'You hold no golden acorn to plant.');
+      p.pouch = store.pouchAcorns(p.id);
+      return plantOnPlot(p, g.plotId, g.x, g.y, 'sapling', now, { kind: 'sapling', golden: true, prepaid: true });
+    }
     const cut = parseCut(msg.seed);
     if (!PLANT_FROM[msg.seed] && !cut) return;
     if (cut) {
@@ -4967,6 +5001,7 @@ function createServer(overrides = {}) {
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'Clearing is the keeper’s own work — this plot is not yours.');
     const planting = store.plantingAt(g.x, g.y);
     if (!planting || planting.plot_id !== g.plotId) return sendNote(p, 'That square is already open earth.');
+    if (planting.golden) return sendNote(p, 'A golden oak is a landmark, not a crop — it was planted to be seen by the whole town, and it stays.');
     store.removePlanting(planting.id);
     return sendNote(p, 'Cleared. The square is open earth again — the seed went with the plant, as the button promised.');
   }
@@ -4984,6 +5019,7 @@ function createServer(overrides = {}) {
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'The harvest is the keeper’s own.');
     const planting = store.plantingAt(g.x, g.y);
     if (!planting || planting.plot_id !== g.plotId) return sendNote(p, 'There is nothing of this garden in that square.');
+    if (planting.golden) return sendNote(p, 'A golden oak is not harvested — it stands for the town to see.');
     if (stageOf(planting, now) < 2) return sendNote(p, 'It is not grown yet.');
     return harvest(p, planting, now);
   }
@@ -5120,6 +5156,8 @@ function createServer(overrides = {}) {
   }
 
   function harvest(p, planting, now) {
+    // Item 57: a golden oak is never harvested, at any door.
+    if (planting.golden) return sendNote(p, 'A golden oak is not harvested — it stands for the town to see.');
     const y = HARVEST[planting.type] || HARVEST.garden;
     const grown = stageOf(planting, now) >= 2;
     const variety = planting.variety;
@@ -5789,6 +5827,9 @@ function createServer(overrides = {}) {
       // in the wild the bit is per-viewer and set in the wp map
       // below, where the viewer is known. What you see is true.
       if (pl.plot_id >= 0 && pl.type === 'sapling' && stageOf(pl, now) >= 2 && isWatered(pl, now)) flags |= 32;
+      // Item 57: bit 64 — a golden oak. Its crown is gold at
+      // every stage; the whole town can see whose landmark it is.
+      if (pl.golden) flags |= 64;
       const row = [pl.x, pl.y, PLANT_TYPES.indexOf(pl.type), stageOf(pl, now), flags];
       if (pl.plot_id >= 0) {
         if (!byPlot.has(pl.plot_id)) byPlot.set(pl.plot_id, []);
