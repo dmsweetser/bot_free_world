@@ -99,6 +99,7 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
    same ring, centered on the square — the square shows its work
    just as its button does. */
 .gsq{position:relative}
+/* Item 50 (Daniel, Jan 1, 2027): a square's text is never clipped — the named sorts run long (Wild Lowbush blueberries), and with stage, drink, and a giver's name the lines outgrew the old fixed 1:1 box, which hid everything past its edge. The box now grows: rows of the garden take the height their fullest square needs, and every word wraps inside its square. */
 .gsq.spinning::after{content:'';position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #ffe9a8;border-top-color:rgba(255,233,168,.25);animation:spinRing .7s linear infinite;z-index:2}
 #btns button:active{background:rgba(96,128,62,.9)}
 #drawer{position:absolute;top:0;right:0;height:100%;height:100dvh;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow:hidden;padding:14px;box-sizing:border-box;display:flex;flex-direction:column}
@@ -127,7 +128,7 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 #garden{position:fixed;inset:0;background:#141f10;display:none;z-index:9;overflow:auto}
 #gardenCard{max-width:640px;margin:18px auto 26px;padding:18px 16px 26px;box-sizing:border-box}
 #gGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
-.gsq{aspect-ratio:1/1;border:2px solid #0d1409;border-radius:8px;background:#3a2c1c;color:#e8e2c8;font-size:11px;line-height:1.25;padding:5px;box-sizing:border-box;cursor:pointer;text-align:left;overflow:hidden}
+.gsq{border:2px solid #0d1409;border-radius:8px;background:#3a2c1c;color:#e8e2c8;font-size:11px;line-height:1.25;padding:5px;box-sizing:border-box;cursor:pointer;text-align:left;min-height:62px;overflow-wrap:break-word}
 .gsq svg{width:36px;height:36px;display:block;margin:0 auto 2px}
 .gsq .spk{animation:gtw 2.8s ease-in-out infinite}
 @keyframes gtw{0%,100%{opacity:.2}50%{opacity:.95}}
@@ -1068,10 +1069,10 @@ function plantSvg(c){
 // Bands ride the deep-drink span the garden feed carries.
 function drinkTag(c){
   const w=c.wleft||0,full=(gView&&gView.wspan)||24;
-  if(w<=0)return ' · dry — waiting';
-  if(w>=full*0.75)return ' · deep drink';
-  if(w>=full*0.3)return ' · has drink';
-  return ' · drink nearly spent';
+  if(w<=0)return 'dry — waiting';
+  if(w>=full*0.75)return 'deep drink';
+  if(w>=full*0.3)return 'has drink';
+  return 'drink nearly spent';
 }
 function drinkWords(c){
   const w=c.wleft||0;
@@ -1086,7 +1087,7 @@ function drawGarden(){
   const grid=$('gGrid');grid.innerHTML='';
   gView.cells.forEach((c,i)=>{
     const d=document.createElement('button');d.className='gsq'+(i===gSel?' sel':'')+(c&&c.wet?' wet':'')+(c&&c.elbow?' elbow':'')+(c&&c.bright?' bright':'');
-    if(c){d.innerHTML=plantSvg(c)+(c.wet?'<span class="wdot"></span>':'')+escHtml(c.vari||GKIND[c.type]||c.type)+'<small>'+GSTAGE[c.stage]+(c.stage>=2&&c.produce?' · produce waiting':'')+(c.elbow?' · room to grow great':'')+(c.bright?' · brightened by flowers':'')+drinkTag(c)+(c.from?' · from a seed given by '+escHtml(c.from):'')+'</small>'}
+    if(c){d.innerHTML=plantSvg(c)+(c.wet?'<span class="wdot"></span>':'')+escHtml(c.vari||GKIND[c.type]||c.type)+'<small>'+[GSTAGE[c.stage],(c.stage>=2&&c.produce?'produce waiting':''),(c.elbow?'room to grow great':''),(c.bright?'brightened by flowers':''),drinkTag(c),(c.from?'from a seed given by '+escHtml(c.from):'')].filter(Boolean).join('<br>')+'</small>'}
     else d.innerHTML='<span style="color:#8a7a5c">open earth</span>';
     d.onclick=()=>{gSel=i;drawGarden()};
     grid.appendChild(d);
