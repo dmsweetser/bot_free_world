@@ -271,10 +271,11 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="row" style="justify-content:space-between"><h3 id="gTitle" style="margin:2px 0">The garden</h3><button id="gClose">Back to the world ✕</button></div>
   <div id="gSub" class="small"></div>
   <div id="gGrid"></div>
-  <div class="row" id="gSeeds">
-    <button data-s="sapling">Plant a sapling</button>
-    <button data-s="garden">Plant a garden row</button>
-    <button data-s="flowers">Plant flowers</button>
+  <div class="row" id="gSeeds" style="display:none">
+    <span class="small" style="align-self:center">Plant in this square:</span>
+    <button data-s="sapling"></button>
+    <button data-s="garden"></button>
+    <button data-s="flowers"></button>
   </div>
   <div class="row">
     <button id="gWaterOne">Water this square deeply</button>
@@ -840,13 +841,28 @@ function drawGarden(){
     grid.appendChild(d);
   });
   const sel=gSel>=0?gView.cells[gSel]:undefined;
-  document.querySelectorAll('#gSeeds button').forEach(b=>{b.classList.toggle('on',b.dataset.s===gSeedKind);b.disabled=!(gView.own&&gSel>=0&&!sel)});
+  // Square-first planting (Daniel, Dec 31, 2026): tap a square,
+  // THEN choose what goes in it — the chooser appears only for an
+  // open square of your own plot, naming each seed kind with the
+  // count your pouch truly holds. Two taps, plain words. A square
+  // already planted keeps its old manners: select it to read it,
+  // water it, gather from it.
+  const canPlant=gView.own&&gSel>=0&&!sel;
+  $('gSeeds').style.display=canPlant?'flex':'none';
+  if(canPlant){
+    const sd=gView.seeds||{};
+    document.querySelectorAll('#gSeeds button').forEach(b=>{
+      const k=b.dataset.s,n=sd[k]||0;
+      b.textContent=(k==='sapling'?'A sapling (tree seed)':k==='garden'?'A garden row':'Flowers')+' · you hold '+n;
+      b.disabled=n<=0;
+    });
+  }
   $('gWaterOne').disabled=!(gSel>=0&&sel);
   $('gWaterAll').disabled=false;
   $('gHarvest').disabled=!(gView.own&&sel&&sel.stage>=2);
-  $('gMsg').textContent=gSel<0?'Choose a square of the garden.':(sel?('That square holds '+(GKIND[sel.type]||sel.type)+', '+GSTAGE[sel.stage]+(sel.wet?', and it has drink.':', and it is dry — it waits, patient.')+(sel.stage>=2?' Its produce is ready to gather.':'')):'That square is open earth.'+(gView.own?' Plant a seed in it from your pouch.':' Only its keeper may plant here.'));
+  $('gMsg').textContent=gSel<0?'Tap a square of the garden.':(sel?('That square holds '+(GKIND[sel.type]||sel.type)+', '+GSTAGE[sel.stage]+(sel.wet?', and it has drink.':', and it is dry — it waits, patient.')+(sel.stage>=2?' Its produce is ready to gather.':'')):'That square is open earth.'+(gView.own?' What will you plant in it?':' Only its keeper may plant here.'));
 }
-document.querySelectorAll('#gSeeds button').forEach(b=>b.onclick=()=>{gSeedKind=b.dataset.s;if(gView&&gSel>=0)send({t:'gplant',i:gSel,seed:gSeedKind})});
+document.querySelectorAll('#gSeeds button').forEach(b=>b.onclick=()=>{if(gView&&gSel>=0)send({t:'gplant',i:gSel,seed:b.dataset.s})});
 $('gWaterOne').onclick=()=>{if(gView&&gSel>=0)send({t:'gwater',i:gSel})};
 $('gWaterAll').onclick=()=>send({t:'gwaterall'});
 $('gHarvest').onclick=()=>{if(gView&&gSel>=0)send({t:'gharvest',i:gSel})};

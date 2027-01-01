@@ -3471,6 +3471,9 @@ function createServer(overrides = {}) {
         t: 'garden', plot: plotId, ax: plot.x, ay: plot.y, cells,
         own: !!hs && hs.owner_id === p.id,
         owner: hs ? hs.owner_name : '', home: hs ? (hs.home_name || '') : '',
+        // The pouch rides along so the planting chooser can show
+        // true counts (square-first planting, Daniel, Dec 31 2026).
+        seeds: { sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers },
       }));
     }
   }
