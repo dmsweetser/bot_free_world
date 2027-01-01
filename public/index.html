@@ -462,7 +462,7 @@ function connect(ticket){
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
     else if(m.t==='deleted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
-    else if(m.t==='restarted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('game').hidden=true;$('gate').hidden=false;enterRecreate()}
+    else if(m.t==='restarted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('menu').style.display='none';$('game').hidden=true;$('gate').hidden=false;enterRecreate()}
     else if(m.t==='pulse'){answerPulse(m)}
   };
   ws.onclose=()=>{note('You have left the Vale.')};
