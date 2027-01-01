@@ -3556,6 +3556,24 @@ function createServer(overrides = {}) {
   // "what should the prompt bar promise?" (the state feed), so the
   // promise and the deed can never drift apart. Ranges are float
   // distances from where collision actually stops the actor.
+  // The pouch-first seed (item 23, Daniel, Jan 1, 2027): on a
+  // garden plot, the planting offer follows what the pouch
+  // actually holds, read from the store — never the one kind the
+  // hand last rested on, and never a stale snapshot. If the hand's
+  // kind is held, it stays the offer; if not, the hand takes up
+  // the first kind the pouch does hold, so a free square never
+  // dead-ends at "Look" while any plantable seed rides along.
+  // Returns the kind to offer, or null when the pouch holds no
+  // seed at all. (Wild planting keeps the deliberate panel-chosen
+  // kind — see wildPlantAction.)
+  function heldSeedKind(p) {
+    const seeds = store.seedsOf(p.id);
+    p.seeds = seeds;
+    if (seeds[p.seed] > 0) return p.seed;
+    for (const t of PLANT_TYPES) if (seeds[t] > 0) { p.seed = t; return t; }
+    return null;
+  }
+
   function plotAction(p, plotId, tx, ty, now) {
     const hs = store.homesteadByPlot(plotId);
     const planting = store.plantingAt(tx, ty);
@@ -3576,13 +3594,14 @@ function createServer(overrides = {}) {
       if (store.countPlantings(plotId) >= MAX_PLANTS_PER_PLOT) {
         return { kind: 'note', label: 'This plot is full', note: 'This plot is full — harvest something first.' };
       }
-      if (p.seeds[p.seed] <= 0) {
+      const heldKind = heldSeedKind(p);
+      if (!heldKind) {
         return {
           kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} — needs ${SEED_NEED[p.seed]}`,
           note: `No ${SEED_NOUN[p.seed][1]} in your pouch. ${SEED_WHERE[p.seed]} Nothing grows from nothing.`,
         };
       }
-      return { kind: 'plant', label: 'Plant ' + PLANT_LABEL[p.seed] };
+      return { kind: 'plant', label: 'Plant ' + PLANT_LABEL[heldKind] };
     }
     // A neighbor's plot: watering is the kindness the Vale remembers.
     if (planting) {
@@ -3641,6 +3660,10 @@ function createServer(overrides = {}) {
   // the planter's measure already full.
   function wildPlantAction(p, tx, ty) {
     if (wildGroundRefusal(tx, ty)) return null;
+    // The wild keeps the older discipline — planting out there is
+    // deliberate, kind chosen in the panel — so the offer follows
+    // the hand's kind alone (item 23's pouch-first rule governs
+    // the garden plot, where the dead end was).
     if (p.seeds[p.seed] <= 0) {
       return {
         kind: 'note', label: `Plant ${PLANT_LABEL[p.seed]} here — needs ${SEED_NEED[p.seed]}`,
@@ -3900,8 +3923,11 @@ function createServer(overrides = {}) {
         own: !!hs && hs.owner_id === p.id,
         owner: hs ? hs.owner_name : '', home: hs ? (hs.home_name || '') : '',
         // The pouch rides along so the planting chooser can show
-        // true counts (square-first planting, Daniel, Dec 31 2026).
-        seeds: { sapling: p.seeds.sapling, garden: p.seeds.garden, flowers: p.seeds.flowers },
+        // true counts (square-first planting, Daniel, Dec 31 2026)
+        // — read from the store at this moment, never from the
+        // runtime snapshot, so the counts can never go stale
+        // (item 23, Daniel, Jan 1, 2027).
+        seeds: store.seedsOf(p.id),
       }));
     }
   }
