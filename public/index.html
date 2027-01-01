@@ -116,7 +116,16 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 .gsq .spk{animation:gtw 2.8s ease-in-out infinite}
 @keyframes gtw{0%,100%{opacity:.2}50%{opacity:.95}}
 .gsq small{display:block;color:#b9bfae;font-size:10px}
-.gsq.sel{outline:2px solid #ffd23e;outline-offset:1px}
+/* Item 39 (Daniel, Jan 1, 2027): the selected square must be
+   unmistakable at a glance — the old 2px outline was a whisper
+   among twenty squares, worse at phone size. Now: a bold gold
+   frame with a cream inner line, a breathing halo in the kit's
+   pulse language, and a gold corner tab that never covers the
+   plant it frames. It reads over soil, sprout, and grown row
+   alike because it lives on the square's edge, not its middle. */
+.gsq.sel{outline:3px solid #ffd23e;outline-offset:1px;animation:selPulse 1.7s ease-in-out infinite}
+@keyframes selPulse{0%,100%{box-shadow:0 0 0 2px #fff3c4,0 0 7px 2px rgba(255,210,62,.5)}50%{box-shadow:0 0 0 2px #fff3c4,0 0 16px 6px rgba(255,210,62,.95)}}
+.gsq.sel::before{content:'';position:absolute;left:0;top:0;border-style:solid;border-width:13px 13px 0 0;border-color:#ffd23e transparent transparent transparent;z-index:2}
 .gsq.wet{background:#2e4023}
 .gsq.elbow{box-shadow:inset 0 0 0 2px rgba(150,200,120,.45)}
 .gsq.bright{background:#4a3d1e;border-color:#a2861c}
