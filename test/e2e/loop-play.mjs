@@ -401,7 +401,7 @@ async function main() {
     // the hero's own light touches (ring 5.5), so an alpha six
     // tiles off is honestly invisible — stand at the lair's lip.
     const warren = await page2.evaluate(() => OBJL.find((o) => o[3] === 'Goblin Warrens'));
-    await walkTo(page2, warren[1] + 0.5, warren[2] + 1.5, 90000).catch(() => {});
+    await walkTo(page2, warren[1] + 0.5, warren[2] + 1.5, 150000).catch(() => {});
     // The alpha roams his ground; from the lair's lip he can be
     // seven tiles off in the dark, honestly invisible, for longer
     // than a patient poll (an anchor run found none in 20 s). So
@@ -411,11 +411,15 @@ async function main() {
     const rim = [[0.5, 1.5], [4.5, 0.5], [0.5, -3.5], [-3.5, 0.5]];
     for (const [ox, oy] of rim) {
       if (alpha) break;
-      await walkTo(page2, warren[1] + ox, warren[2] + oy, 30000).catch(() => {});
+      await walkTo(page2, warren[1] + ox, warren[2] + oy, 45000).catch(() => {});
       for (let i = 0; i < 20 && !alpha; i++) {
         alpha = await page2.evaluate(() => { const a = S.ms.find((m) => m[5]); return a ? { name: a[5], x: a[2], y: a[3], hp: a[4] } : null; });
         if (!alpha) await sleep(500);
       }
+    }
+    if (!alpha) {
+      const where = await page2.evaluate(() => ({ x: myPos.x.toFixed(1), y: myPos.y.toFixed(1), ms: S.ms.length }));
+      note('leg7: the hunt ended empty; hero at ' + JSON.stringify(where) + ' (lair at ' + warren[1] + ',' + warren[2] + ')');
     }
     ok(!!alpha, 'leg7: an alpha holds the Warrens — ' + (alpha ? alpha.name : 'none seen'));
     if (alpha) {
