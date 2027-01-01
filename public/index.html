@@ -236,6 +236,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div class="row" style="margin-top:12px"><a href="/privacy" target="_blank" rel="noopener">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">Source code</a></div>
   <h3 id="installH" style="margin:14px 0 4px">Take the Vale with you</h3>
   <div id="installBox" class="small"></div>
+  <h3 style="margin:14px 0 4px">Sound</h3>
+  <div id="sndBox" class="small"></div>
   <h3 style="margin:14px 0 4px">Start over</h3>
   <div id="restartBox" class="small"></div>
   <h3 style="margin:12px 0 4px">Leaving for good</h3>
@@ -708,7 +710,7 @@ addEventListener('keydown',ev=>{
   if(ev.code==='Escape'){closeBoard();closeChest();closeDrawer();hideStart();$('menu').style.display='none';return}
   if(DIRS[ev.code]){keys[ev.code]=1;const v=keyVec();setInput(v.x,v.y);ev.preventDefault()}
   else if(ev.code==='Space'){doStrike();ev.preventDefault()}
-  else if(ev.code==='KeyE'){send({t:'act'})}
+  else if(ev.code==='KeyE'){send({t:'act'});sndAct()}
   else if(ev.code==='Digit1')setSeed('sapling');
   else if(ev.code==='Digit2')setSeed('garden');
   else if(ev.code==='Digit3')setSeed('flowers');
@@ -777,11 +779,14 @@ cv.addEventListener('pointercancel',joyEnd);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 $('game').addEventListener('contextmenu',e=>e.preventDefault());
 
-function doStrike(){mySwing=performance.now();send({t:'hit'})}
+function doStrike(){mySwing=performance.now();send({t:'hit'});
+  const wd=(typeof S!=='undefined'&&S&&S.me)?S.me.wd:-1,w=wd>=0?WCAT[wd]:null;
+  if(w&&w[5])Snd.release();else Snd.swish()}
 let hitTimer=null;
 $('btnHit').addEventListener('pointerdown',e=>{e.preventDefault();document.body.classList.add('touch');doStrike();clearInterval(hitTimer);hitTimer=setInterval(doStrike,360)});
 ['pointerup','pointerleave','pointercancel'].forEach(t=>$('btnHit').addEventListener(t,()=>clearInterval(hitTimer)));
-$('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();send({t:'act'})});
+$('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();send({t:'act'});sndAct()});
+function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.prompt[0]:'';if(['plant','wildplant','water','harvest','forage'].includes(k))Snd.pat()}
 function setSeed(s){seed=s;document.querySelectorAll('#seeds button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));send({t:'seed',pt:s})}
 document.querySelectorAll('#seeds button').forEach(b=>b.onclick=()=>setSeed(b.dataset.s));
 $('waterAllBtn').onclick=()=>send({t:'waterall'});
@@ -886,6 +891,7 @@ $('gardenBtn').onclick=()=>send({t:'gopen'});
 // A death is announced, never a silent reset: the fallen hero's
 // own screen marks the moment before the wake.
 function showDeath(m){
+  Snd.sting();
   $('deathText').innerHTML='You fell '+escHtml(m.place||'in the wild country')+'.<br><br>'+(m.bundle
     ?'What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there until someone gathers it: you, or whoever finds it first.'
     :'You carried nothing that could spill; your gear and arrows never leave you.');
@@ -1000,6 +1006,116 @@ function renderInv(){
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
   box.querySelectorAll('[data-det]').forEach(s=>s.onclick=()=>{const d=$('det'+s.dataset.det);if(d)d.style.display=d.style.display==='none'?'block':'none'});
 }
+// ---------------- sound ----------------
+// Fully synthesized (Daniel, Dec 31, 2026): no audio files, no
+// licensed music — an ethereal, majestic generative score and
+// small honest noises, made of oscillators at play time. The
+// score is a slow procession of soft pad chords (two detuned
+// voices per note under a low pass), with sparse pentatonic
+// bells and a rare high shimmer; in town it walks a major road,
+// out in the wild country a darker one, and it stays quiet
+// enough to sit under the dusk for an hour. Effects: swing
+// swishes, arrow releases, hit thumps (the Pot knocks lower),
+// pickup sparkles, planting pats, the chest's creak, a death
+// sting, a level chime, and the softest of taps on buttons.
+// Sound begins ONLY on the player's first touch or keypress
+// (the browser's law, and ours). The toggle and volume live in
+// the ☰ Menu and are remembered on this device only —
+// localStorage, client-side; nothing about sound is ever
+// stored on the server.
+const Snd=(()=>{
+  let ctx=null,master=null,noiseBuf=null,started=false;
+  let set={on:true,vol:0.7};
+  try{const s=JSON.parse(localStorage.getItem('bfw-sound')||'null');if(s&&typeof s.on==='boolean')set=s}catch(e){}
+  const save=()=>{try{localStorage.setItem('bfw-sound',JSON.stringify(set))}catch(e){}};
+  const mf=n=>440*Math.pow(2,(n-69)/12);
+  function ensure(){
+    if(ctx){if(ctx.state==='suspended')ctx.resume();return}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    ctx=new AC();master=ctx.createGain();master.gain.value=set.on?set.vol*0.5:0;master.connect(ctx.destination);
+    noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.5,ctx.sampleRate);
+    const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    started=true;schedule();
+  }
+  function env(g,t,a,peak,dur){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002),t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+dur)}
+  function tone(type,f0,f1,t,dur,peak,lp){
+    if(!ctx||!set.on)return;const o=ctx.createOscillator(),g=ctx.createGain(),fl=ctx.createBiquadFilter();
+    fl.type='lowpass';fl.frequency.value=lp||2400;o.type=type;o.frequency.setValueAtTime(f0,t);
+    if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    env(g,t,0.012,peak,dur);o.connect(fl);fl.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05);
+  }
+  function noise(t,dur,peak,fType,f0,f1){
+    if(!ctx||!set.on)return;const s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;
+    const f=ctx.createBiquadFilter();f.type=fType;f.frequency.setValueAtTime(f0,t);if(f1)f.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    const g=ctx.createGain();env(g,t,0.01,peak,dur);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+0.05);
+  }
+  const now=()=>ctx?ctx.currentTime:0;
+  // -- the score: chords walk, bells wander --
+  const TOWN=[[50,57,62,66],[47,54,59,62],[43,55,59,62],[45,52,57,61]];
+  const WILDS=[[50,57,60,65],[46,53,58,62],[41,53,57,60],[43,50,55,58]];
+  const BELLS=[74,76,79,81,83,86,88];
+  let chordI=0,nextChord=0,nextBell=0;
+  function pad(notes,t){
+    const fl=ctx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=760;fl.connect(master);
+    for(const n of notes)for(const det of[-4,3]){
+      const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=mf(n);o.detune.value=det;
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.021,t+2.6);g.gain.setValueAtTime(0.021,t+5.6);g.gain.exponentialRampToValueAtTime(0.0001,t+8.6);
+      o.connect(g);g.connect(fl);o.start(t);o.stop(t+8.8);
+    }
+  }
+  function bell(n,t,peak){
+    const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.value=mf(n);o2.type='sine';o2.frequency.value=mf(n)*2.76;
+    const g2=ctx.createGain();g2.gain.value=0.24;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t+3.2);
+    o.connect(g);o2.connect(g2);g2.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+3.4);o2.stop(t+3.4);
+  }
+  function schedule(){
+    if(!ctx)return;
+    const tick=()=>{
+      if(!ctx)return;
+      const t=ctx.currentTime;
+      if(set.on&&t>=nextChord){
+        const wild=!(typeof S!=='undefined'&&S&&S.me&&S.me.tn);
+        pad((wild?WILDS:TOWN)[chordI%4],t+0.05);chordI++;nextChord=t+8;
+        if(Math.random()<0.4)bell(BELLS[Math.floor(Math.random()*3)],t+3.5,0.012); // a low bell under the change
+      }
+      if(set.on&&t>=nextBell){
+        bell(BELLS[Math.floor(Math.random()*BELLS.length)],t+0.05,0.028+Math.random()*0.014);
+        nextBell=t+4+Math.random()*8;
+        if(Math.random()<0.16)bell(93,t+0.4,0.008); // the rare high shimmer
+      }
+      setTimeout(tick,900);
+    };
+    tick();
+  }
+  // -- the noises of the world --
+  return {
+    get on(){return set.on},get vol(){return set.vol},
+    start(){ensure()},
+    setOn(v){set.on=v;save();if(master)master.gain.value=v?set.vol*0.5:0;if(v)ensure()},
+    setVol(v){set.vol=v;save();if(master&&set.on)master.gain.value=v*0.5},
+    tap(){if(ctx)tone('square',1150,900,now(),0.045,0.012)},
+    swish(){if(ctx)noise(now(),0.13,0.05,'bandpass',1500,320)},
+    release(){if(ctx){noise(now(),0.1,0.035,'highpass',2400,700);tone('triangle',640,320,now(),0.09,0.02)}},
+    thump(pot){if(ctx){tone('sine',pot?150:120,46,now(),0.13,0.11);if(pot)tone('square',760,300,now(),0.05,0.03)}},
+    sparkle(){if(ctx){tone('sine',1568,1568,now(),0.16,0.03);tone('sine',2093,2093,now()+0.07,0.2,0.024)}},
+    pat(){if(ctx)noise(now(),0.07,0.05,'lowpass',420,180)},
+    creak(){if(ctx)tone('sawtooth',96,58,now(),0.28,0.016,300)},
+    sting(){if(!ctx)return;const t=now();[62,60,57].forEach((n,i)=>tone('triangle',mf(n),mf(n),t+i*0.22,0.5,0.05,1200))},
+    chime(){if(!ctx)return;const t=now();[69,76,81].forEach((n,i)=>bell(n,t+i*0.13,0.05))},
+  };
+})();
+window.addEventListener('pointerdown',()=>Snd.start(),{once:false});
+window.addEventListener('keydown',()=>Snd.start(),{once:false});
+document.addEventListener('click',e=>{if(e.target&&e.target.tagName==='BUTTON')Snd.tap()});
+function renderSnd(){
+  const box=$('sndBox');if(!box)return;
+  box.innerHTML=`<div class="row"><button id="sndTgl">${Snd.on?'Sound: on':'Sound: off'}</button><span>Volume</span><input id="sndVol" type="range" min="0" max="100" value="${Math.round(Snd.vol*100)}" style="flex:1"></div>`+
+  `<div>An ethereal score and the world's small noises, synthesized in code — no audio files, nothing licensed. Sound starts with your first touch or keypress; these settings live on this device only.</div>`;
+  $('sndTgl').onclick=()=>{Snd.setOn(!Snd.on);renderSnd()};
+  $('sndVol').oninput=e=>Snd.setVol(e.target.value/100);
+}
 // ---------------- leaving for good ----------------
 // Deleting your hero is yours to do, here, in one confirmed step —
 // no asking anyone. The first click explains; the second is the deed.
@@ -1037,6 +1153,7 @@ function renderInstall(){
   const b=$('installBtn');if(b)b.onclick=async()=>{if(!bipEvent)return;try{await bipEvent.prompt()}catch(e){}bipEvent=null;renderInstall()};
 }
 renderInstall();
+renderSnd();
 // ---------------- starting over ----------------
 // The gentler door beside the grave one: the hero is swept exactly
 // as in a delete, but the PASSKEY survives — you land in creation
@@ -1076,6 +1193,7 @@ function renderBoon(pb){
 let chestAt=null;
 const CHEST_ROWS=[['sapling','Acorns (sapling seed)'],['garden','Garden seeds'],['flowers','Flower seeds'],['acorn','Golden acorns'],['berries','Baskets of berries'],['blooms','Cut blooms'],['herbs','Herb bundles'],['honeycomb','Honeycomb']];
 function openChest(m){
+  Snd.creak();
   chestAt=myPos?{x:myPos.x,y:myPos.y}:null;
   $('chestTitle').textContent=m.town+' — the community chest';
   // The Tending: what the town's elders have poured, and the
@@ -1527,8 +1645,14 @@ function drawMinimap(){
   if(me){mmc.fillStyle='#fff';mmc.beginPath();mmc.arc((me[3]-sx)*2,(me[4]-sy)*2,2.6,0,7);mmc.fill();mmc.strokeStyle='#101408';mmc.lineWidth=1;mmc.stroke()}
 }
 // ---------------- HUD, prompt, objective ----------------
+let lastLv=0,lastGoods=-1;const msHp=new Map();
 function onState(){
   const me=S.me;if(!me)return;
+  if(lastLv&&me.lv>lastLv)Snd.chime();lastLv=me.lv;
+  if(S.ms){const pot=me.wd>=0&&WCAT[me.wd]&&WCAT[me.wd][1]==='pot';
+    for(const e of S.ms){const prev=msHp.get(e[0]);if(prev!==undefined&&e[4]<prev-0.001)Snd.thump(pot);msHp.set(e[0],e[4])}}
+  {const goods=me.ac+(me.sd?me.sd[0]+me.sd[1]+me.sd[2]+me.sd[3]:0);
+   if(lastGoods>=0&&goods>lastGoods)Snd.sparkle();lastGoods=goods;}
   if(gView&&myPos){ // stepped off the plot: back to the world
     const gx=Math.floor(myPos.x),gy=Math.floor(myPos.y);let on=-1;
     for(let i=0;i<PL.length;i++){const a=PL[i];if(gx>=a[0]&&gx<a[0]+5&&gy>=a[1]&&gy<a[1]+4){on=i;break}}
