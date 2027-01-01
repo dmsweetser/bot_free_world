@@ -18,7 +18,7 @@ const {
   tryConnect, waitFor, startTestServer,
 } = require('./helper');
 const { b64uEncode, b64uDecode } = require('../lib/b64u');
-const { PLOT_ANCHORS, FLOOR, TERR_W, TERR_H, wildCapFor, VALE_ZONES } = require('../server');
+const { PLOT_ANCHORS, FLOOR, TERR_W, TERR_H, wildCapFor, VALE_ZONES, COMMONS_D } = require('../server');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const act = (conn) => conn.ws.send(JSON.stringify({ t: 'act' }));
@@ -129,12 +129,17 @@ test('territory: a founding appends a whole country — 158×162, banded, the Va
     for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++)
       assert.ok(bandDistToCanvas(town, x, y) >= 43, `zone tile ${x},${y} stands in the Marches`);
   }
-  // Notables keep to the Commons.
+  // Notables keep to the Commons. (The bound is the server's own
+  // COMMONS_D: when the country doubled, the Commons widened to
+  // 21 and this test's hard-coded 15 went stale — it then failed
+  // whenever a notable honestly landed at 16–21, a flake that
+  // hid in the family for a day. The generator and the test now
+  // read the same number.)
   const townNotables = world.notables.filter((n) => n.town_id === town.id);
   assert.ok(townNotables.length >= 1, 'the new country holds a notable');
   for (const n of townNotables) {
     const d = bandDistToCanvas(town, n.x, n.y);
-    assert.ok(d >= 2 && d <= 15, `notable at band distance ${d} — the Commons`);
+    assert.ok(d >= 2 && d <= COMMONS_D, `notable at band distance ${d} — the Commons`);
   }
   // The road still joins green to green across both countries.
   const seen = new Set([vale.cx + ',' + vale.cy]);
@@ -158,7 +163,7 @@ test('territory: a founding appends a whole country — 158×162, banded, the Va
     const inCanvas = m.home.x >= town.ox && m.home.x < town.ox + town.w
       && m.home.y >= town.oy && m.home.y < town.oy + town.h;
     assert.equal(inCanvas, false, `a ${m.kind} home at ${m.home.x},${m.home.y} stands inside the town canvas`);
-    assert.ok(bandDistToCanvas(town, m.home.x, m.home.y) > 15,
+    assert.ok(bandDistToCanvas(town, m.home.x, m.home.y) > COMMONS_D,
       `a monster home at ${m.home.x},${m.home.y} stands in the Commons — wanderers belong to the Wilds and Marches`);
   }
 

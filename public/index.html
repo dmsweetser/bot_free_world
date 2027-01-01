@@ -68,6 +68,9 @@ body.touch #btns{display:flex}
 #btns button{border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(32,48,28,.8);color:#fff;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #cv{-webkit-tap-highlight-color:transparent}
 #btnHit{width:64px;height:64px;font-size:12px}
+#hitCol{display:flex;flex-direction:column;align-items:center;gap:10px}
+#btns #btnHeal{border-radius:22px;min-width:104px;height:44px;padding:0 12px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;border-color:rgba(255,150,130,.75);background:rgba(74,36,28,.85)}
+#btns #btnHeal .ic{width:18px;height:18px}
 #btnAct{width:74px;height:74px;font-size:12.5px;border-color:rgba(255,210,62,.65)}
 @keyframes hintPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,214,90,0)}50%{box-shadow:0 0 0 6px rgba(255,214,90,.9)}}
 .hinting{animation:hintPulse .9s ease-in-out 4}
@@ -126,11 +129,31 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 .gsq.sel{outline:3px solid #ffd23e;outline-offset:1px;animation:selPulse 1.7s ease-in-out infinite}
 @keyframes selPulse{0%,100%{box-shadow:0 0 0 2px #fff3c4,0 0 7px 2px rgba(255,210,62,.5)}50%{box-shadow:0 0 0 2px #fff3c4,0 0 16px 6px rgba(255,210,62,.95)}}
 .gsq.sel::before{content:'';position:absolute;left:0;top:0;border-style:solid;border-width:13px 13px 0 0;border-color:#ffd23e transparent transparent transparent;z-index:2}
-.gsq.wet{background:#2e4023}
+#garden button.full{opacity:.58}
 .gsq.elbow{box-shadow:inset 0 0 0 2px rgba(150,200,120,.45)}
 .gsq.bright{background:#4a3d1e;border-color:#a2861c}
+/* Item 43: damp earth for a watered square — dark, soaked soil
+   with a lighter sheen along the top, against a dry square's
+   pale dust. It must win over .bright (a brightened square that
+   is also watered should still READ watered; its gold border
+   keeps the brightening's word). */
+.gsq.wet{background:linear-gradient(180deg,#2b1f0e 0%,#190f06 55%,#110a04 100%)}
 .gsq .wdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6db3e8;margin-right:4px}
 #death{position:fixed;inset:0;background:rgba(16,6,4,.82);display:none;align-items:center;justify-content:center;z-index:12}
+#updateBanner{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;padding-top:11vh;z-index:40;pointer-events:none}
+#updateBanner[hidden]{display:none}
+.ubCard{pointer-events:auto;background:#f3e9d2;color:#2c2119;border:2px solid #0d1409;border-radius:12px;padding:16px 20px;max-width:min(430px,88vw);text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.ubTitle{font-weight:800;font-size:17px;margin-bottom:6px}
+.ubText{font-size:13.5px;line-height:1.5}
+#heroCard{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 118px);transform:translateX(-50%);z-index:24;background:#f3e9d2;color:#2c2119;border:2px solid #0d1409;border-radius:12px;padding:10px 16px 8px;min-width:215px;max-width:86vw;text-align:center;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+#heroCard[hidden]{display:none}
+body.touch #heroCard{bottom:calc(env(safe-area-inset-bottom) + 224px)}
+#hcName{font:600 17px Georgia,serif}
+#hcMeta{font-size:12.5px;color:#6d5c33;margin:1px 0 8px}
+#hcFlag{background:#fff7df;border:1.5px solid #8a6d2f;color:#5b4512;border-radius:9px;padding:6px 12px;font:600 13px system-ui,sans-serif;cursor:pointer}
+#hcFlag.armed{background:#a33327;border-color:#5f1a10;color:#ffe9d9}
+#hcFlag:disabled{opacity:.65;cursor:default}
+#hcClose{background:none;border:none;color:#6d5c33;font-size:12.5px;text-decoration:underline;cursor:pointer;margin-top:5px;padding:2px 6px}
 #deathCard{border-radius:12px;max-width:440px;width:92%;padding:20px;box-sizing:border-box;text-align:center}
 #deathCard h3{margin:2px 0 10px}
 #menu{position:fixed;inset:0;background:rgba(10,16,10,.72);display:none;align-items:center;justify-content:center;z-index:11}
@@ -219,7 +242,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="note"></div>
 <div id="prompt"><span id="promptTxt"></span><span id="promptKey"></span></div>
 <div id="joy"><div id="knob"></div></div>
-<div id="btns"><button id="btnAct">Use</button><button id="btnHit">Strike</button></div>
+<div id="btns"><button id="btnAct">Use</button><div id="hitCol"><button id="btnHeal" style="display:none"></button><button id="btnHit">Strike</button></div></div>
 
 <div id="drawer">
   <div class="row" style="justify-content:space-between"><h3>The Vale</h3><span><button id="menuBtn">☰ Menu</button> <button id="drawerX">Close ✕</button></span></div>
@@ -329,7 +352,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
     <button id="gClear">Clear this square — the seed is lost</button>
   </div>
   <div id="gMsg" class="small" style="margin-top:8px"></div>
-  <div class="small" style="margin-top:10px">A square with room around it grows a greater plant; flowers beside a garden row brighten it, and a brightened row yields double. A deep watering on one square lasts a day; the whole garden, half a day. Dry plants only wait — nothing here dies for want of you.</div>
+  <div class="small" style="margin-top:10px">A square with room around it grows a greater plant; flowers beside a garden row brighten it, and a brightened row yields double. A deep watering on one square lasts a day; the whole garden, half a day. Watering a square that still has drink tops it back up to a full day — drinks do not stack — and the garden drink only tops a square up to its half day. A watered square shows it: dark, damp earth, and its tag in the garden sheet says how much drink is left. Dry plants only wait — nothing here dies for want of you.</div>
 </div></div>
 
 <div id="death"><div id="deathCard">
@@ -337,6 +360,17 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="deathText"></div>
   <div class="row" style="justify-content:center;margin-top:14px"><button id="deathOk">Wake in the Vale</button></div>
 </div></div>
+<div id="updateBanner" hidden><div class="ubCard">
+  <div class="ubTitle">The Vale is being renewed</div>
+  <div class="ubText" id="updateText">Hold a moment — the world is held still while it is made new. Nothing is lost; you will be back where you stood.</div>
+  <div class="row" style="justify-content:center;margin-top:12px"><button id="updateBtn" style="display:none" onclick="location.reload()">Step back in</button></div>
+</div></div>
+<div id="heroCard" hidden>
+  <div id="hcName"></div>
+  <div id="hcMeta"></div>
+  <button id="hcFlag">Flag this name for the author</button>
+  <div><button id="hcClose">Close</button></div>
+</div>
 </div>
 
 <script>
@@ -441,8 +475,58 @@ const OBJ_SOLIDS=new Set();
 function buildObjSolids(){OBJ_SOLIDS.clear();for(const o of OBJL)if(o[0]!==8)OBJ_SOLIDS.add(o[1]+','+o[2])} // kind 8 (a fallen bundle) is walked onto, never blocked by
 let myPos=null,myFace=[0,1],moveTarget=null,inputVec={x:0,y:0},mySwing=0;
 let ads=[],adIx=0,adTimer=null,boardAt=null,noteTimer=null,lastTown=null;
-const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+// Item 46 (Daniel, Jan 1, 2027): graceful updates. When a deploy
+// begins, the server holds the world and says so ({t:'update'}):
+// this client freezes its own words (only a pulse answer still
+// goes out), shows the renewal notice, and when the socket dies
+// it waits for the new world and resets itself onto it — the
+// resume bridge lands the hero back where they stood. A socket
+// that dies WITHOUT the word (a crash, a manual restart) earns
+// the same recovery: notice, wait, reset — never a silent hang.
+let UPDATING=false,inWorld=false,recovering=false;
+const send=o=>{if(UPDATING&&o.t!=='pulse')return;if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+function showUpdate(quiet){
+  UPDATING=true;
+  if(quiet)$('updateText').textContent='The Vale has gone quiet for a moment, while it is renewed. Hold — you will be back where you stood.';
+  $('updateBanner').hidden=false;
+}
+function recover(){
+  if(recovering)return;recovering=true;
+  let tries=0;
+  const iv=setInterval(async()=>{
+    tries++;
+    try{const r=await fetch('/healthz',{cache:'no-store'});if(r.ok){clearInterval(iv);location.reload();return}}catch(e){/* the new world is not up yet */}
+    if(tries>=48){clearInterval(iv);$('updateText').textContent='The Vale is still resting. When it wakes, step back in:';$('updateBtn').style.display=''}
+  },2500);
+}
 function note(t){const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteTimer);noteTimer=setTimeout(()=>n.style.opacity=0,4200)}
+
+// Item 47: tapping a hero opens their card — who they are, and
+// the one remedy the Vale keeps for an unfit name: word to the
+// author, whose rename is the answer. Two taps to send, so no
+// one flags by accident; the hero flagged is never told.
+let hcPid=null,hcArmed=false,hcSent=false;
+function heroAt(cx,cy){
+  if(!S||!S.ps||myId==null)return null;
+  const w=screenToWorld(cx,cy);let best=null,bd=0.8;
+  for(const row of S.ps){if(row[0]===myId)continue;const d=Math.hypot(row[3]-w.x,row[4]-w.y);if(d<bd){bd=d;best=row}}
+  return best;
+}
+function openHeroCard(row){
+  hcPid=row[0];hcArmed=false;hcSent=false;
+  $('hcName').textContent=row[1];
+  $('hcMeta').textContent=(CN[CLASS_KEYS[row[10]]]||'Hero')+' · Level '+row[5];
+  const b=$('hcFlag');b.disabled=false;b.classList.remove('armed');b.textContent='Flag this name for the author';
+  $('heroCard').hidden=false;
+}
+function closeHeroCard(){$('heroCard').hidden=true;hcPid=null}
+$('hcClose').addEventListener('click',closeHeroCard);
+$('hcFlag').addEventListener('click',()=>{
+  if(hcPid==null||hcSent)return;
+  if(!hcArmed){hcArmed=true;const b=$('hcFlag');b.classList.add('armed');b.textContent='Send word to the author?';return}
+  send({t:'flagname',pid:hcPid});hcSent=true;
+  const b=$('hcFlag');b.disabled=true;b.classList.remove('armed');b.textContent='Word sent to the author';
+});
 
 // ---------------- passkey ceremonies (unchanged doors) ----------------
 async function createKey(pk){pk.challenge=d64(pk.challenge);pk.user.id=d64(pk.user.id);const c=await navigator.credentials.create({publicKey:pk});return{id:e64(c.rawId),attestationObject:e64(c.response.attestationObject),clientDataJSON:e64(c.response.clientDataJSON)}}
@@ -505,7 +589,7 @@ $('ent').onclick=async()=>{if(!beginCeremony($('ent')))return;$('err').textConte
 function connect(ticket){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?ticket='+encodeURIComponent(ticket));
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
-    if(m.t==='w'){myId=m.id;grid=m.map;MW=m.mw||64;MH=m.mh||64;PL=m.pl||[];OBJL=m.obj||[];buildObjSolids();TW=m.tw||[];RG=m.rg||[];SEEN=new Map();for(const[tid,b64]of Object.entries(m.sn||{}))SEEN.set(+tid,b64ToBytes(b64));buildPermLit();if(m.rt)try{sessionStorage.setItem('bfwResume',m.rt)}catch(e){} $('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
+    if(m.t==='w'){inWorld=true;myId=m.id;grid=m.map;MW=m.mw||64;MH=m.mh||64;PL=m.pl||[];OBJL=m.obj||[];buildObjSolids();TW=m.tw||[];RG=m.rg||[];SEEN=new Map();for(const[tid,b64]of Object.entries(m.sn||{}))SEEN.set(+tid,b64ToBytes(b64));buildPermLit();if(m.rt)try{sessionStorage.setItem('bfwResume',m.rt)}catch(e){} $('gate').hidden=true;$('game').hidden=false;resize();buildSprites();buildMinimap();if(!localStorage.getItem('bfwSeen'))$('start').style.display='flex'}
     else if(m.t==='map'){grid=m.map;if(m.mw){MW=m.mw;MH=m.mh}if(m.pl)PL=m.pl;if(m.obj){OBJL=m.obj;buildObjSolids()}if(m.tw)TW=m.tw;if(m.rg)RG=m.rg;buildPermLit();buildSprites();buildMinimap()}
     else if(m.t==='obj'){OBJL=m.obj||[];buildObjSolids();buildMinimap()}
     else if(m.t==='s'){Sprev=S;SprevT=SpT;if(m.hs===undefined&&S)m.hs=S.hs;S=m;SpT=performance.now();if(m.lt)stampWin={x:m.lt[0],y:m.lt[1],w:m.lt[2],h:m.lt[3],b:b64ToBytes(m.lt[4])};onState()}
@@ -519,8 +603,15 @@ function connect(ticket){
     else if(m.t==='deleted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
     else if(m.t==='restarted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('menu').style.display='none';$('game').hidden=true;$('gate').hidden=false;enterRecreate()}
     else if(m.t==='pulse'){answerPulse(m)}
+    else if(m.t==='update'){showUpdate(false)}
   };
-  ws.onclose=()=>{note('You have left the Vale.')};
+  ws.onclose=()=>{
+    if(!inWorld){note('You have left the Vale.');return}
+    // Item 46: announced or not, a world that goes away under a
+    // hero is a renewal, not an ending — notice, wait, reset.
+    if(!UPDATING)showUpdate(true);
+    recover();
+  };
 }
 // The refresh bridge: this tab keeps the token the server handed
 // the session at entry, in session storage — it survives a
@@ -784,7 +875,7 @@ let srvVec={x:0,y:0}; // the vector the server was last told to walk
 function setInput(x,y){
   if(x===inputVec.x&&y===inputVec.y)return;
   inputVec={x,y};
-  if(x||y){moveTarget=null;closeDrawer()}
+  if(x||y){moveTarget=null;closeDrawer();closeHeroCard()}
   // the actual send happens in predict(), which owns all steering —
   // including telling the server to stop when a click-target is reached
 }
@@ -847,9 +938,15 @@ cv.addEventListener('pointerdown',e=>{
         joyId=e.pointerId;joyCenter={x:g.x,y:g.y};
         try{cv.setPointerCapture(e.pointerId)}catch{}
         joyMove(e);
+      }else{
+        const h=heroAt(e.clientX,e.clientY);
+        if(h)openHeroCard(h);else closeHeroCard();
       }
     }
   }else if(e.pointerType==='mouse'&&e.button===0){
+    const h=heroAt(e.clientX,e.clientY);
+    if(h){openHeroCard(h);return}
+    closeHeroCard();
     moveTarget=screenToWorld(e.clientX,e.clientY);
   }
 });
@@ -870,6 +967,7 @@ let hitTimer=null;
 $('btnHit').addEventListener('pointerdown',e=>{e.preventDefault();document.body.classList.add('touch');doStrike();clearInterval(hitTimer);hitTimer=setInterval(doStrike,360)});
 ['pointerup','pointerleave','pointercancel'].forEach(t=>$('btnHit').addEventListener(t,()=>clearInterval(hitTimer)));
 $('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();send({t:'act'});sndAct()});
+$('btnHeal').addEventListener('pointerdown',e=>{e.preventDefault();if(healItem)send({t:'eat',item:healItem})});
 function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.prompt[0]:'';if(['plant','wildplant','openplant','water','harvest','forage'].includes(k))Snd.pat()}
 function setSeed(s){seed=s;send({t:'seed',pt:s})} // keys 1–3: the seed in hand, for wild planting
 $('panelBtn').onclick=()=>$('drawer').classList.toggle('open');
@@ -947,12 +1045,30 @@ function plantSvg(c){
   else b='<ellipse cx="20" cy="15" rx="15" ry="5.5" fill="'+(c.wet?'#326f33':'#546e3f')+'"/><ellipse cx="20" cy="28" rx="15" ry="5.5" fill="'+(c.wet?'#326f33':'#546e3f')+'"/><circle cx="12" cy="15" r="2.6" fill="#c26525"/><circle cx="24" cy="13" r="2.6" fill="#c26525"/><circle cx="17" cy="28" r="2.6" fill="#c26525"/><circle cx="29" cy="29" r="2.6" fill="#c26525"/>'+(c.bright?'<circle cx="22" cy="21" r="2.4" fill="#d9a441"/>':'')+spk(6,6,2.8,0.9)+spk(34,20,2.6,1.9);
   return '<svg viewBox="0 0 40 40" aria-hidden="true">'+b+'<path d="M4 36 H36" stroke="#5a4630" stroke-width="2" stroke-linecap="round"/></svg>';
 }
+// Item 43 (Daniel, Jan 1, 2027): a square's drink, in plain
+// words — the depth of what is left, not a wet/dry coin flip.
+// Bands ride the deep-drink span the garden feed carries.
+function drinkTag(c){
+  const w=c.wleft||0,full=(gView&&gView.wspan)||24;
+  if(w<=0)return ' · dry — waiting';
+  if(w>=full*0.75)return ' · deep drink';
+  if(w>=full*0.3)return ' · has drink';
+  return ' · drink nearly spent';
+}
+function drinkWords(c){
+  const w=c.wleft||0;
+  if(w<=0)return ', and it is dry — it waits, patient.';
+  if(w>=20)return ', and it holds a deep drink — about a day of growing left.';
+  if(w>=10)return ', and it has drink — about half a day left.';
+  if(w>=2)return ', and its drink is thinning — a few hours left.';
+  return ', and its drink is nearly spent — under an hour left.';
+}
 function drawGarden(){
   if(!gView)return;
   const grid=$('gGrid');grid.innerHTML='';
   gView.cells.forEach((c,i)=>{
     const d=document.createElement('button');d.className='gsq'+(i===gSel?' sel':'')+(c&&c.wet?' wet':'')+(c&&c.elbow?' elbow':'')+(c&&c.bright?' bright':'');
-    if(c){d.innerHTML=plantSvg(c)+(c.wet?'<span class="wdot"></span>':'')+escHtml(GKIND[c.type]||c.type)+'<small>'+GSTAGE[c.stage]+(c.stage>=2&&c.produce?' · produce waiting':'')+(c.elbow?' · room to grow great':'')+(c.bright?' · brightened by flowers':'')+(c.wet?' · watered':' · dry — waiting')+'</small>'}
+    if(c){d.innerHTML=plantSvg(c)+(c.wet?'<span class="wdot"></span>':'')+escHtml(GKIND[c.type]||c.type)+'<small>'+GSTAGE[c.stage]+(c.stage>=2&&c.produce?' · produce waiting':'')+(c.elbow?' · room to grow great':'')+(c.bright?' · brightened by flowers':'')+drinkTag(c)+'</small>'}
     else d.innerHTML='<span style="color:#8a7a5c">open earth</span>';
     d.onclick=()=>{gSel=i;drawGarden()};
     grid.appendChild(d);
@@ -976,13 +1092,27 @@ function drawGarden(){
   }
   $('gWaterOne').disabled=!(gSel>=0&&sel);
   $('gWaterAll').disabled=false;
+  // Item 43: the water buttons carry the truth on their faces, so
+  // nobody waters blind. A deep drink REPLACES a square's drink —
+  // a square already holding one has nothing to gain, and its
+  // button says so (dimmed, still tappable: his garden, his call).
+  // The whole-garden drink only tops a square UP TO its span, so
+  // its button counts the squares that would actually drink.
+  if(sel){
+    const full=gView.wspan||24,w=sel.wleft||0;
+    $('gWaterOne').textContent=w>=full?'Water this square deeply — it holds a full drink':(w>=full/2?'Water this square deeply — it still has drink':'Water this square deeply');
+    $('gWaterOne').classList.toggle('full',w>=full/2);
+  }
+  { const wall=gView.wallspan||12,thirsty=gView.cells.filter(c=>c&&(c.wleft||0)<wall).length;
+    $('gWaterAll').textContent=thirsty?('Water the whole garden — '+thirsty+(thirsty===1?' square':' squares')+' will drink'):'Water the whole garden — every square has drink enough';
+    $('gWaterAll').classList.toggle('full',!thirsty); }
   $('gHarvest').disabled=!(gView.own&&sel&&sel.stage>=2);
   // Clearing (item 27): his own plot, a planted square — the
   // button's face states the cost, and the deed takes two taps.
   if(gClearArm!==gSel){gClearArm=-1;$('gClear').textContent='Clear this square — the seed is lost'}
   $('gClear').disabled=!(gView.own&&sel);
   $('gClear').style.display=gView.own?'':'none';
-  $('gMsg').textContent=gSel<0?'Tap a square of the garden.':(sel?('That square holds '+(GKIND[sel.type]||sel.type)+', '+GSTAGE[sel.stage]+(sel.wet?', and it has drink.':', and it is dry — it waits, patient.')+(sel.stage>=2?' Its produce is ready to gather.':'')):'That square is open earth.'+(gView.own?' What will you plant in it?':' Only its keeper may plant here.'));
+  $('gMsg').textContent=gSel<0?'Tap a square of the garden.':(sel?('That square holds '+(GKIND[sel.type]||sel.type)+', '+GSTAGE[sel.stage]+drinkWords(sel)+(sel.stage>=2?' Its produce is ready to gather.':'')):'That square is open earth.'+(gView.own?' What will you plant in it?':' Only its keeper may plant here.'));
 }
 // Item 34 (Daniel, Jan 1, 2027): a plot deed in flight spins its
 // control — and the square it acts on — until the Vale answers
@@ -1104,6 +1234,27 @@ function gearCompact(kind,idx,arrows){ // icon + name + ONE number line
     return w[5]?`+${eff} · range ${w[4]}${w[6]?(arrows==null?'':` · arrows ${arrows}`):' · stones free'}`:`+${eff} · reach ${w[4]}`}
   const a=ACAT[idx];return a?`prot ${gearEff(1,idx)}`:''}
 function iconFor(kind,idx){return iconURL(kind===0?(WCAT[idx]?WCAT[idx][1]:'blade'):('armor'+idx))}
+// Item 45 (Daniel, Jan 1, 2027): a Heal button above Strike,
+// shown only when it can help — the hero is hurt AND the pouch
+// holds healing produce. One tap eats through the same 'eat' the
+// pack uses, least valuable first (berries, then honeycomb, then
+// herb bundles — the smallest help spent before the greater),
+// and the button names what it will eat, with its heal, on its
+// face: no mystery taps. Full health or nothing healing aboard,
+// and the button is simply not there.
+const HEAL_ORDER=[['berries','Berries',4],['honeycomb','Honeycomb',8],['herbs','Herb bundle',12]];
+let healItem=null;
+function refreshHeal(){
+  const b=$('btnHeal');if(!b)return;
+  const me=S&&S.me,st=INV&&INV.stack;
+  let pick=null;
+  if(me&&st&&me.hp<me.max)for(const [item,label,heal] of HEAL_ORDER){if((st[item]||0)>0){pick=[item,label,heal];break}}
+  if(!pick){if(healItem!==null){healItem=null;b.style.display='none'}return}
+  if(healItem===pick[0]&&b.style.display!=='none')return; // unchanged — leave the button be
+  healItem=pick[0];
+  b.style.display='flex';
+  b.innerHTML='<img class="ic" alt="" src="'+iconURL(pick[0])+'">Eat '+pick[1]+' +'+pick[2];
+}
 function renderInv(){
   const box=$('invBox');if(!box||!INV)return;
   const st=INV.stack||{};
@@ -1138,6 +1289,7 @@ function renderInv(){
   box.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>send({t:'eat',item:b.dataset.eat}));
   if(S&&S.me&&S.me.hp<S.me.max){const eb=box.querySelector('.eatBtn');if(eb)Hints.fire('eat',eb)} // first hurt with food aboard: the Eat option carries the eye (item 32)
   box.querySelectorAll('[data-det]').forEach(s=>s.onclick=()=>{const d=$('det'+s.dataset.det);if(d)d.style.display=d.style.display==='none'?'block':'none'});
+  refreshHeal(); // the pouch changed — the Heal button above Strike re-reads it (item 45)
 }
 // ---------------- sound ----------------
 // Fully synthesized (Daniel, Dec 31, 2026): no audio files, no
@@ -1821,6 +1973,7 @@ const Hints=(()=>{
 let lastLv=0,lastGoods=-1;const msHp=new Map();
 function onState(){
   const me=S.me;if(!me)return;
+  refreshHeal(); // health moved — the Heal button above Strike re-reads it (item 45)
   if(lastLv&&me.lv>lastLv)Snd.chime();lastLv=me.lv;
   if(S.ms){const pot=me.wd>=0&&WCAT[me.wd]&&WCAT[me.wd][1]==='pot';
     for(const e of S.ms){const prev=msHp.get(e[0]);if(prev!==undefined&&e[4]<prev-0.001)Snd.thump(pot);msHp.set(e[0],e[4])}}
@@ -2258,6 +2411,12 @@ function drawPlant(pl,now){
   // wild rows ride their own list and carry a sixth field).
   // Paper now, like everything else: cut leaves, round canopies.
   const wet=!!(flags&1),great=!!(flags&2),bright=!!(flags&16);
+  // Item 43: a watered plant stands in visibly WATERED earth —
+  // a dark, damp patch of soil with a faint sheen at its base,
+  // beside a dry neighbour's pale dust, for as long as the drink
+  // lasts. In the world as in the garden sheet, nobody should
+  // have to guess which squares have been watered.
+  if(wet){pEll(cx,px+TILE*0.5,py+TILE*0.88,TILE*0.47,TILE*0.13,'#2a1e10');pEll(cx,px+TILE*0.4,py+TILE*0.855,TILE*0.19,TILE*0.045,'rgba(200,225,255,0.20)')}
   const wild=pl.length>5;
   const leaf=wet?'#429041':'#637c4d',leaf2=wet?'#46b042':'#799259';
   if(stage===0){

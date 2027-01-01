@@ -45,11 +45,17 @@ const heroes = JSON.parse(fs.readFileSync('/tmp/bfw-perf-heroes.json', 'utf8')).
   },
 }));
 
-const srv = spawn('node', ['server.js'], {
-  cwd: process.cwd(),
-  env: { ...process.env, PORT: String(PORT), DB_PATH: DB, RP_ID: 'localhost', ORIGIN: 'http://localhost', PULSE_INTERVAL_MS: String(PULSE_MS) },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
+// --external: drive a server someone else started (a profiling
+// run, say), identified by --srvpid for the /proc stats. The
+// driver then spawns nothing and kills nothing.
+const EXTERNAL = args.includes('--external');
+const srv = EXTERNAL
+  ? { pid: parseInt(arg('--srvpid', '0'), 10), stderr: { on() {} }, stdout: { on() {} }, on() {}, kill() {} }
+  : spawn('node', ['server.js'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: String(PORT), DB_PATH: DB, RP_ID: 'localhost', ORIGIN: 'http://localhost', PULSE_INTERVAL_MS: String(PULSE_MS) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 let srvErr = '';
 srv.stderr.on('data', (d) => { srvErr += d; if (srvErr.length > 20000) srvErr = srvErr.slice(-20000); });
 srv.stdout.on('data', () => {});

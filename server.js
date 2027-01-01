@@ -1197,6 +1197,9 @@ function createServer(overrides = {}) {
     origins: overrides.origins ?? ['http://localhost'],
     pulseIntervalMs: overrides.pulseIntervalMs ?? PULSE_INTERVAL_MS,
     pulseTimeoutMs: overrides.pulseTimeoutMs ?? PULSE_TIMEOUT_MS,
+    // Item 46 (Daniel, Jan 1, 2027): the graceful-update trigger's
+    // credential. Empty means the door does not exist at all.
+    updateToken: overrides.updateToken ?? '',
     pulseDangerMs: overrides.pulseDangerMs ?? PULSE_DANGER_MS,
     pulseRecheckMs: overrides.pulseRecheckMs ?? PULSE_RECHECK_MS,
     pulseDeferCapMs: overrides.pulseDeferCapMs ?? PULSE_DEFER_CAP_MS,
@@ -1792,6 +1795,9 @@ function createServer(overrides = {}) {
   const orchardTiles = [];
   const ripeAt = new Map();
   const forageNodes = [];
+  // Item 42, third fix: forage statics, rebuilt with the world —
+  // feed rows and spatial cells (see rebuildDerived).
+  let fgRows = [], forageCells = new Map(), fgCells = new Map();
   const forageReady = new Map();
   // Forage is personal (item 14): a bush gives its gather to EACH
   // hero once per regrow window. The rest is per hero, held in
@@ -1811,6 +1817,7 @@ function createServer(overrides = {}) {
     const t0 = Date.now();
     orchardTiles.length = 0;
     forageNodes.length = 0;
+    fgRows = []; forageCells = new Map(); fgCells = new Map();
     for (let y = 0; y < world.h; y++) for (let x = 0; x < world.w; x++) {
       const t = terrain.grid[y][x];
       if (t === 'o') {
@@ -1824,6 +1831,21 @@ function createServer(overrides = {}) {
         if (!forageReady.has(k)) forageReady.set(k, t0 + Math.random() * 20_000);
       }
     }
+    // Item 42, third fix (the profiler's verdict): forage nodes
+    // are static between rebuilds, so their state-feed rows and
+    // their spatial cells are built ONCE here. Before this, every
+    // tick rebuilt the whole world's forage rows from scratch,
+    // and forageNodeNear scanned every node in the world for
+    // every hero's prompt — at 300 heroes those two habits alone
+    // were a third of the server's whole CPU.
+    fgRows = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type)]);
+    forageNodes.forEach((n, i) => {
+      const k = Math.floor(n.x / 24) + ',' + Math.floor(n.y / 24);
+      let a = forageCells.get(k); if (!a) forageCells.set(k, a = []);
+      a.push(n);
+      let b = fgCells.get(k); if (!b) fgCells.set(k, b = []);
+      b.push(fgRows[i]);
+    });
   }
   rebuildDerived();
 
@@ -1888,10 +1910,15 @@ function createServer(overrides = {}) {
   // moveMonsterAxis), never bite or chase across its border
   // (tickMonsters), and a hero standing on it is in no danger the
   // pulse need respect (inDanger).
-  let townGround = new Set(); // "x,y" tiles no hostile may occupy
+  let townGround = new Set(); // tile keys (y * 8192 + x) no hostile may occupy
   function rebuildTownGround() {
     townGround = new Set();
-    const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) townGround.add(x + ',' + y); };
+    // Integer keys, not "x,y" strings (item 42): isTownGround is
+    // called hundreds of thousands of times a second under load,
+    // and a numeric Set key hashes far cheaper. The stride leaves
+    // room for worlds up to 8192 tiles wide — a thousand heroes'
+    // worth of country and more.
+    const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) townGround.add(y * 8192 + x); };
     for (const t of world.towns) {
       if (t.tw > t.w) {
         // A belted town: its canvas is its town ground.
@@ -1915,7 +1942,7 @@ function createServer(overrides = {}) {
     }
   }
   rebuildTownGround();
-  const isTownGround = (x, y) => townGround.has(x + ',' + y);
+  const isTownGround = (x, y) => townGround.has(y * 8192 + x);
   // Does a circle at (x, y) with radius r touch town ground? The
   // same circle-against-tiles geometry canStand uses, so the bar
   // and the collision agree about where a body stands.
@@ -2134,12 +2161,19 @@ function createServer(overrides = {}) {
   }
 
   // The nearest ready forage source within its gather range, if any.
+  // Gather ranges are a couple of tiles, so the hero's own spatial
+  // cell and its neighbours hold every candidate (item 42).
   function forageNodeNear(p, now) {
     let best = null, bd = Infinity;
-    for (const n of forageNodes) {
-      if (!forageReadyFor(p, n.x, n.y, now)) continue;
-      const d = distToTile(p, n.x, n.y);
-      if (d <= FORAGE[n.type].range && d < bd) { bd = d; best = n; }
+    const cx = Math.floor(p.x / 24), cy = Math.floor(p.y / 24);
+    for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) {
+      const cell = forageCells.get(gx + ',' + gy);
+      if (!cell) continue;
+      for (const n of cell) {
+        if (!forageReadyFor(p, n.x, n.y, now)) continue;
+        const d = distToTile(p, n.x, n.y);
+        if (d <= FORAGE[n.type].range && d < bd) { bd = d; best = n; }
+      }
     }
     return best;
   }
@@ -2736,6 +2770,51 @@ function createServer(overrides = {}) {
   const publicDir = path.join(__dirname, 'public');
 
   const cleanName = (v) => String(v ?? '').replace(/[<>&"']/g, '').trim().slice(0, 24);
+
+  // Item 47 (Daniel, Jan 1, 2027): the name fence. A hero's name
+  // is the game's ONLY free text, so it is kept clean at the gate:
+  // profanity, slurs, and blasphemy are refused with kind words,
+  // never an error code. The matching is wise to leetspeak and
+  // spacing tricks (the name is folded — leet letters unbent,
+  // "ph" read as "f", camel humps and digit runs split into
+  // words, spaces squeezed out for a second look) but it judges
+  // WHOLE WORDS only, so an innocent name that merely contains a
+  // hard string inside a longer word — Cassandra, Dickens,
+  // Scunthorpe, Godfrey — passes untouched. What slips past the
+  // fence is the flag's business: any hero can flag a name for
+  // the author, who alone can rename (see /author).
+  const NAME_LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i', '|': 'l' };
+  const NAME_BANNED = new Set([
+    'fuck', 'fucking', 'fucker', 'motherfucker', 'shit', 'shitty', 'bitch', 'bitches',
+    'bastard', 'asshole', 'assholes', 'dick', 'cock', 'pussy', 'whore', 'slut', 'cunt',
+    'goddamn', 'goddam', 'nigger', 'nigga', 'faggot', 'fag', 'retard', 'retarded',
+    'tranny', 'kike', 'spic', 'wetback', 'chink', 'gook', 'beaner', 'coon', 'dyke',
+    'nazi', 'hitler', 'porn',
+  ]);
+  // Borne by no hero: names kept in reverence, judged on the
+  // whole name alone, so Godfrey and Christian pass freely.
+  const NAME_RESERVED = new Set(['god', 'jesus', 'christ', 'jesuschrist', 'yahweh', 'jehovah', 'satan', 'lucifer', 'devil']);
+  const nameWords = (raw) => String(raw || '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Za-z])([0-9])/g, '$1 $2').replace(/([0-9])([A-Za-z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[0134578@!|]/g, (c) => NAME_LEET[c])
+    .replace(/ph/g, 'f').replace(/v/g, 'u')
+    .split(/[^a-z]+/).filter(Boolean);
+  function nameProblem(raw) {
+    const words = nameWords(raw);
+    const squeezed = words.join('');
+    if (NAME_RESERVED.has(squeezed)) {
+      return 'That name is kept in reverence in the Vale, and no hero bears it. Choose another name, and the gate will open.';
+    }
+    for (const w of words) if (NAME_BANNED.has(w)) {
+      return 'That name can’t be borne in the Vale — names here are kept clean and kind. Choose another, and the gate will open.';
+    }
+    if (NAME_BANNED.has(squeezed)) {
+      return 'That name can’t be borne in the Vale — names here are kept clean and kind. Choose another, and the gate will open.';
+    }
+    return null;
+  }
   const cleanText = (v) => String(v ?? '').replace(/[<>&"']/g, '').replace(/\s+/g, ' ').trim();
   const URL_RE = /(https?:|www\.|\.com\b|\.net\b|\.org\b|\.io\b|\.co\b|\.dev\b|\.app\b)/i;
 
@@ -2822,6 +2901,27 @@ function createServer(overrides = {}) {
   });
 
   app.get('/healthz', (req, res) => res.json({ ok: true }));
+
+  // Item 46 (Daniel, Jan 1, 2027): the graceful-update trigger.
+  // The deploy calls this from INSIDE the droplet (docker exec,
+  // loopback) before it recreates the container: the world
+  // freezes, every hero is told the Vale is being renewed, pulse
+  // deadlines stretch so nobody is punished for the pause, and
+  // when the new server answers, the clients reset themselves
+  // onto it. The door is credentialed from the environment like
+  // every other secret, answers 404 to everyone else (including
+  // when no credential is configured at all), and is never linked
+  // or mentioned anywhere a player can reach.
+  app.post('/internal/update', (req, res) => {
+    const want = cfg.updateToken || '';
+    const got = String(req.headers['x-update-token'] || '');
+    if (!want || got.length !== want.length
+      || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) {
+      return res.status(404).json({ error: 'not found' });
+    }
+    beginUpdate();
+    return res.json({ ok: true, updating: true });
+  });
   app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/author', (req, res) => res.sendFile(path.join(publicDir, 'author.html')));
   app.get('/privacy', (req, res) => res.sendFile(path.join(publicDir, 'privacy.html')));
@@ -2838,6 +2938,8 @@ function createServer(overrides = {}) {
     const contact = cleanText(req.body?.contact).slice(0, 120).toLowerCase();
     const text = cleanText(req.body?.text);
     if (!name) return res.status(400).json({ error: 'Give the name the notice should carry.' });
+    const adNp = nameProblem(name);
+    if (adNp) return res.status(400).json({ error: adNp });
     if (!contact || !contact.includes('@')) return res.status(400).json({ error: 'An email address is needed — the payment link has to reach you.' });
     if (!text || text.length > 140) return res.status(400).json({ error: 'Notices run from a word to 140 characters.' });
     if (URL_RE.test(text)) return res.status(400).json({ error: 'Notices are words only — no links, ever.' });
@@ -2884,6 +2986,8 @@ function createServer(overrides = {}) {
     const clsIn = req.body?.cls ?? req.body?.class;
     const cls = CLASS_NAMES.includes(clsIn) ? clsIn : null;
     if (!name) return res.status(400).json({ error: 'A name is required.' });
+    const np = nameProblem(name);
+    if (np) return res.status(400).json({ error: np });
     if (!cls) return res.status(400).json({ error: 'Choose a class.' });
     let color = Number(req.body?.color);
     if (!Number.isFinite(color)) { // derive a hue from the name when none is picked
@@ -2988,6 +3092,8 @@ function createServer(overrides = {}) {
     const clsIn = req.body?.cls ?? req.body?.class;
     const cls = CLASS_NAMES.includes(clsIn) ? clsIn : null;
     if (!name) return res.status(400).json({ error: 'A name is required.' });
+    const np = nameProblem(name);
+    if (np) return res.status(400).json({ error: np });
     if (!cls) return res.status(400).json({ error: 'Choose a class.' });
     let color = Number(req.body?.color);
     if (!Number.isFinite(color)) {
@@ -3086,6 +3192,27 @@ function createServer(overrides = {}) {
     if (!pl) return res.status(404).json({ error: 'No such planting.' });
     store.removePlanting(pl.id);
     res.json({ ok: true, id: pl.id });
+  });
+
+  // Item 47: flagged names wait here, and the author's rename is
+  // the remedy — the new name passes the same fence, the hero
+  // plays on under it (a live hero's name changes where they
+  // stand), and the flags resolve.
+  app.get('/author/api/nameflags', requireAuthor, (req, res) => {
+    res.json({ flags: store.openNameFlags() });
+  });
+  app.post('/author/api/rename', requireAuthor, (req, res) => {
+    const pid = Number(req.body?.playerId);
+    const name = cleanName(req.body?.name);
+    if (!pid || !name) return res.status(400).json({ error: 'A hero and a fitting name are both needed.' });
+    const np = nameProblem(name);
+    if (np) return res.status(400).json({ error: np });
+    if (!store.getPlayer(pid)) return res.status(404).json({ error: 'No such hero.' });
+    store.renamePlayer(pid, name);
+    store.resolveNameFlags(pid, 'Renamed to ' + name, Date.now());
+    const live = players.get(pid);
+    if (live) live.name = name;
+    res.json({ ok: true, playerId: pid, name });
   });
 
   // The pipeline, driven by the author's hand: approve (which asks
@@ -3313,6 +3440,11 @@ function createServer(overrides = {}) {
     let msg;
     try { msg = JSON.parse(String(data)); } catch { return; }
     const now = Date.now();
+    // Item 46: while the world is held for renewal, only a pulse
+    // answer is heard. Every other word — a step, a swing, a deed —
+    // waits for the new world, so nothing is taken mid-freeze and
+    // nothing is lost mid-swing.
+    if (updating && msg.t !== 'pulse') return;
     if (msg.t === 'mv') {
       // An input vector: analog from a joystick, digital from keys.
       // The server clamps its magnitude and integrates it each tick;
@@ -3379,6 +3511,17 @@ function createServer(overrides = {}) {
       deleteHero(p);
     } else if (msg.t === 'restart') {
       restartHero(p);
+    } else if (msg.t === 'flagname') {
+      // Item 47: a name flagged for the author. The flag is all
+      // that happens — no mark on the hero, no word to them; the
+      // author judges, and the author's rename is the remedy.
+      const target = store.getPlayer(Number(msg.pid));
+      if (!target || target.id === p.id) return;
+      if (store.addNameFlag(target.id, p.id, Date.now())) {
+        sendNote(p, 'Word sent. The author will weigh that name.');
+      } else {
+        sendNote(p, 'You have already sent word about that name.');
+      }
     } else if (msg.t === 'pulse') {
       answerPulse(p, msg);
     }
@@ -3961,6 +4104,10 @@ function createServer(overrides = {}) {
       cells.push({
         type: pl.type, stage,
         wet: (pl.water_until || 0) > now ? 1 : 0,
+        // Item 43 (Daniel, Jan 1, 2027): how much drink is LEFT,
+        // in hours — the sheet shows the depth of the drink, not
+        // just a wet/dry coin flip, so nobody waters blind.
+        wleft: Math.max(0, Math.round(((pl.water_until || 0) - now) / 360000) / 10),
         elbow: ord.great ? 1 : 0, bright: ord.bright ? 1 : 0,
         produce: stage >= 2 && now - (pl.last_yield_at || 0) >= cfg.produceMs ? 1 : 0,
       });
@@ -3978,6 +4125,12 @@ function createServer(overrides = {}) {
         // (item 23, Daniel, Jan 1, 2027). Berries ride too: they
         // are plantable since item 31 (a berry grows a berry row).
         seeds: { ...store.seedsOf(p.id), berries: store.stackCount(p.id, 'berries') },
+        // The two drinks, in hours, so the sheet can say honestly
+        // what a watering would add (item 43): a deep drink by
+        // hand REPLACES the square's drink with this span; the
+        // whole-garden drink only ever tops a square UP TO this
+        // span, never past it.
+        wspan: Math.round(cfg.waterSpanMs / 3600000), wallspan: Math.round(cfg.waterAllSpanMs / 3600000),
       }));
     }
   }
@@ -4488,6 +4641,30 @@ function createServer(overrides = {}) {
     p.ws.send(JSON.stringify({ t: 'pulse', pid: p.id, challenge: b64uEncode(challenge) }));
   }
 
+  // Item 46 (Daniel, Jan 1, 2027): the world holds its breath for
+  // a renewal. The freeze is a state, not a stop: the tick keeps
+  // flowing state (under the notice) but no simulation runs, no
+  // message but a pulse answer is heard, every outstanding pulse
+  // deadline and every resume bridge stretches by the grace, and
+  // every hero's place is written down — so when the deploy
+  // replaces this process and the clients reset themselves onto
+  // the new one, each hero lands exactly where they stood, owing
+  // no proof for the minutes the world was held. The freeze ends
+  // with this process; the new world starts unfrozen.
+  let updating = false;
+  function beginUpdate() {
+    if (updating) return;
+    updating = true;
+    const GRACE_MS = 300_000;
+    for (const rec of pulses.values()) rec.deadline += GRACE_MS;
+    for (const p of players.values()) {
+      p.nextPulseAt += GRACE_MS;
+      try { store.touchResume(p.id, p.nextPulseAt, resumeExpiry(p.nextPulseAt)); } catch { /* no bridge to stretch */ }
+      savePos(p);
+      if (p.ws.readyState === 1) { try { p.ws.send(JSON.stringify({ t: 'update' })); } catch { /* already gone */ } }
+    }
+  }
+
   // Danger, judged only from the server's own simulation — never
   // from anything the client says: a blow dealt or taken within the
   // danger window, or a living monster close enough to be hunting
@@ -4770,7 +4947,7 @@ function createServer(overrides = {}) {
     ]);
     monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100), m.alpha || '', m.variant || 0]); });
     for (const pr of projectiles) pj.push([r2(pr.x), r2(pr.y), pr.kind]);
-    const fg = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type), (forageReady.get(n.x + ',' + n.y) ?? 0) <= now ? 1 : 0]);
+    const fg = fgRows; // static rows, built in rebuildDerived (item 42) — readiness is reckoned per viewer at send time
     return {
       t: 's', ps, ms, pj, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
       st: gate.stones || [0, 0], hs, wp: wild,
@@ -4790,24 +4967,64 @@ function createServer(overrides = {}) {
         if (p) { players.delete(pid); try { p.ws.close(); } catch { /* gone */ } }
       }
     }
-    tickMonsters(now);
-    tickProjectiles(now);
-    tickGate(now);
-    tickOrchard(now);
-    tickPlayers(now);
+    // Item 46: while the world is held for renewal, nothing in it
+    // moves, bites, ripens, or walks — the state still flows so
+    // every hero sees the frozen world under the notice, and the
+    // moment the new server starts, play simply resumes there.
+    if (!updating) {
+      tickMonsters(now);
+      tickProjectiles(now);
+      tickGate(now);
+      tickOrchard(now);
+      tickPlayers(now);
+    }
     const base = buildState(now);
     // Area of interest: each player receives only the folk, monsters,
     // and forage within ~24 tiles of where they stand. The world's
     // shared facts — standings, homesteads, the village work, the
     // orchard's ripening — still flow to everyone, whole.
     const AOI_R2 = 24 * 24;
+    // Item 42, second fix: the near() filter used to walk EVERY
+    // entity in the world for EVERY viewer — at 150 heroes the
+    // loop pegged a core doing ~15,000 distance checks per viewer
+    // per tick, and the delivered state rate fell with it. The
+    // entities are bucketed once per tick into AOI-sized cells;
+    // a viewer now scans only their own cell and its eight
+    // neighbours (a 72×72 field always covers the 24-tile circle),
+    // then the same honest distance check decides. Nothing about
+    // WHAT a viewer may see changes — only how fast it is found.
+    const CELL = 24;
+    const bucketize = (arr, xi, yi, off) => {
+      const map = new Map();
+      for (const e of arr) {
+        const k = Math.floor((e[xi] + off) / CELL) + ',' + Math.floor((e[yi] + off) / CELL);
+        let a = map.get(k);
+        if (!a) map.set(k, a = []);
+        a.push(e);
+      }
+      return map;
+    };
+    const bkPs = bucketize(base.ps, 3, 4, 0);
+    const bkMs = bucketize(base.ms, 2, 3, 0);
+    const bkPj = bucketize(base.pj, 0, 1, 0);
+    const bkFg = fgCells; // forage cells are static between rebuilds (item 42)
+    const bkWp = bucketize(base.wp, 0, 1, 0.5);
     for (const p of players.values()) {
       if (p.ws.readyState !== 1) continue;
       const act = currentAction(p, now);
-      const near = (arr, xi, yi, off) => arr.filter((e) => {
-        const dx = e[xi] + off - p.x, dy = e[yi] + off - p.y;
-        return dx * dx + dy * dy <= AOI_R2;
-      });
+      const near = (map, xi, yi, off) => {
+        const cx = Math.floor(p.x / CELL), cy = Math.floor(p.y / CELL);
+        const out = [];
+        for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) {
+          const a = map.get(gx + ',' + gy);
+          if (!a) continue;
+          for (const e of a) {
+            const dx = e[xi] + off - p.x, dy = e[yi] + off - p.y;
+            if (dx * dx + dy * dy <= AOI_R2) out.push(e);
+          }
+        }
+        return out;
+      };
       // The fog, honestly enforced: nothing is sent that stands in
       // the viewer's own darkness. What you can't see isn't whispered
       // — a hero is visible wherever their own light falls, a monster
@@ -4834,17 +5051,17 @@ function createServer(overrides = {}) {
       }
       const out = {
         ...base,
-        ps: near(base.ps, 3, 4, 0).filter((e) => litE(e[3], e[4])),
-        ms: near(base.ms, 2, 3, 0).filter((e) => litE(e[2], e[3])),
-        pj: near(base.pj, 0, 1, 0).filter((e) => litE(e[0], e[1])),
-        fg: near(base.fg, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
+        ps: near(bkPs, 3, 4, 0).filter((e) => litE(e[3], e[4])),
+        ms: near(bkMs, 2, 3, 0).filter((e) => litE(e[2], e[3])),
+        pj: near(bkPj, 0, 1, 0).filter((e) => litE(e[0], e[1])),
+        fg: near(bkFg, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
           .map((e) => [e[0], e[1], e[2], forageReadyFor(p, e[0], e[1], now) ? 1 : 0]), // readiness is personal now — reckoned per viewer
         or: base.or.filter((e) => isLitAt(e[0], e[1], now)),
         // Wild plantings are world things, seen like forage: only
         // nearby, and only where the viewer's light reaches. The
         // planter column is spent here — it becomes the "mine" flag
         // (8) and the "holding light" flag (4), and never rides on.
-        wp: near(base.wp, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
+        wp: near(bkWp, 0, 1, 0.5).filter((e) => isLitAt(e[0], e[1], now))
           .map((e) => [e[0], e[1], e[2], e[3], e[4] | (e[4] & 1 ? 4 : 0) | (e[5] === p.id ? 8 : 0)]),
         me: {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
@@ -4886,6 +5103,7 @@ function createServer(overrides = {}) {
   // asks the moment they are safe — unless the wait has already run
   // past the deferral cap, when the asking happens anyway.
   const pulseTimer = setInterval(() => {
+    if (updating) return; // item 46: no new proofs are asked while the world is held
     const now = Date.now();
     for (const p of players.values()) {
       if (p.ws.readyState !== 1 || pulses.has(p.id)) continue;
@@ -4940,6 +5158,7 @@ if (require.main === module) {
     rpId: process.env.RP_ID || 'localhost',
     origins: (process.env.ORIGIN || `http://localhost:${port},http://127.0.0.1:${port}`).split(',').map((s) => s.trim()).filter(Boolean),
     pulseIntervalMs: Number(process.env.PULSE_INTERVAL_MS || PULSE_INTERVAL_MS),
+    updateToken: process.env.UPDATE_TOKEN || '',
     pulseTimeoutMs: Number(process.env.PULSE_TIMEOUT_MS || PULSE_TIMEOUT_MS),
     resumeGraceMs: Number(process.env.RESUME_GRACE_MS || RESUME_GRACE_MS),
     growMs: Number(process.env.GROW_MS || 30 * 3600_000),
