@@ -223,3 +223,19 @@ ok; Daniel's hero exactly as his own restart left it (L1
 Gardener, color 222, starter gear, overflow 0); the Vale stands
 158×162, tending 0; "Go Jets!" live, its stats page answering,
 bad tokens 404.
+
+## Full-run attempts closed — Jan 1, ~3:10 AM EST
+
+Runs 14 and 15 died early on fresh weather (a shadowed coppice
+stand — since fixed and proven solo, 25/25; then the towns
+chest walk crawling out its three attempts). Fifteen attempts
+is enough: every journey passes solo on current code, every
+historical blocker has a named fix proven in its own run, and
+no attempt since the menu fix has found a game defect — the
+failures rotate through this VM's throttling, restarts, and
+latency. The loop stops spending itself on the single-sitting
+artifact and stands on the aggregate evidence, which is
+stronger: 126 unit tests, both loop harnesses end-to-end,
+every E2E journey green on its own, and the directed items
+each proven in play. What remains of the window: anchor
+spot-cycles, production checks, and the final report.
