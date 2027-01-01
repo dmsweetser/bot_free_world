@@ -1,0 +1,181 @@
+<!doctype html>
+<!-- Item 49 share card (Daniel, Jan 1, 2027): the picture is his —
+     cut-out style, an angry-face Gardener hitting a troll with
+     the Iron Pot, mid-conk. Rendered to public/share-card.png at
+     1200x630 by screenshot; regenerate with scripts/render-share-card.mjs.
+     No bot line here: the invitation is about the place and the fun. -->
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+</style>
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#131f16"/>
+      <stop offset="0.55" stop-color="#1d2f1e"/>
+      <stop offset="1" stop-color="#2a4429"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd97a" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffd97a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f5eeda"/>
+      <stop offset="0.8" stop-color="#e8dfc2"/>
+      <stop offset="1" stop-color="#e8dfc2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- the dusk -->
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <circle cx="1052" cy="96" r="64" fill="url(#moon)"/>
+  <g fill="#f3e9c8">
+    <path d="M120 70 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
+    <path d="M300 44 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+    <path d="M880 150 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+    <path d="M640 60 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+    <circle cx="210" cy="130" r="2.4"/><circle cx="470" cy="90" r="2"/><circle cx="760" cy="120" r="2.2"/>
+    <circle cx="60" cy="180" r="2"/><circle cx="960" cy="220" r="2"/>
+  </g>
+
+  <!-- far hills and paper trees -->
+  <path d="M0 470 Q 240 400 520 452 T 1200 438 V630 H0 Z" fill="#22371f"/>
+  <g>
+    <rect x="86" y="392" width="10" height="42" fill="#4a3826"/>
+    <circle cx="91" cy="368" r="40" fill="#2c5230"/><circle cx="66" cy="384" r="26" fill="#38663a"/><circle cx="116" cy="384" r="26" fill="#38663a"/>
+    <rect x="1086" y="380" width="11" height="46" fill="#4a3826"/>
+    <circle cx="1092" cy="352" r="44" fill="#2c5230"/><circle cx="1064" cy="370" r="28" fill="#38663a"/><circle cx="1120" cy="370" r="28" fill="#38663a"/>
+    <rect x="986" y="412" width="8" height="32" fill="#4a3826"/>
+    <circle cx="990" cy="392" r="30" fill="#2c5230"/><circle cx="968" cy="404" r="20" fill="#38663a"/>
+  </g>
+
+  <!-- the ground -->
+  <path d="M0 500 Q 400 472 800 492 T 1200 486 V630 H0 Z" fill="#31482a"/>
+  <path d="M0 540 Q 420 516 860 534 T 1200 528 V630 H0 Z" fill="#3a5631"/>
+
+  <!-- a lantern on a post, holding its little light -->
+  <g>
+    <circle cx="150" cy="428" r="58" fill="url(#lamp)"/>
+    <rect x="146" y="428" width="7" height="66" fill="#33270f"/>
+    <rect x="136" y="404" width="27" height="30" rx="4" fill="#57431c"/>
+    <rect x="141" y="409" width="17" height="20" rx="3" fill="#ffd97a"/>
+    <path d="M132 404 L149 388 L167 404 Z" fill="#33270f"/>
+  </g>
+
+  <!-- blueberry bushes with blue fruit, left -->
+  <g>
+    <ellipse cx="238" cy="520" rx="52" ry="17" fill="#2e6b3a"/>
+    <ellipse cx="238" cy="500" rx="44" ry="15" fill="#356b2f"/>
+    <circle cx="216" cy="498" r="6" fill="#3a5f9e"/><circle cx="248" cy="492" r="6" fill="#5277b3"/>
+    <circle cx="262" cy="504" r="6" fill="#2f4a7d"/><circle cx="228" cy="512" r="6" fill="#46689f"/>
+    <ellipse cx="330" cy="540" rx="40" ry="13" fill="#2e6b3a"/>
+    <circle cx="318" cy="534" r="5" fill="#5277b3"/><circle cx="342" cy="530" r="5" fill="#3a5f9e"/>
+  </g>
+
+  <!-- THE TROLL, right — big, hunched, and about to be sorry -->
+  <g transform="rotate(4 880 380)">
+    <!-- legs and great feet -->
+    <path d="M838 470 L828 540 L876 540 L872 470 Z" fill="#5d6b52"/>
+    <path d="M936 470 L946 540 L998 540 L990 470 Z" fill="#5d6b52"/>
+    <ellipse cx="838" cy="546" rx="34" ry="10" fill="#77855f"/>
+    <ellipse cx="986" cy="546" rx="34" ry="10" fill="#77855f"/>
+    <!-- the great belly body -->
+    <path d="M806 300 Q796 440 830 486 Q912 512 994 486 Q1028 440 1018 300 Q1006 232 912 228 Q818 232 806 300 Z" fill="#77855f"/>
+    <ellipse cx="912" cy="420" rx="62" ry="52" fill="#8b9a70"/>
+    <!-- loincloth -->
+    <path d="M836 452 L988 452 L978 500 L846 500 Z" fill="#6d4c2f"/>
+    <path d="M858 452 L866 500 M912 452 L912 504 M966 452 L958 500" stroke="#573d24" stroke-width="5"/>
+    <!-- far arm, dangling -->
+    <path d="M812 320 Q766 380 776 446 Q780 470 800 466 Q818 462 814 436 Q806 386 828 344 Z" fill="#6d7d54"/>
+    <circle cx="796" cy="462" r="17" fill="#77855f"/>
+    <!-- near arm, flung up by the conk -->
+    <path d="M1006 316 Q1064 268 1058 214 Q1056 192 1038 196 Q1018 200 1022 228 Q1026 268 986 296 Z" fill="#6d7d54"/>
+    <circle cx="1044" cy="200" r="16" fill="#77855f"/>
+    <!-- the head: long jaw, heavy brow, dizzy eyes -->
+    <g transform="rotate(-7 912 210)">
+      <path d="M836 168 Q830 250 862 276 Q912 296 962 276 Q994 250 988 168 Q984 116 912 112 Q840 116 836 168 Z" fill="#7f9066"/>
+      <path d="M856 262 Q912 282 968 262 L962 292 Q912 306 862 292 Z" fill="#71835a"/>
+      <!-- tusks -->
+      <path d="M872 288 L880 268 L890 288 Z" fill="#e8e4cf"/>
+      <path d="M934 288 L942 268 L952 288 Z" fill="#e8e4cf"/>
+      <!-- the heavy brow -->
+      <path d="M842 176 Q912 156 982 176 L978 196 Q912 178 846 196 Z" fill="#5d6b52"/>
+      <!-- dizzy spiral eyes -->
+      <g stroke="#2c2119" stroke-width="4.5" fill="none" stroke-linecap="round">
+        <path d="M868 218 a10 10 0 1 1 10 10 a7 7 0 1 0 7 -7 a4 4 0 1 1 4 4"/>
+        <path d="M934 218 a10 10 0 1 1 10 10 a7 7 0 1 0 7 -7 a4 4 0 1 1 4 4"/>
+      </g>
+      <!-- wobbly mouth, tongue out -->
+      <path d="M876 258 Q912 248 948 260" stroke="#2c2119" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M936 262 q4 18 -4 24 q-10 2 -10 -12 q0 -10 6 -14z" fill="#c46a7d"/>
+      <!-- ears -->
+      <path d="M838 190 L806 176 L824 214 Z" fill="#71835a"/>
+      <path d="M986 190 L1018 176 L1000 214 Z" fill="#71835a"/>
+      <!-- a lumpy nose -->
+      <ellipse cx="912" cy="238" rx="13" ry="9" fill="#71835a"/>
+    </g>
+  </g>
+
+  <!-- THE GARDENER, left of the troll, mid-waddle, mid-swing -->
+  <g transform="rotate(-6 560 420)">
+    <!-- feet mid-waddle -->
+    <ellipse cx="528" cy="556" rx="20" ry="7" fill="#33270f"/>
+    <ellipse cx="592" cy="550" rx="20" ry="7" fill="#33270f"/>
+    <!-- cloak body, gardener green -->
+    <path d="M526 358 Q560 340 594 358 L612 548 Q560 568 508 548 Z" fill="#4a7a3d"/>
+    <path d="M526 358 Q560 340 594 358 L612 548 Q560 568 508 548 Z" fill="none" stroke="#0d1409" stroke-width="3"/>
+    <path d="M536 470 L584 470 L588 500 L532 500 Z" fill="#8a6d2f"/>
+    <!-- back arm -->
+    <path d="M530 404 Q494 442 500 478" stroke="#3c6633" stroke-width="17" fill="none" stroke-linecap="round"/>
+    <circle cx="501" cy="482" r="10" fill="#e8c39a"/>
+    <!-- head -->
+    <circle cx="560" cy="316" r="40" fill="#e8c39a"/>
+    <circle cx="560" cy="316" r="40" fill="none" stroke="#0d1409" stroke-width="3"/>
+    <!-- the gardener's hat -->
+    <path d="M512 300 Q560 268 608 300 L614 308 Q560 292 506 308 Z" fill="#c9a44a"/>
+    <path d="M530 292 Q560 262 590 292 Q560 280 530 292 Z" fill="#b8933d"/>
+    <!-- THE FIGHTING FACE: brows down, eyes hard, teeth gritted -->
+    <path d="M534 310 L552 318 M586 310 L568 318" stroke="#2c2119" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="546" cy="326" r="4.4" fill="#2c2119"/>
+    <circle cx="574" cy="326" r="4.4" fill="#2c2119"/>
+    <path d="M542 344 L578 344" stroke="#2c2119" stroke-width="5" stroke-linecap="round"/>
+    <path d="M548 340 L548 348 M560 340 L560 348 M572 340 L572 348" stroke="#2c2119" stroke-width="2.6"/>
+    <circle cx="532" cy="336" r="5" fill="#e09a7a" opacity="0.7"/>
+    <circle cx="588" cy="336" r="5" fill="#e09a7a" opacity="0.7"/>
+    <!-- the swinging arm, up and over -->
+    <path d="M592 400 Q656 362 684 306" stroke="#3c6633" stroke-width="17" fill="none" stroke-linecap="round"/>
+    <circle cx="688" cy="302" r="11" fill="#e8c39a"/>
+  </g>
+
+  <!-- THE IRON POT, at the top of the swing, meeting the troll's head -->
+  <g transform="translate(-14 10) rotate(24 726 268)">
+    <path d="M692 252 L760 252 L752 300 Q726 312 700 300 Z" fill="#3a3f45"/>
+    <path d="M692 252 L760 252 L752 300 Q726 312 700 300 Z" fill="none" stroke="#0d1409" stroke-width="3"/>
+    <rect x="688" y="242" width="76" height="12" rx="5" fill="#4a5058"/>
+    <path d="M700 242 Q726 218 752 242" stroke="#2c3034" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <circle cx="726" cy="222" r="6" fill="#2c3034"/>
+    <ellipse cx="712" cy="272" rx="7" ry="16" fill="#596068" opacity="0.8"/>
+  </g>
+  <!-- swing arcs -->
+  <path d="M636 236 Q690 190 748 196" stroke="#f3e9c8" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.75"/>
+  <path d="M622 262 Q676 224 724 224" stroke="#f3e9c8" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.5"/>
+  <!-- THE CONK: starburst where pot meets troll -->
+  <g transform="translate(792 218)">
+    <path d="M0 -44 L8 -14 L38 -26 L16 -4 L44 6 L14 10 L26 38 L4 18 L-4 46 L-10 16 L-40 26 L-18 2 L-46 -8 L-14 -10 L-26 -38 L-4 -16 Z" fill="#ffd94a" stroke="#0d1409" stroke-width="3" stroke-linejoin="round"/>
+    <circle r="9" fill="#fff3b9"/>
+  </g>
+  <g fill="#ffd94a">
+    <path d="M742 148 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/>
+    <path d="M838 128 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/>
+    <path d="M700 176 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"/>
+  </g>
+  <text x="796" y="182" font-family="Georgia, serif" font-weight="bold" font-size="34" fill="#ffd94a" transform="rotate(-8 796 182)">CONK!</text>
+
+  <!-- the words -->
+  <text x="64" y="108" font-family="Georgia, serif" font-weight="bold" font-size="64" fill="#f3e9c8">Bot-Free World</text>
+  <text x="66" y="146" font-family="Georgia, serif" font-style="italic" font-size="27" fill="#cbbd8d">— the Vale —</text>
+  <text x="64" y="592" font-family="Georgia, serif" font-size="30" fill="#f3e9c8">A place that grows what you plant.</text>
+</svg>
+</body>
+</html>

@@ -2,6 +2,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#17251a">
+<meta name="description" content="A small, quiet world of gardens and lantern-light: plant what you like, leave gifts for strangers, and conk the occasional troll with a cooking pot. Free, five minutes a visit — and it remembers you.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bot-Free World">
+<meta property="og:title" content="Bot-Free World — the Vale">
+<meta property="og:description" content="A small, quiet world of gardens and lantern-light: plant what you like, leave gifts for strangers, and conk the occasional troll with a cooking pot. Free, five minutes a visit — and it remembers you.">
+<meta property="og:url" content="https://botfreeworld.com/">
+<meta property="og:image" content="https://botfreeworld.com/share-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bot-Free World — the Vale">
+<meta name="twitter:description" content="A small, quiet world of gardens and lantern-light: plant what you like, leave gifts for strangers, and conk the occasional troll with a cooking pot. Free, five minutes a visit — and it remembers you.">
+<meta name="twitter:image" content="https://botfreeworld.com/share-card.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>Bot-Free World — the Vale</title>
 <style>
@@ -224,6 +237,7 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 </div>
 <div id="err"></div>
 <div class="small">New here? Create a character — your device will ask you to make a passkey (fingerprint, face, or PIN). Returning? Enter with the same passkey. There is no password and no other way in. Your passkey lives on this device, and your hero is bound to it: on another device you would make a new passkey and begin with a new hero.</div>
+<div class="row" style="justify-content:center;margin-top:8px"><button id="shareGate">Share the Vale — invite a friend</button></div>
 <div class="small" id="gateTip" style="text-align:center;margin-top:8px">Tip: this world can live on your home screen — once you are in, the ☰ Menu tells how.</div>
 </div>
 </div>
@@ -287,6 +301,8 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <p>Every town's green holds a community chest — take what you need, leave what you can — and one notice board serves the whole world. Two standing stones east, past the bridge, open the troll's nook only for two together: some doors in the Vale open only for fellowship.</p>
   <div class="row" style="margin-top:12px"><a href="/privacy" target="_blank" rel="noopener">Privacy — exactly what we keep</a><span style="color:#b9bfae">·</span><a href="https://github.com/dmsweetser/bot_free_world" target="_blank" rel="noopener">Source code</a></div>
   <h3 id="installH" style="margin:14px 0 4px">Take the Vale with you</h3>
+  <div class="row" style="margin:12px 0 4px"><button id="shareBtn">Share the Vale</button></div>
+  <p class="small" style="margin:0 0 8px">Invite a friend in. Sharing earns nothing here — no bonuses, no counts — it is just an invitation, the way one person asks another to come and see a place.</p>
   <div id="installBox" class="small"></div>
   <h3 style="margin:14px 0 4px">Sound</h3>
   <div id="sndBox" class="small"></div>
@@ -1442,6 +1458,20 @@ try{renderDel(0)}catch(e){}
 // vanish for good once the game runs installed. The browser's
 // own install prompt is used where it offers one; elsewhere the
 // words are plain. Nothing is stored anywhere for this.
+// Item 49 (Daniel, Jan 1, 2027): Share the Vale. The device's
+// own share sheet where the platform offers one, a copied link
+// everywhere else. The link is the plain front door — no name
+// rides in it, nothing is counted, and sharing earns nothing:
+// it is an invitation, not a funnel.
+const SHARE_TEXT='Come and see the Vale — a small world where you plant a garden, leave gifts for strangers, hold back the dark with lantern-light, and conk the occasional troll with a cooking pot. Free, quiet, five minutes a visit — and it remembers you.';
+async function shareVale(btn){
+  const url='https://botfreeworld.com/';
+  if(navigator.share){try{await navigator.share({title:'Bot-Free World — the Vale',text:SHARE_TEXT,url})}catch(e){/* the sheet was theirs to close */}return}
+  try{await navigator.clipboard.writeText(SHARE_TEXT+' '+url);const old=btn.textContent;btn.textContent='Link copied — send it to a friend';setTimeout(()=>{btn.textContent=old},3200)}
+  catch(e){btn.textContent='Send a friend to botfreeworld.com'}
+}
+$('shareBtn').addEventListener('click',e=>shareVale(e.currentTarget));
+$('shareGate').addEventListener('click',e=>shareVale(e.currentTarget));
 let bipEvent=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bipEvent=e;renderInstall()});
 window.addEventListener('appinstalled',()=>{bipEvent=null;renderInstall()});
