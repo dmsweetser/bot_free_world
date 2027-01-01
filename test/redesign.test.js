@@ -178,7 +178,11 @@ test('the ladder: ten rungs, a steepening curve, and overflow at the top for the
   assert.ok(ledger.some((l) => l.item === 'tending' && l.qty === 160 && l.player_id === ep.id), 'the ledger names the gift');
   // The town wears it: lantern objects stand, flower beds bloom.
   assert.ok(handle.internals.objList.some((o) => o[0] === 9), 'lanterns stand on the green');
-  assert.equal(handle.internals.world && handle.store.getWorldMeta('grid')[(town.cy - 2) * handle.internals.world.w + (town.cx - 4)], 'w', 'a flower bed blooms at the ring');
+  const gridStr = handle.store.getWorldMeta('grid');
+  const W2 = handle.internals.world.w;
+  const flowerTiles = [[-4, -2], [-4, 2], [4, -2], [4, 2], [-2, -4], [2, -4], [-2, 4], [2, 4]]
+    .filter(([dx, dy]) => gridStr[(town.cy + dy) * W2 + (town.cx + dx)] === 'w');
+  assert.ok(flowerTiles.length >= 1, 'a flower bed blooms at the ring (on whichever ring tile the ground allowed)');
   // A hero below the ladder is untouched by all of it.
   const y = await join('Young Climber');
   const yp = y.p;

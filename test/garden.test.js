@@ -64,7 +64,7 @@ async function authorLogin(base, cred) {
 // Territories
 // ---------------------------------------------------------------------------
 
-test('territory: a founding appends a whole country — 122×126, banded, the Vale untouched', async (t) => {
+test('territory: a founding appends a whole country — 158×162, banded, the Vale untouched', async (t) => {
   const { handle } = await startTestServer();
   t.after(() => handle.close());
   const { world, tileAt } = handle.internals;
@@ -78,12 +78,12 @@ test('territory: a founding appends a whole country — 122×126, banded, the Va
 
   const town = handle.internals.foundTown(null);
   assert.ok(town, 'a town was founded');
-  assert.equal(TERR_W, 122); assert.equal(TERR_H, 126);
+  assert.equal(TERR_W, 158); assert.equal(TERR_H, 162);
   assert.equal(town.tox, TERR_W, 'the new country begins where the Vale ends');
   assert.equal(town.toy, 0);
   assert.equal(town.tw, TERR_W); assert.equal(town.th, TERR_H);
-  assert.equal(town.ox, TERR_W + 44, 'the canvas sits at the heart of its country');
-  assert.equal(town.oy, 44);
+  assert.equal(town.ox, TERR_W + 62, 'the canvas sits at the heart of its country');
+  assert.equal(town.oy, 62);
   assert.equal(world.w, 2 * TERR_W); assert.equal(world.h, TERR_H);
 
   // The Vale does not change: its country is never re-measured or
@@ -115,19 +115,19 @@ test('territory: a founding appends a whole country — 122×126, banded, the Va
   // Every coordinate knows its home town; the bands sort by distance.
   const { homeTownAt, bandOf, bandDistToCanvas } = handle.internals;
   assert.equal(homeTownAt(10, 10).name, 'The Vale');
-  assert.equal(homeTownAt(150, 70).id, town.id);
+  assert.equal(homeTownAt(200, 70).id, town.id);
   assert.equal(homeTownAt(2 * TERR_W - 1, TERR_H - 1).id, town.id);
   assert.equal(bandOf(town.cx, town.cy), 'town');
   assert.equal(bandOf(town.ox - 10, 70), 'commons', '10 tiles out from the canvas: the Commons');
-  assert.equal(bandOf(town.ox - 22, 70), 'wilds', '22 tiles out: the Wilds');
-  assert.equal(bandOf(town.ox - 38, 70), 'marches', '38 tiles out: the Marches');
+  assert.equal(bandOf(town.ox - 30, 70), 'wilds', '30 tiles out: the Wilds');
+  assert.equal(bandOf(town.ox - 50, 70), 'marches', '50 tiles out: the Marches');
 
   // The town's zones lair ONLY in its Marches — every tile of them.
   const zones = handle.internals.zones();
   assert.equal(zones.length, zonesBefore + 2, 'two new zones');
   for (const z of zones.slice(zonesBefore)) {
     for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++)
-      assert.ok(bandDistToCanvas(town, x, y) >= 31, `zone tile ${x},${y} stands in the Marches`);
+      assert.ok(bandDistToCanvas(town, x, y) >= 43, `zone tile ${x},${y} stands in the Marches`);
   }
   // Notables keep to the Commons.
   const townNotables = world.notables.filter((n) => n.town_id === town.id);

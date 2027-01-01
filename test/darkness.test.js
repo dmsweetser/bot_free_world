@@ -269,13 +269,14 @@ test('seen memory round-trips through the store and across visits', async (t) =>
   const pid = p.id;
   conn.ws.close();
   await first.handle.close();
-  // On disk: town 1's bitset, region x0=0 w=122 — (7,101) set, (96,7) clear.
+  // On disk: town 1's bitset, region x0=0 w=<territory width> — (7,101) set, (96,7) clear.
+  const W1 = first.handle.internals.world.towns[0].tw;
   const store = new Store(dbPath);
   const rows = store.seenOf(pid);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].town_id, 1);
   const bits = rows[0].bits;
-  const bitAt = (x, y) => (bits[(y * 122 + x) >> 3] >> ((y * 122 + x) & 7)) & 1;
+  const bitAt = (x, y) => (bits[(y * W1 + x) >> 3] >> ((y * W1 + x) & 7)) & 1;
   assert.equal(bitAt(7, 101), 1, 'the stood-on tile is remembered on disk');
   assert.equal(bitAt(96, 7), 0, 'unseen country is not');
   store.close();
@@ -291,7 +292,7 @@ test('seen memory round-trips through the store and across visits', async (t) =>
   assert.deepEqual(w.tw, [[town1.cx, town1.cy]], 'the welcome names the town hearts');
   assert.deepEqual(w.rg, [[town1.tox, town1.tw]], 'and the memory regions');
   const mem = Buffer.from(w.sn['1'], 'base64');
-  assert.equal((mem[(101 * 122 + 7) >> 3] >> ((101 * 122 + 7) & 7)) & 1, 1, 'the memory survives the visit');
+  assert.equal((mem[(101 * town1.tw + 7) >> 3] >> ((101 * town1.tw + 7) & 7)) & 1, 1, 'the memory survives the visit');
   conn2.ws.close();
 });
 

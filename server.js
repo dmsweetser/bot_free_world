@@ -639,7 +639,7 @@ function generateTerrain() {
 // at the heart, the 24 plots ringed close, burrows beside their
 // plots, the orchard in its corner. The Vale itself was regenerated
 // on the new pattern (generateValeWorld below): condensed town, its
-// own 44 belt, four zones re-seeded in its Marches, notables and
+// own belt (62 since the doubling), four zones re-seeded in its Marches, notables and
 // the fellowship hollow in its Commons. Heroes carried over whole;
 // the old country's shape did not.
 const TOWN_W = 34;
@@ -657,11 +657,18 @@ const TOWN_GAP = 24; // tiles of wilds between one town's edge and the next (the
 // Territories meet belt-to-belt, so every tile of the world belongs
 // to some town's country. Since the rebuild, the Vale is measured
 // like every other town: the founding country takes the same belt.
-const BELT = 44;
-const TERR_W = TOWN_W + 2 * BELT; // 122
-const TERR_H = TOWN_H + 2 * BELT; // 126
-const COMMONS_D = 15; // band distance ≤ 15 from the canvas: the Commons
-const WILDS_D = 30;   // ≤ 30: the Wilds; beyond: the Marches
+const BELT = 62;
+const TERR_W = TOWN_W + 2 * BELT; // 158
+const TERR_H = TOWN_H + 2 * BELT; // 162
+const COMMONS_D = 21; // band distance ≤ 21 from the canvas: the Commons
+const WILDS_D = 42;   // ≤ 42: the Wilds; beyond: the Marches
+// The belt was 44 until the doubling (item 10, Dec 31, 2026):
+// Daniel asked for twice the country around the town, and 62 is
+// the belt whose ring holds it (the territory's area grows from
+// 122x126 to 158x162 — the land around the canvas itself just
+// about doubles). The bands keep their old proportions of the
+// belt (15/30 of 44 -> 21/42 of 62), so the Commons stay the
+// near country and the Marches the far, in the same spirit.
 // Wild planting (the garden round): a hero's lamps in the wild
 // country. The cap grows with level — trust earned by living here —
 // and never past the ceiling, so the wilds stay wild.
@@ -961,8 +968,8 @@ function generateTerritory(rng, character) {
     Math.max(BELT - y, 0, y - (BELT + TOWN_H - 1))
   );
   const forage = (n, ch, dMax) => scatter(n, ch, (x, y) => at(x, y) === '.' && bandD(x, y) >= 1 && bandD(x, y) <= dMax);
-  forage(10, 'b', COMMONS_D); forage(8, 'w', COMMONS_D); forage(8, 'y', COMMONS_D);
-  forage(5, 'b', WILDS_D); forage(4, 'w', WILDS_D); forage(4, 'y', WILDS_D);
+  forage(14, 'b', COMMONS_D); forage(11, 'w', COMMONS_D); forage(11, 'y', COMMONS_D);
+  forage(7, 'b', WILDS_D); forage(6, 'w', WILDS_D); forage(6, 'y', WILDS_D);
   // Great oaks in the near and middle country — the acorn's source.
   let oaks = 0, oakTries = 0;
   while (oaks < 5 && oakTries++ < 3000) {
@@ -981,7 +988,7 @@ function generateTerritory(rng, character) {
 
 // THE VALE, REBUILT (Dec 31, 2026). The founding country generated on
 // the same pattern as every town that will ever be founded: a river
-// territory — condensed canvas at its heart, the 44 belt around it —
+// territory — condensed canvas at its heart, the wide belt around it —
 // plus the things that make it the Vale and no other place: the
 // fellowship hollow in its eastern Commons, on the street's line,
 // where two standing stones wait either side of the way to a walled
@@ -1043,10 +1050,10 @@ function generateValeWorld(seed) {
   carveRoad(grid, W, H, { x: BELT + TOWN_W - 1, y: streetY }, { x: stone.x, y: stone.y });
   // -- the zones, re-seeded ------------------------------------------
   const zoneRects = [
-    { x0: 88, y0: 2, x1: 104, y1: 12, lair: { x: 96, y: 7 } },              // Goblin Warrens, NE marches
-    { x0: 2, y0: 92, x1: 12, y1: 110, lair: { x: 7, y: 101 } },            // Wolfwood, SW marches
-    { x0: 52, y0: 113, x1: 70, y1: 121, lair: { x: 61, y: 117 } },         // Hollow Webs, S marches
-    { x0: hx - 2, y0: hy - 6, x1: W - 3, y1: hy + 6, lair: { x: nook.x1 + 11, y: hy } }, // Troll's Hill: the hollow to the rim; the lair on open ground east of the nook
+    { x0: 118, y0: 3, x1: 140, y1: 15, lair: { x: 129, y: 9 } },           // Goblin Warrens, NE marches
+    { x0: 3, y0: 126, x1: 16, y1: 148, lair: { x: 9, y: 137 } },           // Wolfwood, SW marches
+    { x0: 66, y0: 144, x1: 88, y1: 158, lair: { x: 77, y: 151 } },         // Hollow Webs, S marches
+    { x0: hx - 2, y0: hy - 6, x1: W - 3, y1: hy + 6, lair: { x: nook.x1 + 22, y: hy } }, // Troll's Hill: the hollow to the rim; the lair on open Marches ground east of the nook
   ];
   const valeZones = VALE_ZONES.map((z, i) => ({
     ...z, x0: zoneRects[i].x0, y0: zoneRects[i].y0, x1: zoneRects[i].x1, y1: zoneRects[i].y1,
@@ -1279,7 +1286,7 @@ function createServer(overrides = {}) {
       character: 'vale', seed: VALE_WORLD_SEED, chest_x: v.chest.x, chest_y: v.chest.y,
       board_x: v.board.x, board_y: v.board.y, road_x: BELT + TOWN_W - 1, road_y: v.streetY,
       created_at: Date.now(), created_for: null,
-      // The founding country: canvas plus its 44 belt, measured like
+      // The founding country: canvas plus its belt, measured like
       // every town's since the garden round — and since the rebuild,
       // the Vale takes the same measure as them all.
       tox: 0, toy: 0, tw: TERR_W, th: TERR_H,
@@ -1290,6 +1297,7 @@ function createServer(overrides = {}) {
       v.plots.forEach((pl, i) => store.addPlot(i, 1, pl.x, pl.y));
       for (const n of v.notables) store.addNotable(1, n.kind, n.name, n.x, n.y);
       store.setWorldMeta('vale_v2', '1');
+      store.setWorldMeta('vale_v3', '1');
       store.setWorldMeta('vale_features', JSON.stringify(v.features));
       store.setWorldMeta('vale_zones', JSON.stringify(v.zones));
     });
@@ -1345,6 +1353,93 @@ function createServer(overrides = {}) {
       }
     };
     store.transaction(() => {
+      [...oldHomes].sort((a, b) => a.plot_id - b.plot_id).forEach((h, i) => {
+        const np = newPlots[i];
+        if (!np) return;
+        store.claimPlot(np.plot_id, h.owner_id);
+        if (h.home_name) store.setHomeName(np.plot_id, h.home_name);
+        newPlotOfOwner.set(h.owner_id, np);
+      });
+      const taken = new Set();
+      for (const pl of oldPlantings) {
+        if (pl.plot_id < 0) { seedBack(pl); continue; }
+        const op = oldPlots.get(pl.plot_id);
+        const owner = ownerOfOldPlot.get(pl.plot_id);
+        const np = owner != null ? newPlotOfOwner.get(owner) : null;
+        if (!op || !np) { seedBack(pl); continue; }
+        let tx = np.x + (pl.x - op.x), ty = np.y + (pl.y - op.y);
+        const inPlot = tx >= np.x && tx < np.x + PLOT_W && ty >= np.y && ty < np.y + PLOT_H;
+        if (!inPlot || taken.has(tx + ',' + ty)) {
+          let spot = null;
+          outer: for (let yy = np.y; yy < np.y + PLOT_H; yy++) for (let xx = np.x; xx < np.x + PLOT_W; xx++) {
+            if (!taken.has(xx + ',' + yy)) { spot = [xx, yy]; break outer; }
+          }
+          if (!spot) { seedBack(pl); continue; }
+          [tx, ty] = spot;
+        }
+        taken.add(tx + ',' + ty);
+        const nid = store.addPlanting(np.plot_id, tx, ty, pl.type, pl.planted_at).id;
+        store.setPlantingGarden(nid, {
+          planterId: pl.planter_id ?? owner, homeTownId: 1,
+          growthMs: pl.growth_ms || 0, anchorAt: pl.anchor_at || pl.planted_at,
+          waterUntil: pl.water_until || 0, lastYieldAt: pl.last_yield_at || pl.planted_at,
+        });
+        if (pl.last_watered_at) {
+          store.drinkPlanting(nid, pl.growth_ms || 0, pl.anchor_at || pl.planted_at, pl.water_until || 0, pl.last_watered_at);
+        }
+      }
+    });
+  }
+
+  // -- the doubling: the country grows (item 10) -----------------------
+  // Daniel's word (Dec 31, 2026): double the land around the town.
+  // The belt goes 44 -> 62 and the Vale is remade once on the new
+  // measure, with the rebuild's carry-over discipline, whole: heroes
+  // keep everything (level, standing, boons, gear, pouch, overflow);
+  // homesteads are re-homed in order, home names kept; plot
+  // plantings are re-set square-for-square with their whole garden
+  // keeping; wild plantings return to their planters' pouches as
+  // seed; a fallen bundle's goods return to its owner's pouch (the
+  // ground it waited on is gone; the goods are not); the Vale's
+  // Tending — the town's own total — carries to the new town row;
+  // the chest's contents and ledger (town 1) ride through the wipe
+  // as they did before. Remembered country and standing-places are
+  // wiped with the old shape: fresh dark over new country, said
+  // plainly. The zones re-seed in the new Marches, Boulderback on
+  // his open hill. Towns founded beyond the Vale: there are none
+  // yet in the living world, and the wipe's terms are the rebuild's
+  // own — a founded town's chest and ledger for towns other than
+  // the Vale do not survive a remaking of the world.
+  if (store.worldMeta('grid') && !store.worldMeta('vale_v3')) {
+    const oldPlots = new Map(world.plots.map((pl) => [pl.plot_id, pl]));
+    const oldHomes = store.allHomesteads();
+    const oldPlantings = store.allPlantings();
+    const ownerOfOldPlot = new Map(oldHomes.map((h) => [h.plot_id, h.owner_id]));
+    const valeTending = (store.allTowns().find((t) => t.id === 1) || {}).tending || 0;
+    const oldBundles = store.allBundles();
+    store.wipeWorldForRebuild();
+    foundVale();
+    if (valeTending) store.setTending(1, valeTending);
+    const newPlots = world.plots.filter((pl) => pl.town_id === 1);
+    const newPlotOfOwner = new Map();
+    const seedBack = (pl) => {
+      if (pl.planter_id != null && store.getPlayer(pl.planter_id)) {
+        store.addSeed(pl.planter_id, pl.type, 1);
+      }
+    };
+    store.transaction(() => {
+      // Fallen bundles: their goods go home to their owners.
+      const bundleOwners = new Set();
+      for (const b of oldBundles) {
+        bundleOwners.add(b.owner_id);
+        if (!store.getPlayer(b.owner_id)) continue;
+        for (const [item, qty] of Object.entries(b.contents || {})) {
+          if (!qty || qty <= 0) continue;
+          if (PLANT_TYPES.includes(item)) store.addSeed(b.owner_id, item, qty);
+          else store.addStack(b.owner_id, item, qty);
+        }
+      }
+      for (const oid of bundleOwners) store.delBundlesOf(oid);
       [...oldHomes].sort((a, b) => a.plot_id - b.plot_id).forEach((h, i) => {
         const np = newPlots[i];
         if (!np) return;
@@ -1539,7 +1634,7 @@ function createServer(overrides = {}) {
     for (let i = 0; i < VALE_ZONES.length && i < zones.length; i++) {
       const z = zones[i];
       if (z.alphaKind === 3 && inNook(z.lair.x, z.lair.y)) {
-        z.lair = resolveLair({ ...z, lair: { x: NOOK.x1 + 11, y: GATE_TILE.y } });
+        z.lair = resolveLair({ ...z, lair: { x: NOOK.x1 + 22, y: GATE_TILE.y } });
         reseated = true;
       }
     }
@@ -2520,10 +2615,11 @@ function createServer(overrides = {}) {
     {
       const usedNames = new Set(zones.map((z) => z.name));
       const templates = TOWN_ZONE_TEMPLATES.filter((tp) => !usedNames.has(tp.name));
-      // The Marches ring is ~14 deep, so a zone hugs one outer edge
-      // of the territory: its depth into the ring is at most ~11,
-      // its length along the edge as long as the country allows.
-      // Every tile of the rect then stands at band distance ≥ 31.
+      // The Marches ring runs from the Wilds' edge to the rim, so a
+      // zone hugs one outer edge of the territory: its depth into
+      // the ring is at most ~11, its length along the edge as long
+      // as the country allows. Every tile of the rect then stands
+      // beyond the Wilds — in the Marches proper.
       const sideRect = () => {
         const side = Math.floor(rng() * 4); // 0 E, 1 W, 2 S, 3 N
         const deep = 9 + Math.floor(rng() * 3);  // 9..11 into the ring

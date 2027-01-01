@@ -77,15 +77,16 @@ test('the spawn model: band strength, company tables, shared kills, personal for
   I.ensureZoneMonsters();
   assert.equal(zoneBodies(warrens, 0).filter((m) => m.deadUntil <= Date.now()).length, 0,
     'a quiet zone raises nothing new — the fallen return on their own clocks');
-  h1.p.x = 96.5; h1.p.y = 7.5; h2.p.x = 97.5; h2.p.y = 8.5;
+  const zx = warrens.x0 + 5, zy = warrens.y0 + 3; // standing ground inside the Warrens, wherever they lie
+  h1.p.x = zx + 0.5; h1.p.y = zy + 0.5; h2.p.x = zx + 1.5; h2.p.y = zy + 1.5;
   I.ensureZoneMonsters();
   const living = zoneBodies(warrens, 0).filter((m) => m.deadUntil <= Date.now()).length;
   assert.ok(living >= 14, `two heroes in the zone raise its table toward 15 (living: ${living})`);
 
   // -- Item 14.2: a shared kill pays the whole fight, in full.
   const wolf = I.monsters.find((m) => m.kind === 1 && !m.alpha);
-  h1.p.x = 96.5; h1.p.y = 7.5; h2.p.x = 98.5; h2.p.y = 7.5; // h2 stands by, within the fight's reach
-  wolf.x = 97.5; wolf.y = 7.5; wolf.home = { x: 97, y: 7 }; wolf.hp = 1; wolf.deadUntil = 0; wolf.dazedUntil = now + 600_000;
+  h1.p.x = zx + 0.5; h1.p.y = zy + 0.5; h2.p.x = zx + 2.5; h2.p.y = zy + 0.5; // h2 stands by, within the fight's reach
+  wolf.x = zx + 1.5; wolf.y = zy + 0.5; wolf.home = { x: zx + 1, y: zy }; wolf.hp = 1; wolf.deadUntil = 0; wolf.dazedUntil = now + 600_000;
   h1.p.face = { x: 1, y: 0 };
   const xp1 = h1.p.xp, xp2 = h2.p.xp;
   h1.conn.ws.send(JSON.stringify({ t: 'hit' }));
