@@ -2664,13 +2664,39 @@ function createServer(overrides = {}) {
   // boon's tool — as it was the Star-reader kit's tool before the
   // redesign folded the kits into their classes. Never a rank.
   const ringOf = (p) => (p.fx && p.fx.ring ? RING_R_STAR : RING_R);
+  // Item 48, stage C: LIGHT POOLS. Heroes standing near one
+  // another (within 4 tiles) pool their light: each nearby
+  // hero widens your ring by 35%, capped at two friends
+  // (+70%) — a pair's 5.5 becomes 7.4, a Star-Sight pair's 6.5
+  // becomes 8.8. Safer together, never safe: the ring buys
+  // sight and breathing room, and the Darkness keeps its
+  // teeth — beasts still cross lit ground to bite. Memoized
+  // briefly per hero; the stamp pass, the lit checks, and the
+  // state feed all read the same pooled figure, and the
+  // stamped-light window carries the pooled shape to the
+  // client's own eyes, so what the map shows is what pools.
+  function poolRingOf(p) {
+    const now = Date.now();
+    const base = ringOf(p);
+    if (p._poolAt && now - p._poolAt < 500 && p._poolBase === base) return p._poolRing;
+    let n = 0;
+    for (const q of players.values()) {
+      if (q === p) continue;
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (dx * dx + dy * dy <= 16) n++;
+    }
+    p._poolRing = Math.round(base * (1 + 0.35 * Math.min(2, n)) * 10) / 10;
+    p._poolBase = base;
+    p._poolAt = now;
+    return p._poolRing;
+  }
   const stampLitAt = (x, y, now) => { const e = litUntil.get(x + ',' + y); return e !== undefined && e > now; };
   function isLitAt(x, y, now = Date.now()) {
     if (x < 0 || y < 0 || x >= world.w || y >= world.h) return false;
     if (permLit.has(x + ',' + y)) return true;
     if (stampLitAt(x, y, now)) return true;
     for (const p of players.values()) {
-      const dx = x + 0.5 - p.x, dy = y + 0.5 - p.y, r = ringOf(p);
+      const dx = x + 0.5 - p.x, dy = y + 0.5 - p.y, r = poolRingOf(p);
       if (dx * dx + dy * dy <= r * r) return true;
     }
     return false;
@@ -2795,7 +2821,7 @@ function createServer(overrides = {}) {
       stampLight(b.x + 0.5, b.y + 0.5, PLANT_LIGHT_R, now + 45_000);
     }
     for (const p of players.values()) {
-      stampLight(p.x, p.y, ringOf(p), now + cfg.presenceLightMs);
+      stampLight(p.x, p.y, poolRingOf(p), now + cfg.presenceLightMs);
       const hx = Math.floor(p.x), hy = Math.floor(p.y);
       for (let y = hy - 12; y <= hy + 12; y++)
         for (let x = hx - 12; x <= hx + 12; x++) {
@@ -3153,6 +3179,15 @@ function createServer(overrides = {}) {
     persist(p);
   }
   const sendNote = (p, text) => { if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'note', text })); };
+  // Item 48, stage C: care traces, delivered — the words a
+  // neighbor's watering left for the garden's keeper, spoken
+  // on entering and whenever the garden sheet opens, once each.
+  function sendCareNotes(p) {
+    const rows = store.unshownCareNotes(p.id);
+    if (!rows.length) return;
+    for (const r of rows) sendNote(p, `${r.tenderName} watered your ${r.label} while you were away.`);
+    store.markCareNotesShown(rows.map((r) => r.id), Date.now());
+  }
 
   // -- boons, and the pack ------------------------------------------------------
   // What the panel offers a hero whose level-up waits: one of two
@@ -4128,6 +4163,7 @@ function createServer(overrides = {}) {
       rt,
     }));
     sendInv(p);
+    sendCareNotes(p); // item 48C: who tended your garden while you were away
     // A bridge crossed late: if the proof already fell due while
     // the page was away, the asking happens now, on rejoining —
     // the cadence does not bend for a refresh. Danger still
@@ -4688,6 +4724,17 @@ function createServer(overrides = {}) {
     }
     if (!own) {
       awardStanding(p, 8, now);
+      // Item 48, stage C: care made visible — the owner hears
+      // who tended their garden while they were away (a signed
+      // trace, delivered on their next entering or garden
+      // opening; one unshown trace per planting, so a kind
+      // neighbor watering twice leaves one word, not two).
+      const ownerId = planting.plot_id >= 0
+        ? (store.homesteadByPlot(planting.plot_id) || {}).owner_id
+        : planting.planter_id;
+      if (ownerId && ownerId !== p.id) {
+        store.addCareNote(ownerId, planting.id, p.name, plantingDisplay(planting), now);
+      }
       return sendNote(p, planting.plot_id >= 0
         ? 'You water a neighbor’s planting. A small kindness, remembered.'
         : 'You water a wild planting. A small kindness, remembered — its light will hold the longer for it.');
@@ -4906,6 +4953,7 @@ function createServer(overrides = {}) {
   // Use. Planting is the keeper's own work; watering any plot you
   // stand at is the neighborly act; the harvest is the keeper's.
   function openGardenView(p, focus) {
+    sendCareNotes(p); // item 48C: the garden sheet is the other place care is reported
     const plotId = plotIdAt(Math.floor(p.x), Math.floor(p.y));
     if (plotId < 0) return sendNote(p, 'Stand on a plot — yours or a neighbor’s — to open its garden.');
     const hs = store.allHomesteads().find((h) => h.plot_id === plotId);
@@ -6038,7 +6086,7 @@ function createServer(overrides = {}) {
           hp: Math.max(0, p.hp), max: maxHp(p), lv: p.level, xp: p.xp, xn: needFor(p.level),
           rn: p.renown, ov: p.overflow || 0, ac: p.pouch, wd: p.wDef ? p.wDef.idx : -1, ad: p.aDef ? p.aDef.idx : -1, cls: p.cls,
           plot: p.plotId, tn: townNameAt(p.x, p.y), zn: zoneNameAt(Math.floor(p.x), Math.floor(p.y)),
-          ring: ringOf(p), pb: pendingOffer(p),
+          ring: poolRingOf(p), pb: pendingOffer(p),
           bs: (p.boons || []).map((id) => { const b = BOON_BY_ID[id]; return b ? [b.name, specOfBoon(b), specShortOfBoon(b)] : null; }).filter(Boolean),
           sd: [p.seeds.sapling, p.seeds.garden, p.seeds.flowers, p.arrows],
           prompt: act ? [act.kind, act.label] : null,
@@ -6106,7 +6154,7 @@ function createServer(overrides = {}) {
     internals: {
       players, monsters, projectiles, gate, pulses, tickets, pending, terrain, tileAt, passable,
       inDanger, isTownGround, moveMonsterAxis,
-      maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt,
+      maxHp, effAtk, effDef, fxOf, stageOf, plotIdAt, orchardTiles, ripeAt, poolRingOf,
       forageNodes, forageReady,
       pickVariety, varietyInTerroir, varietyDisplay, varietyCount, plantingDisplay,
       world, townNameAt, zoneNameAt, zones: () => zones, foundTown, maybeFoundTown, objList, addWorldNotice, ensureZoneMonsters,
