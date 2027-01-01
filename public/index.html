@@ -59,13 +59,20 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 #grade{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(255,176,84,.10),rgba(0,0,0,0) 34%,rgba(10,16,48,.15))}
 #vig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(22,14,2,.48) 100%)}
 .panelbox{background:#14220e;border:2px solid #0d1409;border-radius:10px;box-shadow:4px 4px 0 rgba(6,10,4,.35)}
-#hud{position:absolute;top:10px;left:10px;z-index:5;padding:7px 10px;pointer-events:none;font-size:12.5px;max-width:47vw}
+#hud{position:absolute;top:10px;left:10px;z-index:5;padding:4px 9px;pointer-events:none;font-size:12.5px;max-width:47vw;display:flex;align-items:center;gap:9px}
+#hudBtn{pointer-events:auto;font-size:15px;line-height:1;padding:2px 10px 4px;background:#14220e}
+#hudPanel{position:absolute;top:56px;left:10px;z-index:7;width:min(324px,88vw);max-height:calc(100% - 68px);max-height:calc(100dvh - 68px);background:#1c2b16;padding:12px 14px;box-sizing:border-box;display:none;flex-direction:column;font-size:12.5px}
+#hudPanel.open{display:flex}
+#hudPanel h3{margin:4px 0 8px;font-family:Georgia,'Times New Roman',serif;border-bottom:2px solid #c9a227;padding-bottom:3px}
+#packScroll{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:2px solid #c9a227;margin-top:8px;padding:8px 4px 4px 0;scrollbar-width:thin;scrollbar-color:#c9a227 #1c2b16}
+#packScroll::-webkit-scrollbar{width:8px}
+#packScroll::-webkit-scrollbar-thumb{background:#c9a227;border-radius:4px}
+#packScroll::-webkit-scrollbar-track{background:#14220e}
 .hearts{position:relative;font-size:15px;letter-spacing:2px;line-height:1.1;color:rgba(255,255,255,.22);white-space:nowrap;text-shadow:0 2px 0 rgba(6,10,4,.45)}
 .hearts>i{position:absolute;left:0;top:0;color:#e5484d;overflow:hidden;white-space:nowrap;font-style:normal;text-shadow:0 2px 0 rgba(6,10,4,.45)}
 #hudStats{margin-top:2px;color:#e8e4d8}
 #mapbox{position:absolute;top:10px;right:10px;z-index:5;text-align:right}
 #mm{width:112px;height:112px;border-radius:10px;border:2px solid #0d1409;box-shadow:0 0 0 3px #8a6d1f,3px 3px 0 rgba(6,10,4,.35);background:#14220e}
-#panelBtn{margin-top:6px;background:#14220e}
 #obj{position:absolute;top:158px;right:10px;z-index:5;max-width:236px;padding:7px 26px 7px 10px;font-size:12.5px}
 #objX{position:absolute;top:2px;right:4px;background:none;border:none;color:#b9bfae;font-size:15px;padding:2px 5px}
 #note{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:6;max-width:88vw;text-align:center;color:#ffe9a8;font-size:14.5px;text-shadow:0 1px 4px #000,0 0 2px #000;pointer-events:none;transition:opacity .6s}
@@ -104,19 +111,12 @@ button.spinning::after{content:'';position:absolute;left:50%;top:50%;width:15px;
 /* Item 50: a square's text is never clipped — the box grows to fit it whole. */
 .gsq.spinning::after{content:'';position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #ffe9a8;border-top-color:rgba(255,233,168,.25);animation:spinRing .7s linear infinite;z-index:2}
 #btns button:active{background:rgba(96,128,62,.9)}
-#drawer{position:absolute;top:0;right:0;height:100%;height:100dvh;width:min(302px,86vw);background:#1c2b16;border-left:3px solid #0d1409;z-index:8;transform:translateX(106%);transition:transform .22s;overflow:hidden;padding:14px;box-sizing:border-box;display:flex;flex-direction:column}
 /* Item 36 (Daniel, Jan 1, 2027): the pack scrolls in its own
    region — the header (who he is, what he wears, a waiting boon)
    stands steady above it, and the region below is plainly a
    region: ruled off in gold, its own scrollbar, wheel and
    touch-drag both, and no chaining out to the page. Nothing in
    the pack is unreachable again. */
-#drawerScroll{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:2px solid #c9a227;margin-top:8px;padding:8px 4px 4px 0;scrollbar-width:thin;scrollbar-color:#c9a227 #1c2b16}
-#drawerScroll::-webkit-scrollbar{width:8px}
-#drawerScroll::-webkit-scrollbar-thumb{background:#c9a227;border-radius:4px}
-#drawerScroll::-webkit-scrollbar-track{background:#14220e}
-#drawer.open{transform:none}
-#drawer h3{margin:4px 0 8px;font-family:Georgia,'Times New Roman',serif;border-bottom:2px solid #c9a227;padding-bottom:3px}
 #lb div{display:flex;justify-content:space-between}
 .bar{height:8px;background:#40282a;border-radius:4px;overflow:hidden;margin:3px 0}
 .bar>i{display:block;height:100%;background:#c9a227}
@@ -250,23 +250,15 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 <div id="grade"></div><div id="vig"></div>
 <div id="hud" class="panelbox">
   <div class="hearts"><span id="heartsBg"></span><i id="heartsFg"></i></div>
+  <button id="hudBtn" title="You — your standing and your pack">⋯</button>
+</div>
+<div id="hudPanel" class="panelbox">
+  <div class="row" style="justify-content:space-between"><h3 style="border:none;margin:0;padding:0">You</h3><span><button id="menuBtn">☰ Menu</button> <button id="hudX">Close ✕</button></span></div>
   <div id="hudStats"></div>
-</div>
-<div id="mapbox">
-  <canvas id="mm" width="128" height="128"></canvas><br>
-  <button id="panelBtn">☰ The Vale</button>
-</div>
-<div id="note"></div>
-<div id="prompt"><span id="promptTxt"></span><span id="promptKey"></span></div>
-<div id="joy"><div id="knob"></div></div>
-<div id="btns"><button id="btnAct">Use</button><div id="hitCol"><button id="btnHeal" style="display:none"></button><button id="btnHit">Strike</button></div></div>
-
-<div id="drawer">
-  <div class="row" style="justify-content:space-between"><h3>The Vale</h3><span><button id="menuBtn">☰ Menu</button> <button id="drawerX">Close ✕</button></span></div>
   <div id="meLine" class="small"></div>
   <div class="bar"><i id="xpf" style="width:0%"></i></div>
   <div id="boonBox"></div>
-  <div id="drawerScroll">
+  <div id="packScroll">
   <h3 style="margin:10px 0 4px">Your pack</h3>
   <div id="invBox" class="small">Your things gather here.</div>
   <!-- The pack holds only what an item itself does (item 30,
@@ -280,6 +272,13 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <div id="lb"></div>
   </div>
 </div>
+<div id="mapbox">
+  <canvas id="mm" width="128" height="128"></canvas>
+</div>
+<div id="note"></div>
+<div id="prompt"><span id="promptTxt"></span><span id="promptKey"></span></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="btns"><button id="btnAct">Use</button><div id="hitCol"><button id="btnHeal" style="display:none"></button><button id="btnHit">Strike</button></div></div>
 
 <div id="menu"><div id="menuCard">
   <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">A field guide to the Vale</h3><button id="menuX">Done ✕</button></div>
@@ -991,24 +990,26 @@ $('btnAct').addEventListener('pointerdown',e=>{e.preventDefault();send({t:'act'}
 $('btnHeal').addEventListener('pointerdown',e=>{e.preventDefault();if(healItem)send({t:'eat',item:healItem})});
 function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.prompt[0]:'';if(['plant','wildplant','openplant','water','harvest','forage'].includes(k))Snd.pat()}
 function setSeed(s){seed=s;send({t:'seed',pt:s})} // keys 1–3: the seed in hand, for wild planting
-$('panelBtn').onclick=()=>$('drawer').classList.toggle('open');
-$('drawerX').onclick=()=>closeDrawer();
-function closeDrawer(){$('drawer').classList.remove('open')}
+$('hudBtn').onclick=()=>$('hudPanel').classList.toggle('open');
+$('hudX').onclick=()=>closeDrawer();
+function closeDrawer(){$('hudPanel').classList.remove('open')}
 // Item 37 (Daniel, Jan 1, 2027): with the panel open, a tap
 // anywhere outside it closes it — and that tap is spent on the
 // closing: it never reaches the world beneath (no walking, no
 // striking, no Use). The capture phase hears it first, before
 // the canvas or the touch buttons can claim it. The ✕ and the
-// panel button keep their own ways, untouched.
+// ⋯ button keep their own ways, untouched. (The panel is the
+// item-59 home at the top-left since the same day: standing and
+// pack together, where the health bar lives.)
 document.addEventListener('pointerdown',(e)=>{
-  const d=$('drawer');
+  const d=$('hudPanel');
   if(!d.classList.contains('open'))return;
   // A higher overlay (the guide, the board, the chest, the
   // garden) owns its taps while it stands — the tap-away waits.
   for(const id of ['menu','board','chest','garden','death','start']){
     const el=$(id);if(el&&(el.style.display==='flex'||el.style.display==='block'))return;
   }
-  if(d.contains(e.target)||e.target===$('panelBtn')||$('panelBtn').contains(e.target))return;
+  if(d.contains(e.target)||e.target===$('hudBtn')||$('hudBtn').contains(e.target))return;
   e.preventDefault();e.stopPropagation();
   closeDrawer();
 },true);
@@ -1522,7 +1523,7 @@ function renderBoon(pb){
   const key=pb?JSON.stringify(pb):'';
   if(key===lastPbKey)return;lastPbKey=key;
   const box=$('boonBox');if(!box)return;
-  $('panelBtn').textContent=pb?'☰ The Vale — a level waits ✦':'☰ The Vale';
+  $('hudBtn').textContent=pb?'⋯ ✦':'⋯';
   if(!pb){box.innerHTML='';return}
   const head=`Level ${pb.lv} waits — choose its boon`;
   box.innerHTML=`<div class="crow" style="display:block"><b>${head}</b><div class="small">The choice is permanent, and the level lands when you make it.</div>`+
@@ -2056,7 +2057,7 @@ function onState(){
   // arises, the option that answers it carries the eye, once, on
   // this device, and never again.
   if(p){const hk={openplant:'plant',water:'water',harvest:'harvest',chest:'chest',board:'board',forage:'forage'}[p[0]];if(hk)Hints.fire(hk,$('btnAct'))}
-  if(me.hp<me.max&&INV&&INV.stack&&(INV.stack.berries||INV.stack.herbs||INV.stack.honeycomb))Hints.fire('eat',$('panelBtn'));
+  if(me.hp<me.max&&INV&&INV.stack&&(INV.stack.berries||INV.stack.herbs||INV.stack.honeycomb))Hints.fire('eat',$('hudBtn'));
   if(me.zn&&Hints.fire('dark',null))note('Dark country — you see what your light touches; ground you have walked stays in memory.');
   if(boardAt&&myPos&&Math.hypot(myPos.x-boardAt.x,myPos.y-boardAt.y)>2.6)closeBoard();
   if(chestAt&&myPos&&Math.hypot(myPos.x-chestAt.x,myPos.y-chestAt.y)>2.6)closeChest();

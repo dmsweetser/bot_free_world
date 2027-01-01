@@ -42,12 +42,12 @@ if (await page.isVisible('#start')) await page.tap('#startGo');
 await page.waitForFunction(() => typeof S !== 'undefined' && S && S.me, null, { timeout: 10000 });
 await sleep(600);
 await page.screenshot({ path: path.join(shots, 'phone-green.png') });
-// The pack (drawer) at phone size.
-await page.tap('#panelBtn');
-await page.waitForSelector('#drawer', { state: 'visible', timeout: 8000 }).catch(() => {});
+// Standing and pack together behind the ⋯, at phone size.
+await page.tap('#hudBtn');
+await page.waitForSelector('#hudPanel.open', { state: 'visible', timeout: 8000 }).catch(() => {});
 await sleep(500);
 await page.screenshot({ path: path.join(shots, 'phone-pack.png') });
-await page.tap('#drawerX').catch(() => {});
+await page.tap('#hudX').catch(() => {});
 // The guide at phone size.
 await page.tap('#menuBtn');
 await page.waitForSelector('#menu', { state: 'visible', timeout: 8000 });

@@ -201,7 +201,7 @@ async function recover(page) {
   }
   const hp = await page.evaluate(() => ({ hp: S.me.hp, max: S.me.max || 0 }));
   if (hp.max && hp.hp < hp.max * 0.75) {
-    await page.click('#panelBtn').catch(() => {});
+    await page.click('#hudBtn').catch(() => {});
     await sleep(400);
     for (let i = 0; i < 5; i++) {
       const before = await page.evaluate(() => S.me.hp);
@@ -211,7 +211,7 @@ async function recover(page) {
       const after = await page.evaluate(() => S.me.hp);
       if (after <= before) break;
     }
-    await page.click('#drawerX').catch(() => {});
+    await page.click('#hudX').catch(() => {});
     const now = await page.evaluate(() => S.me.hp);
     console.log(`recover: ate back to ${now} hp`);
   }

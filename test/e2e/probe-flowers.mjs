@@ -82,7 +82,7 @@ try {
   console.log('INV after:', JSON.stringify(db2.prepare('SELECT item, qty FROM inventory WHERE player_id = ?').all(me.id)));
   db2.close();
   // The full-screen garden sheet: open the panel, Tend the garden.
-  await page.click('#panelBtn');
+  await page.click('#hudBtn');
   await sleep(300);
   await page.click('#gardenBtn');
   await sleep(600);

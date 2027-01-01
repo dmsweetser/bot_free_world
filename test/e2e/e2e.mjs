@@ -755,28 +755,28 @@ async function phaseCJourney(browser) {
 
     // ---- the pack: Robin takes up the Long Bow ----
     await dismissDeath(pageR);
-    await pageR.click('#panelBtn');
-    await pageR.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageR.click('#hudBtn');
+    await pageR.waitForSelector('#hudPanel.open', { timeout: 5000 });
     await pageR.locator('#invBox .crow', { hasText: 'Long Bow' }).locator('button').click();
     await pageR.waitForFunction(() => S.me.wd === 11, null, { timeout: 8000 });
     ok(true, 'phasec: Robin equipped the Long Bow from the pack panel');
     ok((await pageR.textContent('#hudStats')).includes('Long Bow'), 'phasec: the HUD names the bow in hand');
     await pageR.screenshot({ path: path.join(shots, 'panel-pack.png') });
-    await pageR.click('#drawerX');
+    await pageR.click('#hudX');
 
     // ---- free hands: Pell the Gardener takes up the Broadsword ----
     // (The weapon marks were law when Phase C shipped; Daniel lifted
     // them in the features round — any hand may bear any weapon now,
     // and only armor still carries a law. This step asserts the
     // current truth where it once asserted the refusal.)
-    await pageP.click('#panelBtn');
-    await pageP.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageP.click('#hudBtn');
+    await pageP.waitForSelector('#hudPanel.open', { timeout: 5000 });
     await pageP.locator('#invBox .crow', { hasText: 'Broadsword' }).locator('button').click();
     await pageP.waitForFunction(() => S.me.wd === 7, null, { timeout: 8000 });
     ok(true, 'phasec: Pell the Gardener took up the Warden’s Broadsword — weapons are free to every hand');
     await noteHas(pageP, 'You take up the');
     ok((await pageP.textContent('#hudStats')).includes('Broadsword'), 'phasec: the HUD names the broadsword in hand');
-    await pageP.click('#drawerX');
+    await pageP.click('#hudX');
 
     // ---- arrows from the coppice, and a level that waits ----
     // The prompt names the NEAREST ready source, and the coppice
@@ -831,13 +831,13 @@ async function phaseCJourney(browser) {
     ok(true, 'phasec: Robin cut arrow-shafts at the coppice');
     await pageR.waitForFunction(() => !!S.me.pb, null, { timeout: 8000 });
     ok(true, 'phasec: the gather tipped Robin into a level-up that waits in the panel');
-    await pageR.click('#panelBtn');
+    await pageR.click('#hudBtn');
     await pageR.waitForSelector('#boonBox [data-boon]', { timeout: 8000 });
     await pageR.screenshot({ path: path.join(shots, 'panel-levelup.png') });
     await pageR.click('#boonBox [data-boon="0"]');
     await pageR.waitForFunction(() => S.me.lv === 2, null, { timeout: 8000 });
     ok(true, 'phasec: the boon was chosen in the panel and the level landed');
-    await pageR.click('#drawerX');
+    await pageR.click('#hudX');
 
     // ---- named country: the Goblin Warrens, and a shot at range ----
     await walkTo(pageR, 127.5, 9.5, 90000) // inside the Warrens, two tiles west of the lair mound itself (doubled Vale: lair (129,9));
@@ -921,11 +921,11 @@ async function phaseCJourney(browser) {
 
     // ---- the swing: Robin takes the knife to a goblin ----
     await dismissDeath(pageR); // the bow work may have cost Robin his footing — the death screen, if it stands, takes its tap first
-    await pageR.click('#panelBtn');
-    await pageR.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageR.click('#hudBtn');
+    await pageR.waitForSelector('#hudPanel.open', { timeout: 5000 });
     await pageR.locator('#invBox .crow', { hasText: 'Hedge Knife' }).locator('button').click();
     await pageR.waitForFunction(() => S.me.wd === 0, null, { timeout: 8000 });
-    await pageR.click('#drawerX');
+    await pageR.click('#hudX');
     // The knife work is done the way a player does it: WALK to the
     // beast at full pace (held keys), then face and swing in close.
     // Two earlier tellings failed a working knife (Dec 31 loop):
@@ -1042,12 +1042,12 @@ async function phaseCJourney(browser) {
     ok(true, 'phasec: Pell took the Pot out — a Gardener’s own treasure rides home');
     await pageP.click('#chestClose');
     // And in the Gardener's hands it serves: Pell takes it up.
-    await pageP.click('#panelBtn');
-    await pageP.waitForSelector('#drawer.open', { timeout: 5000 });
+    await pageP.click('#hudBtn');
+    await pageP.waitForSelector('#hudPanel.open', { timeout: 5000 });
     await pageP.locator('#invBox .crow', { hasText: 'Iron Pot' }).locator('button').click();
     await pageP.waitForFunction(() => S.me.wd === 12, null, { timeout: 8000 });
     ok(true, 'phasec: Pell bears the Iron Pot — wd 12 on the wire');
-    await pageP.click('#drawerX');
+    await pageP.click('#hudX');
 
     ok(errorsR.length === 0, 'phasec: no page errors (Robin)' + (errorsR.length ? ' — ' + errorsR.join(' | ') : ''));
     ok(errorsP.length === 0, 'phasec: no page errors (Pell)' + (errorsP.length ? ' — ' + errorsP.join(' | ') : ''));

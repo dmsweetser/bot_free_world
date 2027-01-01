@@ -156,14 +156,14 @@ const plot = await page.evaluate(() => {
 await walkTo(page, plot.x, plot.y, 90000);
 await page.keyboard.press('KeyE');
 await page.waitForFunction(() => S.me.plot >= 0, null, { timeout: 8000 });
-await page.click('#panelBtn');
+await page.click('#hudBtn');
 await page.waitForSelector('#gardenBtn', { state: 'visible', timeout: 8000 });
 await page.click('#gardenBtn');
 await page.waitForSelector('#garden', { state: 'visible', timeout: 8000 });
 await sleep(500);
 await shot(page, 'tour-garden.png');
 await page.click('#gClose');
-await page.click('#drawerX').catch(() => {});
+await page.click('#hudX').catch(() => {});
 console.log('garden ok');
 
 // Its chest, opened.
