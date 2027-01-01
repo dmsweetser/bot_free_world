@@ -246,11 +246,16 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
 
 <div id="board"><div id="boardCard">
   <h3 style="margin:2px 0">The Notice Board</h3>
-  <div class="small">One board for the whole world, whichever town's post you open it at. Sponsored notices, text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for 7 days. Anyone may offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
+  <div class="small">One board for the whole world, whichever town's post you open it at. What is pinned here is the board's whole business — read it first.</div>
   <div id="ads"></div>
-  <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
-  <div id="admsg" class="small"></div>
-  <div class="row"><button id="adclose">Close</button></div>
+  <div style="border-top:1px solid #a8873c;margin:12px 0 8px"></div>
+  <div class="row"><button id="adsponsor">Sponsor a notice</button></div>
+  <div id="sponsorBox" style="display:none">
+    <div class="small" style="margin:6px 0">Sponsored notices are text only — the author reviews each one by hand. If yours is approved, payment is arranged; once it lands, the notice runs here for 7 days. Anyone may also offer a notice from the <a href="/sponsor" target="_blank" rel="noopener" style="color:#8a6d1f">sponsor page</a> — no passkey needed to ask.</div>
+    <div class="row"><input id="adt" maxlength="140" size="34" placeholder="Your notice, up to 140 characters"><button id="adsub">Pin a notice</button></div>
+    <div id="admsg" class="small"></div>
+  </div>
+  <div class="row" style="margin-top:10px"><button id="adclose">Close</button></div>
 </div></div>
 
 <div id="chest"><div id="chestCard">
@@ -784,9 +789,14 @@ $('objX').onclick=()=>{objOff=true;$('obj').style.display='none'};
 
 // ---------------- notice board ----------------
 let boardNews=[];
-function openBoard(list,news){ads=list||[];boardNews=news||[];adIx=0;boardAt=myPos?{x:myPos.x,y:myPos.y}:null;$('board').style.display='flex';drawAds();clearInterval(adTimer);if(ads.length>3)adTimer=setInterval(()=>{adIx=(adIx+3)%ads.length;drawAds()},8000)}
+function openBoard(list,news){ads=list||[];boardNews=news||[];boardAt=myPos?{x:myPos.x,y:myPos.y}:null;$('board').style.display='flex';drawAds()}
 function escHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function drawAds(){const newsHtml=boardNews.length?boardNews.map(n=>`<div class="ad"><b style="color:#b9bfae">NEWS OF THE VALE</b><br>${escHtml(n)}</div>`).join(''):'';$('ads').innerHTML=newsHtml+(ads.length?ads.slice(adIx,adIx+3).map(a=>`<div class="ad"><b>SPONSORED</b><br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):(boardNews.length?'':'<div class="small">No notices pinned just now.</div>'))}
+function drawAds(){ // the notices ARE the board: the Vale's own
+  // news first, then every sponsored notice, all of them, no
+  // rotation hiding any away (Daniel, Dec 31, 2026).
+  const newsHtml=boardNews.length?boardNews.map(n=>`<div class="ad"><b style="color:#8a6d1f">NEWS OF THE VALE</b><br>${escHtml(n)}</div>`).join(''):'';
+  const adHtml=ads.length?ads.map(a=>`<div class="ad"><b>SPONSORED</b><br>${a.text}<br><span class="small">— ${a.by}</span></div>`).join(''):'';
+  $('ads').innerHTML=newsHtml+adHtml||'<div class="small">No notices pinned just now.</div>'}
 
 // The full-screen garden view (Dec 31, 2026 rebuild round): the
 // plot under your feet, square by square. The server re-sends the
@@ -852,8 +862,9 @@ function showDeath(m){
   $('death').style.display='flex';
 }
 $('deathOk').onclick=()=>{$('death').style.display='none'};
-function closeBoard(){if($('board').style.display==='flex'){$('board').style.display='none';clearInterval(adTimer)}}
+function closeBoard(){if($('board').style.display==='flex'){$('board').style.display='none'}}
 $('adsub').onclick=()=>{const t=$('adt').value.trim();if(t){send({t:'ad',text:t});$('adt').value=''}};
+$('adsponsor').onclick=()=>{const b=$('sponsorBox');const open=b.style.display!=='none';b.style.display=open?'none':'block';$('adsponsor').textContent=open?'Sponsor a notice':'Hide sponsoring'};
 $('adclose').onclick=()=>closeBoard();
 
 // ---------------- the pack and boons ----------------
