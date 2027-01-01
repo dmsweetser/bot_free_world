@@ -588,12 +588,17 @@ async function townsJourney(browser) {
         if (p) {
           samples.push(p.x);
           if (!roadShot && p.x > 104 && p.x < 140) {
-            // A screenshot can lose a race with a busy page; only
-            // count the shot when it lands, and try again on the
-            // next sample in the window (this check flaked twice
-            // under full-suite load with the walk itself clean).
-            try { await page.screenshot({ path: path.join(shots, 'road.png') }); roadShot = true; }
-            catch { /* still on the road — the next sample retries */ }
+            // Fire the screenshot off WITHOUT awaiting it: under
+            // full-suite load a capture can stall for many seconds,
+            // and an awaited one froze the sampler inside the
+            // window while the hero walked out of it — the walk
+            // clean, the photo never taken (flaked in runs 3, 6,
+            // and 10). Sampling continues; the shot lands when it
+            // lands, and the verdict waits for it below.
+            roadShot = 'pending';
+            page.screenshot({ path: path.join(shots, 'road.png') })
+              .then(() => { roadShot = true; })
+              .catch(() => { roadShot = false; });
           }
         }
         await sleep(200);
@@ -618,7 +623,8 @@ async function townsJourney(browser) {
     walking = false;
     await sampler.catch(() => {});
     ok(samples.some((x) => x > 120 && x < 190), 'towns: the road crossed the wilds strip on foot');
-    ok(roadShot, 'towns: screenshot taken on the road');
+    for (let i = 0; i < 20 && roadShot === 'pending'; i++) await sleep(300); // the fire-and-forget capture lands in its own time
+    ok(roadShot === true, 'towns: screenshot taken on the road');
     await page.waitForFunction(() => S.me.tn === 'The Vale', null, { timeout: 10000 });
     ok(true, 'towns: the HUD names the Vale on arrival');
     await waitPrompt(page, 'Read the notice board');
@@ -1157,14 +1163,23 @@ async function darknessJourney(browser) {
     // the way a careful player would: west of the Hill first, up
     // the quiet column, then east along the north edge.
     await walkTo(w.page, 100.5, 40.5, 90000).catch(() => {});
-    let lairApproach = await darkStand(w.page, 129, 9);
-    try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000); }
-    catch {
-      // Wedged on the Warrens' rough north edge — come at the zone
-      // from its west side instead, as a player who met a thicket
-      // would.
-      lairApproach = await darkStand(w.page, 123, 9);
-      await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000);
+    // Come to the lair's lip itself — the reach audit guarantees
+    // that ground, and the loop's leg 7 fights there nightly. The
+    // older approach aimed at a "dark stand" near the lair, but a
+    // dark tile can sit across a water band the planner will not
+    // cross, and then every approach reads no-route while the
+    // hero stands at the column (full run 10).
+    const lip = await objStand(w.page, 'Goblin Warrens');
+    let atLip = false;
+    try { await walkTo(w.page, lip.x, lip.y, 150000); atLip = true; }
+    catch { /* the long way round, then */ }
+    if (!atLip) {
+      let lairApproach = await darkStand(w.page, 129, 9);
+      try { await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000); }
+      catch {
+        lairApproach = await darkStand(w.page, 123, 9);
+        await walkTo(w.page, lairApproach.x + 0.5, lairApproach.y + 0.5, 90000);
+      }
     }
     const rn0 = await w.page.evaluate(() => S.me.rn);
     let killTile = null;

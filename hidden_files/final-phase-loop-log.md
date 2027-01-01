@@ -157,3 +157,44 @@ guide conversion is next after the endings re-run.
   geometry aligning badly is the best explanation; an in-game
   "unstick" nudge stays a candidate for Daniel's judgment, not
   built on one ambiguous sample.
+
+## Night session — Jan 1, ~12:00–12:45 AM EST
+
+### Played, not just tested
+- **The lingering tour** (probe-tour, probe-tour2): the green,
+  the board in its two chambers, the Stone in its hollow,
+  Miller's Hollow founded and walked to by road, its chest, the
+  garden view. The world reads well everywhere; the hollow is
+  the game's best room. One copy nit shipped (`42d9602`): the
+  board's news header counted nothing on a quiet day ("holds
+  the latest 0") — it now names the twelve it holds, and says
+  "it is full" only when it is.
+- **The gate, alone** (probe-gate): one hero on one stone cannot
+  pass. The law holds in play.
+- **Fellowship, end to end** (probe-fellowship): two ceremonies,
+  both stones settled exactly, the 3-second hold, the gate open
+  for its 15 seconds, both heroes inside the nook. Two probe
+  failures on the way were the probe's (a 1.5 s hold; a hero half
+  a tile off his stone), not the game's.
+- **The zone circuit at L5** (probe-circuit; bright sword, ring
+  mail, food in the pouch): the honest FUN datum of the night.
+  Lair dives are death on arrival, three zones running (9
+  Marches beasts at once is a wall, not a fight). Zone EDGES are
+  fightable — the Wolfwood edge cost 18 hp against the pack's
+  fringe and the wolf lived. And the travel itself is the
+  country's teeth: the walk to the Troll's Hill edge cost ~50 hp
+  in bites before any fight began (the walker soaks bites a
+  player would answer, so the number is inflated — the
+  direction is not). This shape is Daniel's own design (item 9's
+  gradient, item 13's density, item 14's company law: the
+  country is priced for fellowship). Reported, NOT rebalanced —
+  the numbers are his to move.
+- **Banked observation:** the Goblin Warrens' floor is a flower
+  meadow — the client's grass speckle doesn't know a warren from
+  a lawn. Any generation-side fix cannot reach the live world
+  (its grid is stored), so this is a note for Daniel, not a fix.
+
+### Regression anchors (after the board-header change)
+- Unit suite 126/126. loop-play ALL ACTS PASSED (anchor 2, with
+  the rim-hunt for the alpha). loop-endings ALL ACTS PASSED
+  (anchor 2, with the gather retry).
