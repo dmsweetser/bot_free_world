@@ -1,10 +1,13 @@
-// Items 59 + amendment (Daniel, Jan 1, 2027): the top-left
-// collapses to a slim health bar and a ⋯ button; the tap opens
-// standing AND pack together in that same home — info above,
-// pack below, the pack keeping its own scroll under the steady
-// header (item 36) and its tap-away-to-close (item 37). The
-// right side of the screen belongs to the world again.
-// Frames: hud-{rest,open}-{phone,desktop}.png
+// Items 59 + 73 + 76 (Daniel, Jan 1, 2027): the top-left
+// collapses to a slim health bar and a ⋯ button. Inside the ⋯,
+// character details and the pack are SUB-TABS (item 76, which
+// supersedes item 73's two stacked cards): a tab row at the top
+// of the panel, ONE view at a time, switching on tap; each view
+// keeps its own scroll (the pack's under its steady header, item
+// 36) and the tap-away-to-close is kept (item 37). The Menu and
+// Close buttons live in the tab row, at hand from either tab.
+// The right side of the screen belongs to the world again.
+// Frames: hud-{rest,open,open-pack}-{phone,desktop}.png
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -82,33 +85,54 @@ try {
   await P.page.waitForFunction(() => typeof S !== 'undefined' && S && S.me && document.getElementById('game').hidden === false, null, { timeout: 15000 }).catch(() => {});
   await sleep(600);
 
-  // ---- opened: info above, pack below, pack scrolls, header steady ----
+  // ---- opened: the Character sub-tab shows first, alone ----
   await P.page.tap('#hudBtn');
   await P.page.waitForSelector('#hudPanel.open', { timeout: 5000 });
   await sleep(400);
   const opened = await P.page.evaluate(() => {
     const panel = document.getElementById('hudPanel');
     const stats = document.getElementById('hudStats');
-    const inv = document.getElementById('invBox');
-    const sc = document.getElementById('packScroll');
     const cc = document.getElementById('charCard');
     const pc = document.getElementById('packCard');
-    const pr = panel.getBoundingClientRect(), sr = stats.getBoundingClientRect(), ir = inv.getBoundingClientRect();
-    const cr = cc ? cc.getBoundingClientRect() : null, kr = pc ? pc.getBoundingClientRect() : null;
+    const tc = document.getElementById('tabChar'), tp = document.getElementById('tabPack');
+    const pr = panel.getBoundingClientRect(), sr = stats.getBoundingClientRect();
+    const cr = cc.getBoundingClientRect(), kr = pc.getBoundingClientRect();
     return {
-      statsText: stats.textContent.slice(0, 30), infoAbovePack: sr.top < ir.top && sr.top >= pr.top,
-      scrollable: sc.scrollHeight > sc.clientHeight + 4,
+      statsText: stats.textContent.slice(0, 30),
+      tabLabels: [tc.textContent.trim(), tp.textContent.trim()],
+      charTabOn: tc.classList.contains('on'), packTabOn: tp.classList.contains('on'),
+      charShown: cr.height > 0 && getComputedStyle(cc).display !== 'none',
+      packHidden: kr.height === 0 && getComputedStyle(pc).display === 'none',
+      statsInChar: cc.contains(stats) && sr.top >= pr.top,
       panelW: pr.width, panelLeft: pr.left,
-      twoCards: !!(cc && pc), cardGap: cr && kr ? kr.top - cr.bottom : -1,
-      cardsSeparate: !!(cr && kr && kr.top >= cr.bottom && cc.contains(stats) && pc.contains(sc) && !cc.contains(sc)),
     };
   });
-  ok(opened.statsText.length > 5, 'opened panel shows the standing');
-  ok(opened.infoAbovePack, 'info sits above the pack');
-  ok(opened.twoCards && opened.cardsSeparate, 'item 73: character and pack are two separate panels (charCard / packCard)');
-  ok(opened.cardGap >= 4, 'item 73: a real gap between the two panels (' + opened.cardGap + 'px)');
-  ok(opened.scrollable, 'the pack region scrolls inside its own panel (item 36 kept)');
-  ok(opened.panelLeft < 20 && opened.panelW <= 330, 'the panels live at the top-left, phone-width');
+  ok(opened.tabLabels.join('/') === 'Character/Pack', 'item 76: the tab row reads Character / Pack');
+  ok(opened.charTabOn && !opened.packTabOn, 'item 76: the Character tab starts active, unmistakably marked');
+  ok(opened.charShown && opened.statsInChar, 'opened panel shows the standing on the Character tab');
+  ok(opened.packHidden, 'item 76: the hidden Pack tab takes no room in the layout');
+  ok(opened.panelLeft < 20 && opened.panelW <= 330, 'the panel lives at the top-left, phone-width');
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-open-phone.png' });
+
+  // ---- tap Pack: the views trade places, the pack scrolls ----
+  await P.page.tap('#tabPack');
+  await sleep(300);
+  const packed = await P.page.evaluate(() => {
+    const cc = document.getElementById('charCard');
+    const pc = document.getElementById('packCard');
+    const sc = document.getElementById('packScroll');
+    const cr = cc.getBoundingClientRect(), kr = pc.getBoundingClientRect();
+    return {
+      packShown: kr.height > 0 && getComputedStyle(pc).display !== 'none',
+      charHidden: cr.height === 0 && getComputedStyle(cc).display === 'none',
+      packTabOn: document.getElementById('tabPack').classList.contains('on'),
+      charTabOn: document.getElementById('tabChar').classList.contains('on'),
+      scrollable: sc.scrollHeight > sc.clientHeight + 4,
+    };
+  });
+  ok(packed.packShown && packed.charHidden, 'item 76: tapping Pack shows the pack alone — the character view leaves the layout');
+  ok(packed.packTabOn && !packed.charTabOn, 'item 76: the active mark moves to the Pack tab');
+  ok(packed.scrollable, 'the pack region scrolls inside its own tab (item 36 kept)');
   const reached = await P.page.evaluate(() => {
     const sc = document.getElementById('packScroll');
     sc.scrollTop = sc.scrollHeight;
@@ -119,16 +143,36 @@ try {
   ok(reached, 'scrolled to the pack\u2019s last row (Standing) \u2014 nothing unreachable');
   await P.page.evaluate(() => { document.getElementById('packScroll').scrollTop = 0; });
   await sleep(250);
-  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-open-phone.png' });
+  await P.page.screenshot({ path: 'test/e2e/shots/hud-' + TAG + '-open-pack-phone.png' });
 
-  // ---- item actions still work inside the new home: eat a berry ----
+  // ---- item actions still work inside the Pack tab: eat a berry ----
   const ate = await P.page.evaluate(() => {
     const btns = [...document.querySelectorAll('#invBox button')];
     const eat = btns.find((b) => /eat/i.test(b.textContent) && /berr/i.test(b.closest('div')?.textContent || ''));
     if (eat) { eat.click(); return true; }
     return btns.length;
   });
-  ok(ate === true, 'pack item actions (Eat) live and wired in the new home');
+  ok(ate === true, 'pack item actions (Eat) live and wired in the Pack tab');
+
+  // ---- Close rides the tab row: it works from the Pack tab ----
+  await P.page.tap('#hudX');
+  await sleep(300);
+  const closedFromPack = await P.page.evaluate(() => !document.getElementById('hudPanel').classList.contains('open'));
+  ok(closedFromPack, 'Close ✕ in the tab row closes the panel from the Pack tab');
+
+  // ---- reopen: the panel remembers the Pack tab; Character is one tap back ----
+  await P.page.tap('#hudBtn');
+  await P.page.waitForSelector('#hudPanel.open', { timeout: 5000 });
+  await sleep(300);
+  const remembered = await P.page.evaluate(() => document.getElementById('tabPack').classList.contains('on')
+    && getComputedStyle(document.getElementById('packCard')).display !== 'none');
+  ok(remembered, 'the panel reopens on the tab last chosen');
+  await P.page.tap('#tabChar');
+  await sleep(300);
+  const backAgain = await P.page.evaluate(() => document.getElementById('tabChar').classList.contains('on')
+    && getComputedStyle(document.getElementById('charCard')).display !== 'none'
+    && getComputedStyle(document.getElementById('packCard')).display === 'none');
+  ok(backAgain, 'tapping Character brings the character view back, alone');
 
   // ---- tap-away closes, and the closing tap does not act ----
   const before = await P.page.evaluate(() => ({ x: myPos.x, y: myPos.y }));

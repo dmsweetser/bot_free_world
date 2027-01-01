@@ -757,6 +757,7 @@ async function phaseCJourney(browser) {
     await dismissDeath(pageR);
     await pageR.click('#hudBtn');
     await pageR.waitForSelector('#hudPanel.open', { timeout: 5000 });
+    await pageR.click('#tabPack'); // item 76: the pack is a sub-tab now
     await pageR.locator('#invBox .crow', { hasText: 'Long Bow' }).locator('button').click();
     await pageR.waitForFunction(() => S.me.wd === 11, null, { timeout: 8000 });
     ok(true, 'phasec: Robin equipped the Long Bow from the pack panel');
@@ -771,6 +772,7 @@ async function phaseCJourney(browser) {
     // current truth where it once asserted the refusal.)
     await pageP.click('#hudBtn');
     await pageP.waitForSelector('#hudPanel.open', { timeout: 5000 });
+    await pageP.click('#tabPack'); // item 76: the pack is a sub-tab now
     await pageP.locator('#invBox .crow', { hasText: 'Broadsword' }).locator('button').click();
     await pageP.waitForFunction(() => S.me.wd === 7, null, { timeout: 8000 });
     ok(true, 'phasec: Pell the Gardener took up the Warden’s Broadsword — weapons are free to every hand');
@@ -923,6 +925,7 @@ async function phaseCJourney(browser) {
     await dismissDeath(pageR); // the bow work may have cost Robin his footing — the death screen, if it stands, takes its tap first
     await pageR.click('#hudBtn');
     await pageR.waitForSelector('#hudPanel.open', { timeout: 5000 });
+    await pageR.click('#tabPack'); // item 76: the pack is a sub-tab now
     await pageR.locator('#invBox .crow', { hasText: 'Hedge Knife' }).locator('button').click();
     await pageR.waitForFunction(() => S.me.wd === 0, null, { timeout: 8000 });
     await pageR.click('#hudX');
@@ -1044,6 +1047,7 @@ async function phaseCJourney(browser) {
     // And in the Gardener's hands it serves: Pell takes it up.
     await pageP.click('#hudBtn');
     await pageP.waitForSelector('#hudPanel.open', { timeout: 5000 });
+    await pageP.click('#tabPack'); // item 76: the pack is a sub-tab now
     await pageP.locator('#invBox .crow', { hasText: 'Iron Pot' }).locator('button').click();
     await pageP.waitForFunction(() => S.me.wd === 12, null, { timeout: 8000 });
     ok(true, 'phasec: Pell bears the Iron Pot — wd 12 on the wire');

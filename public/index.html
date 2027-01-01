@@ -65,14 +65,24 @@ button.clscard.on{border-color:#8a6d1f;background:#f3e5bb;box-shadow:0 0 0 2px r
 #hudPanel{position:absolute;top:56px;left:10px;z-index:7;width:min(324px,88vw);max-height:calc(100% - 68px);max-height:calc(100dvh - 68px);box-sizing:border-box;display:none;flex-direction:column;gap:8px;font-size:12.5px}
 #hudPanel.open{display:flex}
 #hudPanel h3{margin:4px 0 8px;font-family:Georgia,'Times New Roman',serif;border-bottom:2px solid #c9a227;padding-bottom:3px}
-/* Item 73 (Daniel, Jan 1, 2027): inside the ⋯, character and
-   pack are SEPARATE panels — two cards, each with its own
-   bounds and its own scroll, neither borrowing the other's
-   room. The character card caps at its share and scrolls
-   within itself; the pack card takes the rest, its header
-   steady over its own scroll region (item 36's virtue, kept). */
-#charCard{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px}
-#packCard{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:12px 14px}
+/* Item 76 (Daniel, Jan 1, 2027): inside the ⋯, character and
+   pack are SUB-TABS in the menu — not stacked sections as item
+   73 left them. A tab row rides at the top of the panel; ONE
+   view shows at a time and switching is a tap. Each view keeps
+   its own scroll within the tab: the character view scrolls
+   itself; the pack keeps its steady header over its own scroll
+   region (item 36's virtue, kept). The Menu and Close buttons
+   live in the tab row now, at hand from either tab. The tab
+   last chosen is the tab the panel reopens on — a page-session
+   choice only; nothing is stored anywhere new. */
+#hudTabs{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 8px}
+.hudTab{font-weight:700;font-size:13px;padding:5px 14px 6px;border-radius:8px}
+.hudTab.on{background:#c9a227;color:#14220e}
+#hudTabs .sp{flex:1 1 auto}
+#charCard{display:none;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px}
+#charCard.on{display:block}
+#packCard{display:none;flex:1 1 auto;min-height:0;flex-direction:column;padding:12px 14px}
+#packCard.on{display:flex}
 #packScroll{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 4px 4px 0;scrollbar-width:thin;scrollbar-color:#c9a227 #1c2b16}
 #packScroll::-webkit-scrollbar{width:8px}
 #packScroll::-webkit-scrollbar-thumb{background:#c9a227;border-radius:4px}
@@ -268,8 +278,14 @@ An AI wrote every line of this world — and no AI can set foot in it. Here is h
   <button id="hudBtn" title="You — your standing and your pack">⋯</button>
 </div>
 <div id="hudPanel">
-  <div id="charCard" class="panelbox">
-  <div class="row" style="justify-content:space-between"><h3 style="border:none;margin:0;padding:0">You</h3><span><button id="menuBtn">☰ Menu</button> <button id="hudX">Close ✕</button></span></div>
+  <div id="hudTabs" class="panelbox">
+    <button id="tabChar" class="hudTab on">Character</button>
+    <button id="tabPack" class="hudTab">Pack</button>
+    <span class="sp"></span>
+    <button id="menuBtn">☰ Menu</button>
+    <button id="hudX">Close ✕</button>
+  </div>
+  <div id="charCard" class="panelbox on">
   <div id="hudStats"></div>
   <div id="meLine" class="small"></div>
   <div class="bar"><i id="xpf" style="width:0%"></i></div>
@@ -1037,6 +1053,18 @@ function sndAct(){const k=(typeof S!=='undefined'&&S&&S.me&&S.me.prompt)?S.me.pr
 function setSeed(s){seed=s;send({t:'seed',pt:s})} // keys 1–3: the seed in hand, for wild planting
 $('hudBtn').onclick=()=>$('hudPanel').classList.toggle('open');
 $('hudX').onclick=()=>closeDrawer();
+// Item 76: the ⋯ panel's sub-tabs — Character and Pack, one at
+// a time. The choice lives in this page session only.
+let hudTab='char';
+function setHudTab(t){
+  hudTab=t;
+  $('tabChar').classList.toggle('on',t==='char');
+  $('tabPack').classList.toggle('on',t==='pack');
+  $('charCard').classList.toggle('on',t==='char');
+  $('packCard').classList.toggle('on',t==='pack');
+}
+$('tabChar').onclick=()=>setHudTab('char');
+$('tabPack').onclick=()=>setHudTab('pack');
 function closeDrawer(){$('hudPanel').classList.remove('open')}
 // Item 37 (Daniel, Jan 1, 2027): with the panel open, a tap
 // anywhere outside it closes it — and that tap is spent on the
