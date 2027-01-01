@@ -538,3 +538,139 @@ Daniel reopens it himself.
   announce itself before it exists): backup
   bot_free_world.db.loop-20270101-125428, hero byte-identical,
   served == local (253,681 bytes), neighbors green.
+- **Item 48 stage A — varieties & terroir** — 0492f6e. 192
+  parametric varieties (60 blueberry sorts incl. Duke,
+  Bluecrop, Patriot, Jersey, Elliott, Chandler, Reka,
+  Northland + half-highs + Wild Lowbush; 60 oaks; 72 flowers),
+  dealt by the ground's terroir; grown berry rows bear BLUE
+  fruit. First deploy under the item-46 courtesy (answered 200).
+- **Item 49 — Share the Vale** — ce27543. As amended: no bot
+  line in the share material. Card = Daniel's picture (angry
+  Gardener conking a troll, CONK!), og/Twitter meta, share in
+  the menu and on the gate, clipboard fallback, NOTHING stored
+  and nothing earned by sharing. probe-share 13/13.
+- **Item 48 stage B — cuttings & provenance** — 26e959a.
+  Grown plantings leave a cutting (moved to Clear by item 71);
+  cuttings flow through the chest with the giver's name;
+  planting one grows its variety anywhere, gift_from kept;
+  death spill keeps cuttings + provenance. giving.test 2/2.
+  Suite 141/141.
+- **Item 50 — garden square text** — 7cfb7e9. The square's
+  aspect-ratio box clipped variety text (worst case needed
+  189px, got 62); squares now grow, facts stand on their own
+  lines. probe-gardentext before/after at phone + desktop.
+- **Items 52+53 — planting truth** — caadb52. The plot cap
+  was 12 against 20 visible squares (Daniel's live plot sat
+  at exactly 12); cap is 20 now. Wild planting followed a
+  keyboard-only 'hand' a phone couldn't change; the pack's
+  seed line became a tappable selector (retired by item 65's
+  chooser).
+- **Item 51 — combat geometry** — 38f79cc. Hero reach +0.25
+  and cone ±70°; beast bite 1.3→1.05; point-blank (≤0.55)
+  counts both ways. combat-geometry 12/12 with the camera test.
+- **Cap raise + item 54** — 1a74e25. Daniel raised the client
+  cap 262,144 → 524,288 bytes. 'Plant a row' was the berry
+  bush's old name; it is 'a blueberry bush' everywhere now.
+- **Item 55 — giving, not stealing** — f399cc8. Fallen bundles
+  belong to their owner alone (offer + server guard +
+  privacy); another's garden was already un-harvestable —
+  proven by the new test/ownership.test.js.
+- **Item 59 + amendment — the slim HUD, pack absorbed** —
+  064d78a. Top-left rests as hearts + ⋯; the panel behind it
+  holds info above and the pack below (item 36's scroll and
+  item 37's tap-away kept). probe-hud 14/14.
+- **Items 62+63 — hit feedback; the first bow is a road** —
+  3210590. Red edge-flare + synthesized hurt sound, coalesced
+  within 300ms (probe-hurt: 3 drops, 3 alerts, flare caught
+  mid-burn). Bow audit: ~19%/cache before; a bowless hero's
+  cache gear is now ranged outright (35%/cache, ~2.9 expected)
+  — test/bow-road guard-verified.
+- **Items 64+65+66+67 — tree fruit, wild chooser, gathering
+  legibility, Strike** — ff1be47. The silent orchard tick is a
+  deed now; planted trees shake down per hero (20 min rest;
+  orchard 15 min shared). Wild planting opens the chooser;
+  the hand is retired. Every gather verb names its one
+  source; readiness is drawn. Strike 64→94px, the cluster's
+  biggest target.
+- **Item 68 — the bow grant (production, no code)** — every
+  bowless hero received a Short Bow: exactly 1 granted
+  (Daniel; his 84 arrows were waiting). LittlePilgrim already
+  held a sling. Verified backup before; only change = gear
+  row 20.
+- **Item 60 — boon technicals** — 304051c. specOfBoon speaks
+  plain figures at the choice, in the panel, and in the guide
+  (GET /boons). THE AUDIT: of 72 boons, 33 working, 8 mixed,
+  31 fully silent; six fx keys (deter, forage, orchard, lore,
+  chest, placexp) are read by nothing. Daniel's Green Fingers,
+  Bumper Harvest, and the-orchard-provides were among the
+  silent; seed-sense mixed (luck works). Nothing re-tuned.
+- **Item 61 — the ladder to 50** — c7e002c. Rungs 1–9
+  unchanged; then ~+4%/rung (137,594 standing to 50); stat
+  taper; 320 new boons born honest (wired keys only); the
+  Tending opens at 50.
+- **Item 57 — golden acorns** — 1304a45. The truth first: one
+  use existed (the chest) and nothing said so. Now plantable
+  (a golden oak: permanent landmark, gold crown, flag bit 64),
+  giftable as ever, never money; the pack teaches on its face.
+  test/golden 2/2.
+- **Item 69 — silent boons REMOVED** — 15053dc. Daniel's
+  ruling on the item-60 audit: the 31 silent boons are gone
+  (not replaced); nine rungs stand bare and say so ('Take the
+  level'); thirteen hold one option; the eight mixed boons
+  shed their dead keys (behavior provably unchanged). NOTE:
+  this commit used git add -A and swept the loop's session
+  bookkeeping (batch captures, logs) into the public repo —
+  same file kinds the predecessor already tracked there; no
+  secrets (credential ids + game state only). Explicit adds
+  only, ever since.
+- **Item 70 — boons compact in the panel** — b242655. Short
+  technical lines, a bounded 104px scrolling box; panel
+  content 743px → 298px with twelve boons staged. Full specs
+  keep their homes (choice, guide).
+- **Item 71 — harvest gathers, the plant stands** — a9ca812.
+  The final harvest is abolished: Harvest yields the season's
+  produce on the 8h rhythm and the plant bears again; the
+  cutting moved to Clear; 'for good' copy swept (the exhibit
+  label now reads 'Harvest this square — gather its produce;
+  the plant stays'); golden oaks may be gathered FROM, never
+  felled.
+- **Item 72 — elbows round three** — 54ac0be. The jointed arm
+  retired (it rendered as spiral knobs); arms are one tapered
+  paper strip now, poses and hands unchanged. Daniel's eye is
+  the verdict.
+- **Item 56 — minimap truth** — 2f6f724. Remembered ground
+  dimmed (alpha .55→.86) so only true light reads bright;
+  YOU are a gold pulsing disc; others stay small pale squares.
+- **Item 58 — the leaf stream** — 61bae7e. It meant nothing
+  (no wind mechanic exists); shrunk to a waft: drift
+  0.22→0.05 tiles/s, six faint leaves, fireflies kept.
+- **Item 48 stage C — care traces + light pools** — 9f8068e.
+  Watering another's planting leaves a signed note the keeper
+  hears on entering ('Neighbor watered your Duke blueberries
+  while you were away'), deduped, told once; /privacy line
+  shipped with it. Heroes within 4 tiles pool light: +35% per
+  friend, capped at two (5.5→7.4→9.4). test/together 2/2.
+  Item 48 is complete: A varieties, B cuttings, C care+light.
+- **Loop-play harness: panel-aware boon choices** — 28842d0
+  (test-only, no deploy). Full run green on the final build:
+  LOOP PLAY: all acts passed — including taking a bare rung's
+  level through the new panel.
+- **Items 73+74+75** — 0bfa762 / e55cc8d / 213d717, one
+  deploy. 74: no harvest when there's nothing to harvest
+  (garden gates match the server's own test; the rest of the
+  gather family already complied). 73: character and pack are
+  two separate cards inside the ⋯. 75: back-view arms placed
+  outside the silhouette (hands ±13.2u, elbows ±15.2u, swing
+  cocked out beside the head) — the front's medicine, applied
+  to the back. NOTE: this deploy's first command was
+  malformed (git archive generated on the wrong side of the
+  ssh pipe); the courtesy freeze held the world safely while
+  the corrected command completed the deploy — the freeze
+  window ran minutes longer than usual, by the loop's error,
+  and no hero data moved (batchAD captures identical).
+- **Final state**: HEAD 213d717, served == local (276,030
+  bytes of the 524,288 cap), healthz ok, neighbors green.
+  Final suite: 158 tests, 156 pass — the two failures are the
+  known flake family (death-bundle timing; strays-come-home),
+  both solo-green repeatedly today. Final loop-play: all acts
+  passed.
