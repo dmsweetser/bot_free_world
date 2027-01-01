@@ -3344,7 +3344,7 @@ function createServer(overrides = {}) {
       gardenClear(p, msg, now);
       if (plotIdAt(Math.floor(p.x), Math.floor(p.y)) >= 0) openGardenView(p);
     } else if (msg.t === 'release') {
-      releaseWildPlanting(p);
+      releaseDeed(p, Date.now());
     } else if (msg.t === 'hname') {
       nameHome(p, msg.text);
     } else if (msg.t === 'board') {
@@ -3662,8 +3662,14 @@ function createServer(overrides = {}) {
     // His own wild planting, content and drinking: the contextual
     // deed here is the release (item 30, Daniel, Jan 1, 2027 — it
     // lived in the pack panel; it belongs standing on the planting).
+    // Since item 35 the label carries the whole truth on its face:
+    // release REMOVES the planting, for good — and once armed, the
+    // prompt itself asks for the second, deliberate Use.
     if (planting.planter_id === p.id) {
-      return { kind: 'release', label: 'Release your wild ' + nm + ' — let it grow free' };
+      if (p.releaseArm && p.releaseArm.id === planting.id && now < p.releaseArm.until) {
+        return { kind: 'release', label: 'Use again — your wild ' + nm + ' will be gone for good' };
+      }
+      return { kind: 'release', label: 'Release your wild ' + nm + ' — it will be gone for good' };
     }
     const whose = planting.planter_id ? 'A wild ' + nm + ', planted by another hand' : 'A wild ' + nm + ', growing free';
     return { kind: 'note', label: whose, note: whose + ' — it drinks deep still, and holds its light.' };
@@ -3693,7 +3699,7 @@ function createServer(overrides = {}) {
     if (store.countWildPlantings(p.id) >= wildCapFor(p.level)) {
       return {
         kind: 'note', label: 'Your wild plantings are at their measure',
-        note: `You tend ${wildCapFor(p.level)} wild plantings — the measure for a hero of your level. Release one back to the wild (Use offers it, standing on the planting) to plant another.`,
+        note: `You tend ${wildCapFor(p.level)} wild plantings — the measure for a hero of your level. Release one (Use offers it, standing on the planting — it will be gone) to plant another.`,
       };
     }
     return { kind: 'wildplant', label: 'Plant ' + PLANT_LABEL[p.seed] + ' in the wild' };
@@ -3767,17 +3773,25 @@ function createServer(overrides = {}) {
   }
 
   // Release: the planter gives a wild planting back to the wild.
-  // The plant stays in the ground; it simply stops being theirs —
-  // no longer counted against their measure, no longer theirs to
-  // command. Untended, it sleeps when its drink runs out, like any
-  // wild growth, and any passing can may wake it.
-  function releaseWildPlanting(p) {
+  // Release (item 35, Daniel, Jan 1, 2027 — his ruling overrules
+  // the old meaning): the planting is GONE — out of the ground,
+  // out of the render and the minimap, out of its planter's
+  // measure, out of the dark's lamp-list. "Stop tending it but
+  // leave it growing" is not what the word means anymore. The
+  // deed is two-hearted, like clearing a plot square: the first
+  // Use arms it (and the prompt says so), the second lets go.
+  function releaseDeed(p, now) {
     const planting = store.plantingAt(Math.floor(p.x), Math.floor(p.y));
     if (!planting || planting.plot_id >= 0 || planting.planter_id !== p.id) {
       return sendNote(p, 'Stand on one of your own wild plantings to release it.');
     }
-    store.releasePlanting(planting.id);
-    return sendNote(p, 'Released. The ' + planting.type + ' grows free now — no longer yours, and the wild may keep it or let it sleep.');
+    if (!(p.releaseArm && p.releaseArm.id === planting.id && now < p.releaseArm.until)) {
+      p.releaseArm = { id: planting.id, until: now + 6000 };
+      return sendNote(p, 'Your wild ' + (PLANT_NAME[planting.type] || planting.type) + ' will be gone for good — Use again to let it go.');
+    }
+    p.releaseArm = null;
+    store.removePlanting(planting.id);
+    return sendNote(p, 'Released. Your ' + (PLANT_NAME[planting.type] || planting.type) + ' is gone — the ground is as it was, and your measure has room again.');
   }
 
   // Fruitfulness for giving: a grown plant that is THRIVING —
@@ -3973,7 +3987,11 @@ function createServer(overrides = {}) {
     if (store.plantingAt(g.x, g.y)) return sendNote(p, 'Something already grows in that square.');
     if (store.countPlantings(g.plotId) >= MAX_PLANTS_PER_PLOT) return sendNote(p, 'This garden is full — a garden holds twelve plantings, no more.');
     if (!PLANT_FROM[msg.seed]) return;
-    return plantOnPlot(p, g.plotId, g.x, g.y, msg.seed, now);
+    // A deed refused must say so (item 34): holding none of the
+    // picked kind is the one refusal plantOnPlot itself is silent on.
+    if (!plantOnPlot(p, g.plotId, g.x, g.y, msg.seed, now)) {
+      return sendNote(p, `You hold no ${SEED_NEED[msg.seed] || 'seed of that kind'} to plant.`);
+    }
   }
   // Clearing a square of his own plot (item 27, Daniel, Jan 1,
   // 2027): the plant is dug up and gone, and the seed goes with
@@ -4000,11 +4018,11 @@ function createServer(overrides = {}) {
   }
   function gardenHarvest(p, msg, now) {
     const g = gardenPlotAtFeet(p, msg);
-    if (!g) return;
+    if (!g) return sendNote(p, 'Stand on the plot to gather its rows.');
     const hs = store.allHomesteads().find((h) => h.plot_id === g.plotId);
     if (!hs || hs.owner_id !== p.id) return sendNote(p, 'The harvest is the keeper’s own.');
     const planting = store.plantingAt(g.x, g.y);
-    if (!planting || planting.plot_id !== g.plotId) return;
+    if (!planting || planting.plot_id !== g.plotId) return sendNote(p, 'There is nothing of this garden in that square.');
     if (stageOf(planting, now) < 2) return sendNote(p, 'It is not grown yet.');
     return harvest(p, planting, now);
   }
@@ -4053,7 +4071,7 @@ function createServer(overrides = {}) {
         return openGardenView(p, a.focus);
       }
       case 'release': {
-        return releaseWildPlanting(p);
+        return releaseDeed(p, now);
       }
       case 'plant': {
         return plantOnPlot(p, plotIdAt(tx, ty), tx, ty, p.seed, now);

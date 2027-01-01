@@ -498,13 +498,18 @@ test('wild planting: open ground, breathing room, the measure by level, and rele
   await waitFor(() => st.plantingAt(s7.x, s7.y));
   assert.equal(st.countWildPlantings(w.p.id), 7);
 
-  // Release: the first planting stays in the ground and is no
-  // longer hers.
+  // Release (item 35, Daniel, Jan 1, 2027): gone means GONE — the
+  // planting leaves the world entirely, and her measure has room
+  // again. The deed is two-hearted: the first Use only arms it.
   Object.assign(w.p, { x: s1.x + 0.5, y: s1.y + 0.5 });
   send(w.conn, { t: 'release' });
-  await waitFor(() => st.plantingById(first.id).planter_id === null);
-  assert.ok(st.plantingById(first.id), 'a released planting stays in the ground');
-  assert.equal(st.countWildPlantings(w.p.id), 6, 'and it no longer counts against her measure');
+  await sleep(400);
+  assert.ok(st.plantingById(first.id), 'the first Use arms the release — nothing is gone yet');
+  assert.ok(notes(w.conn).some((n) => n.includes('gone for good')), 'the arm speaks the consequence plainly');
+  send(w.conn, { t: 'release' });
+  await waitFor(() => !st.plantingById(first.id));
+  assert.ok(!st.plantingAt(s1.x, s1.y), 'nothing stands where it grew');
+  assert.equal(st.countWildPlantings(w.p.id), 6, 'and her measure has room again');
   w.conn.ws.close();
 });
 
