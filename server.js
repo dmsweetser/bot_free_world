@@ -2122,6 +2122,32 @@ function createServer(overrides = {}) {
     }));
   }
 
+  // Eating: the field's own healing (Daniel's ruling, Dec 31,
+  // 2026). Produce is food — berries mend a little, honeycomb
+  // more, an herb bundle most: the healer's gift, as its flavor
+  // always promised. Server-authoritative, one bite at a time on
+  // the shared action cooldown so it cannot be spammed mid-swing,
+  // anywhere at all (that is the point), and refused kindly at
+  // full health so nothing is ever eaten for nothing. Nothing new
+  // is stored — the same inventory rows, one fewer.
+  const EAT_HEAL = { berries: 4, honeycomb: 8, herbs: 12 };
+  const EAT_LINE = {
+    berries: 'You eat the berries, tart and bright, and feel strength return.',
+    honeycomb: 'You eat the honeycomb, slow gold, and the ache eases.',
+    herbs: 'You eat the herb bundle, bitter and kind, and your hurts close a little.',
+  };
+  function eatItem(p, item, now) {
+    const heal = EAT_HEAL[item];
+    if (!heal) return;
+    if (now < p.actCdUntil) return;
+    p.actCdUntil = now + 250;
+    if (p.hp >= maxHp(p)) return sendNote(p, 'You are hale and whole — save it for a road that has bitten you.');
+    if (!store.takeStack(p.id, item, 1)) return sendNote(p, 'There is none in your pack.');
+    p.hp = Math.min(maxHp(p), p.hp + heal);
+    sendNote(p, `${EAT_LINE[item]} (+${heal} health)`);
+    sendInv(p);
+  }
+
   // Equip or put away a piece of gear. Universal gear never refuses
   // a hand — the heft law decides how well it serves (effAtk/effDef),
   // and the pack shows the effective number. Only the EXCLUSIVES
@@ -2920,6 +2946,8 @@ function createServer(overrides = {}) {
       chestTake(p, String(msg.item || ''));
     } else if (msg.t === 'equip') {
       equipItem(p, msg.id);
+    } else if (msg.t === 'eat') {
+      eatItem(p, String(msg.item || ''), now);
     } else if (msg.t === 'boon') {
       chooseBoon(p, Number(msg.i) || 0);
     } else if (msg.t === 'chestgivegear') {

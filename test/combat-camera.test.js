@@ -275,3 +275,31 @@ test('the camera law is written in the client: the hero is the center, the rim i
   assert.ok(html.includes('const ARC=Math.PI/3'), 'the sweep is drawn at ±60°');
   assert.ok(html.includes('baseA-ARC+2*ARC*sw'), 'the blade travels exactly the cone');
 });
+
+test('eating: produce mends in the field, caps at whole, and is never eaten for nothing', async (t) => {
+  const { handle, conn, p } = await joinHero(t, 'Snacker');
+  const max = handle.internals.maxHp(p);
+  handle.store.addStack(p.id, 'berries', 2);
+  handle.store.addStack(p.id, 'herbs', 1);
+  handle.store.addStack(p.id, 'honeycomb', 1);
+  const eat = async (item) => { p.actCdUntil = 0; conn.ws.send(JSON.stringify({ t: 'eat', item })); await sleep(220); };
+  // At full health the bite is refused kindly and nothing is spent.
+  await eat('berries');
+  assert.equal(p.hp, max, 'full health stays full');
+  assert.equal(handle.store.stackCount(p.id, 'berries'), 2, 'nothing is eaten for nothing');
+  assert.ok(notes(conn).some((n) => n.includes('hale and whole')), 'the refusal is a kind word');
+  // Berries mend 4.
+  p.hp = max - 10;
+  await eat('berries');
+  assert.equal(p.hp, max - 6, 'berries mend 4');
+  assert.equal(handle.store.stackCount(p.id, 'berries'), 1, 'one basket is spent');
+  // Honeycomb mends 8.
+  p.hp = max - 20;
+  await eat('honeycomb');
+  assert.equal(p.hp, max - 12, 'honeycomb mends 8');
+  // The herb bundle mends 12 — and never past whole.
+  await eat('herbs');
+  assert.equal(p.hp, max, 'herbs mend 12, capped at whole');
+  assert.equal(handle.store.stackCount(p.id, 'herbs'), 0, 'the bundle is spent');
+  conn.ws.close();
+});
