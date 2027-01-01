@@ -410,9 +410,13 @@ async function main() {
     const staged = await page2.evaluate(() => ({ lv: S.me.lv, xp: S.me.xp }));
     note('leg7 staging check: ' + JSON.stringify(staged));
     // Choose boons if the panel offers (level-ups wait for a choice).
+    // Since item 59 the boon box lives behind the ⋯ button — open
+    // the panel first, as a player does.
     for (let i = 0; i < 3; i++) {
       const offered = await page2.evaluate(() => !!document.querySelector('#boonBox [data-boon]'));
       if (!offered) break;
+      const open = await page2.evaluate(() => document.getElementById('hudPanel').classList.contains('open'));
+      if (!open) await page2.click('#hudBtn');
       await page2.click('#boonBox [data-boon="0"]');
       await page2.waitForTimeout(600);
     }
