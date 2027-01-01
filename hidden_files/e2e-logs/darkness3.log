@@ -1,0 +1,24 @@
+
+> bot_free_world@0.1.0 test:e2e
+> node test/e2e/e2e.mjs
+
+PASS  darkness: the gate took the class alone — no kit step remains
+PASS  darkness: the green is lit
+PASS  darkness: Wolfwood is black — never seen
+PASS  darkness: found dark country west of the green
+PASS  darkness: the ground at the hero’s feet is lit by his own ring
+PASS  darkness: the walked ground faded from lit to remembered behind him
+PASS  darkness: the prompt at the Stone offers only reading
+PASS  darkness: the Stone speaks the promise — and offers nothing else
+PASS  darkness: the warden felled a goblin of the Warrens
+PASS  darkness: the client holds the stamped-light window
+PASS  darkness: stamped ground found at the kill
+PASS  darkness: the kill ground stays lit by its stamp (hero 6.6 tiles away)
+PASS  darkness: all eight heroes re-entered in their finery
+PASS  darkness: the designs sheet — the four callings on the green
+E2E crashed: Error: walkTo 95.5,6.5 timed out at 85.9,55.4 diag={"vis":"visible","hidden":false,"note":"You have come to The Vale.","deathUp":true,"hp":38}
+    at walkTo (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:161:15)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+    at async darknessJourney (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1201:5)
+    at async main (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1523:11)

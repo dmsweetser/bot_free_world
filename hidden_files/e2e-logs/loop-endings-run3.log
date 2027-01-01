@@ -1,0 +1,9 @@
+PASS  bundle: the hero carries a seed worth spilling
+PASS  bundle: the hero fell in the wild country
+NOTE  bundle: the death screen says: "You have fallen You fell in the country of The Vale.What you carried — seeds, produce, golden acorns — lies where you fell, in a bundle bearing your name. It holds a little light, and it will wait there until someone gat"
+NOTE  bundle: woke at 11.7,66.4 (); garden seeds in pouch after the fall: 0
+LOOP ENDINGS crashed: page.waitForFunction: Timeout 9000ms exceeded.
+    at main (/home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:170:18) {
+  log: [],
+  name: 'TimeoutError'
+}

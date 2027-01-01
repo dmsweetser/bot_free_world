@@ -1,0 +1,9 @@
+PASS  desktop: entry screen carries the disclaimer
+PASS  desktop: disclaimer text is legible (contrast 13.4:1, needs ≥ 4.5:1)
+PASS  desktop: the gate links the sponsor page
+PASS  desktop: cloak color is picked by name, from swatches
+PASS  desktop: the four callings are presented as cards
+PASS  desktop: registered through the real passkey ceremony and entered
+E2E crashed: Error: walkTo 65.5,74.5 timed out at 65.3,67.8 diag={"vis":"visible","hidden":false,"note":"","deathUp":false,"hp":26}
+    at walkTo (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:168:15)
+    at async main (file:///home/hatch/workspace/bot_free_world/test/e2e/e2e.mjs:1608:9)

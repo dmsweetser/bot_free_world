@@ -1,0 +1,4 @@
+PASS  bundle: the hero carries a seed worth spilling
+PASS  bundle: the hero fell in the wild country
+LOOP ENDINGS crashed: Error: the fallen bundle is not in the object list; client kind8=[[8,8,95,"Loop Fallen"]] objTotal=9 sd=[0,0,0,0]; db bundles=[{"owner_name":"Loop Fallen","x":8,"y":95}]
+    at main (file:///home/hatch/workspace/bot_free_world/test/e2e/loop-endings.mjs:179:15)

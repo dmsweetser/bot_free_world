@@ -1,0 +1,14 @@
+
+> bot_free_world@0.1.0 test:e2e
+> node test/e2e/e2e.mjs
+
+PASS  pwa: a hero entered and plays with the service worker present
+PASS  pwa: the service worker registered
+PASS  pwa: after a reload, the worker controls the page
+PASS  pwa: the hero re-entered after the reload — by the resume bridge or a fresh ceremony, never by the cached shell alone
+PASS  pwa: no page errors
+PASS  pwa stub: the first shell loads
+PASS  pwa stub: a redeployed shell is picked up at once — network-first, never stale
+PASS  pwa stub: offline, the cached shell still opens
+
+E2E (pwa only): all checks passed

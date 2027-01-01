@@ -460,8 +460,8 @@ function connect(ticket){
     else if(m.t==='death'){showDeath(m)}
     else if(m.t==='inv'){INV=m;renderInv()}
     else if(m.t==='admsg'){$('admsg').textContent=m.text}
-    else if(m.t==='deleted'){try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
-    else if(m.t==='restarted'){try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('game').hidden=true;$('gate').hidden=false;enterRecreate()}
+    else if(m.t==='deleted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfw');localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} location.reload()}
+    else if(m.t==='restarted'){clearTimeout(fateTimer);try{localStorage.removeItem('bfwSeen');sessionStorage.removeItem('bfwResume')}catch(e){} $('game').hidden=true;$('gate').hidden=false;enterRecreate()}
     else if(m.t==='pulse'){answerPulse(m)}
   };
   ws.onclose=()=>{note('You have left the Vale.')};
@@ -1122,17 +1122,34 @@ function renderSnd(){
 function renderDel(stage){
   const box=$('delBox');if(!box)return;
   if(stage===1){
-    box.innerHTML=`<div>This deletes your hero and <b>everything tied to them</b>: the passkey record, the homestead and its plantings (the plot returns to the pool for the next newcomer), the pack and gear, chest-ledger entries, notices, cache claims, and your remembered map of the world. <b>It cannot be undone.</b></div>`+
+    box.innerHTML=`<div>This deletes your hero and <b>everything tied to them</b>: the passkey record, the homestead and its plantings (the plot returns to the pool for the next newcomer), the pack and gear, chest-ledger entries, cache claims, and your remembered map of the world. One thing is not your hero's to sweep away: <b>a sponsored notice you put on the board stays on the board</b>, under the name it carries — it was bought for good. <b>It cannot be undone.</b></div>`+
     `<div class="row" style="margin-top:6px"><button id="delYes" style="background:#5a3230;border-color:#7a423c">Yes — delete my hero</button><button id="delNo">Keep my hero</button></div>`;
-    $('delYes').onclick=()=>send({t:'delhero'});
+    $('delYes').onclick=()=>fateSend('delhero',box);
     $('delNo').onclick=()=>renderDel(0);
+    box.scrollIntoView({block:'nearest'});
   }else{
-    box.innerHTML=`<div>If you ever want your hero erased — passkey, home, pack, ledger entries, notices, and remembered map, all of it — you can do it yourself, right here.</div>`+
+    box.innerHTML=`<div>If you ever want your hero erased — passkey, home, pack, ledger entries, and remembered map, all of it — you can do it yourself, right here.</div>`+
     `<div class="row" style="margin-top:6px"><button id="delBtn" style="background:#5a3230;border-color:#7a423c">Delete my hero</button></div>`;
     $('delBtn').onclick=()=>renderDel(1);
   }
 }
-renderDel(0);
+// The deed itself, for both doors (start over / delete): a tap must
+// ALWAYS be answered in words — Daniel found a button that answered
+// with silence (Dec 31, 2026). If the socket is down, say so here;
+// if the word is sent, say it is going; if no answer comes back,
+// say that too, and that the hero is untouched.
+let fateTimer=null;
+function fateSend(kind,box){
+  if(!ws||ws.readyState!==1){
+    box.innerHTML='<div><b>Nothing was sent</b> — you are not connected to the Vale just now, and nothing has changed. Close this menu, step back into the Vale, and try again.</div>';
+    return;
+  }
+  send({t:kind});
+  box.innerHTML=`<div>${kind==='restart'?'Sweeping your hero away…':'Deleting your hero…'}</div>`;
+  clearTimeout(fateTimer);
+  fateTimer=setTimeout(()=>{box.innerHTML='<div><b>That did not go through</b> — your hero is untouched. Check your connection and try again.</div>'},7000);
+}
+try{renderDel(0)}catch(e){}
 // ---------------- installing the app ----------------
 // Discoverable, never a nag (Daniel, Dec 31, 2026): one quiet
 // line on the gate, one standing item in this menu — and both
@@ -1152,8 +1169,8 @@ function renderInstall(){
     :'Add the Vale to your home screen and it opens like an app: on iPhone or iPad, tap <b>Share</b>, then <b>Add to Home Screen</b>; on other browsers, look in the browser’s own menu for <b>Install app</b> or <b>Add to Home screen</b>.';
   const b=$('installBtn');if(b)b.onclick=async()=>{if(!bipEvent)return;try{await bipEvent.prompt()}catch(e){}bipEvent=null;renderInstall()};
 }
-renderInstall();
-renderSnd();
+try{renderInstall()}catch(e){}
+try{renderSnd()}catch(e){}
 // ---------------- starting over ----------------
 // The gentler door beside the grave one: the hero is swept exactly
 // as in a delete, but the PASSKEY survives — you land in creation
@@ -1161,17 +1178,18 @@ renderSnd();
 function renderRestart(stage){
   const box=$('restartBox');if(!box)return;
   if(stage===1){
-    box.innerHTML=`<div>This sweeps your hero away — homestead and plantings, pack and gear, standing, boons, notices, remembered map — <b>but your passkey stays</b>. You will land in creation and begin again at level 1 with a new hero on the same passkey. Gifts already resting in a town's chest stay the town's. <b>It cannot be undone.</b></div>`+
+    box.innerHTML=`<div>This sweeps your hero away — homestead and plantings, pack and gear, standing, boons, remembered map — <b>but your passkey stays</b>. You will land in creation and begin again at level 1 with a new hero on the same passkey. Gifts already resting in a town's chest stay the town's, and <b>a sponsored notice you put on the board stays on the board</b>, under the name it carries — it was bought for good, and it is not your hero's to sweep away. <b>It cannot be undone.</b></div>`+
     `<div class="row" style="margin-top:6px"><button id="restartYes" style="background:#5a4a30;border-color:#7a653c">Yes — start over</button><button id="restartNo">Keep my hero</button></div>`;
-    $('restartYes').onclick=()=>send({t:'restart'});
+    $('restartYes').onclick=()=>fateSend('restart',box);
     $('restartNo').onclick=()=>renderRestart(0);
+    box.scrollIntoView({block:'nearest'});
   }else{
     box.innerHTML=`<div>Want to begin again? Your hero can be swept away and a new one made — on the same passkey, no new key to keep.</div>`+
     `<div class="row" style="margin-top:6px"><button id="restartBtn" style="background:#5a4a30;border-color:#7a653c">Start over</button></div>`;
     $('restartBtn').onclick=()=>renderRestart(1);
   }
 }
-renderRestart(0);
+try{renderRestart(0)}catch(e){}
 
 let lastPbKey='';
 function renderBoon(pb){

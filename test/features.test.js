@@ -174,7 +174,9 @@ test('delete my hero: every row keyed to the hero goes; the world and others sta
   assert.equal(count('SELECT COUNT(*) AS n FROM chest_ledger WHERE player_id = ?'), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM chest_standing WHERE player_id = ?'), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM notable_claims WHERE player_id = ?'), 0);
-  assert.equal(count('SELECT COUNT(*) AS n FROM ad_submissions WHERE player_id = ?'), 0);
+  // …but a sponsored notice is the sponsor's property, not the
+  // hero's: it is NOT swept, even by a delete (Daniel's law).
+  assert.equal(count('SELECT COUNT(*) AS n FROM ad_submissions WHERE player_id = ?'), 1, 'the sponsored notice survives its hero');
   assert.equal(count('SELECT COUNT(*) AS n FROM seen_tiles WHERE player_id = ?'), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM project_contributors WHERE player_id = ?'), 0);
   // The world keeps its shape; the name comes out of it.
@@ -249,7 +251,7 @@ test('start over: every row keyed to the hero goes — but the passkey survives 
   assert.equal(count('SELECT COUNT(*) AS n FROM chest_ledger WHERE player_id = ?'), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM chest_standing WHERE player_id = ?'), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM notable_claims WHERE player_id = ?'), 0);
-  assert.equal(count('SELECT COUNT(*) AS n FROM ad_submissions WHERE player_id = ?'), 0);
+  assert.equal(count('SELECT COUNT(*) AS n FROM ad_submissions WHERE player_id = ?'), 1, 'the sponsored notice survives a start over too');
   assert.equal(count('SELECT COUNT(*) AS n FROM seen_tiles WHERE player_id = ?'), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM project_contributors WHERE player_id = ?'), 0);
   assert.equal(store.getGear(gifted.id).town_id, 1, 'the gifted Pot stays the town’s');
@@ -545,4 +547,70 @@ test('the board in two chambers: sponsored complete and newest-first on top, the
   assert.equal(b.news[0], 'Notice number 15 — someone fell.', 'the news runs newest first');
   assert.equal(b.news[11], 'Notice number 4 — someone fell.', 'the cap keeps the most recent');
   assert.equal(b.newsCap, 12, 'the board says its cap plainly');
+});
+
+test('start over and delete, encumbered: the sweep holds, and a sponsored notice survives its hero', async (t) => {
+  // Daniel's own report (Dec 31, 2026): Start over failed on his real
+  // hero — the one carrying a live sponsored post, a fallen bundle,
+  // overflow and a Tending pour, a plot and plantings. This matrix
+  // is that hero, twice: once through each door. The law: a hero's
+  // fate never holds a sponsored notice hostage, and a perpetual
+  // notice never vanishes because its sponsor's hero went away.
+  const { handle, base, wsBase } = await startTestServer();
+  t.after(() => handle.close());
+  const store = handle.store;
+  const now = Date.now();
+  const vale = handle.internals.world.towns[0];
+  let salt = 0;
+
+  async function encumber(name) {
+    salt += 7;
+    const h = await joinPlayer(handle, base, wsBase, makeCredential(), name, 'gardener');
+    const id = h.playerId;
+    const plot = store.allPlots().find((q) => !store.homesteadByPlot(q.plot_id));
+    store.claimPlot(plot.plot_id, id);
+    const pl1 = store.addPlanting(plot.plot_id, plot.x, plot.y, 'garden', now);
+    store.setPlantingGarden(pl1.id, { planterId: id, homeTownId: vale.id, growthMs: 1e5, anchorAt: now, waterUntil: now + 1e5, lastYieldAt: 0 });
+    const pl2 = store.addPlanting(-1, 30 + salt, 30, 'sapling', now);
+    store.setPlantingGarden(pl2.id, { planterId: id, homeTownId: vale.id, growthMs: 1e5, anchorAt: now, waterUntil: now + 1e5, lastYieldAt: 0 });
+    store.addStack(id, 'berries', 3);
+    store.setSeen(id, vale.id, Buffer.alloc(64, 1));
+    store.chestLedgerAdd(vale.id, id, name, 'berries', 1, 'gave', now);
+    store.db.prepare('UPDATE players SET overflow = 42 WHERE id = ?').run(id);
+    store.addTending(vale.id, 42);
+    store.chestLedgerAdd(vale.id, id, name, 'tending', 42, 'gave', now);
+    store.addBundle(id, name, 70 + salt, 70, { berries: 2 }, now);
+    const ad = store.addAd(id, name, null, 'Go Test!', now);
+    store.adPaid(ad.id, now);
+    store.bumpImpression(ad.id, '2026-12-31');
+    return { ...h, adId: ad.id };
+  }
+
+  // -- Start over -------------------------------------------------
+  {
+    const h = await encumber('Encumbered Restart');
+    h.conn.ws.send(JSON.stringify({ t: 'restart' }));
+    await waitFor(() => h.conn.msgs.some((m) => m.t === 'restarted'), 4000, 'the restart answers');
+    await waitFor(() => !store.getPlayer(h.playerId), 4000, 'the hero is swept');
+    const ad = store.getAd(h.adId);
+    assert.ok(ad && ad.status === 'live', 'the sponsored notice survives the restart, still live');
+    assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM ad_impressions WHERE ad_id = ?').get(h.adId).n, 1, 'its reader counts survive with it');
+    assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM bundles WHERE owner_id = ?').get(h.playerId).n, 0, 'the fallen bundle is swept');
+    assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM plantings WHERE planter_id = ?').get(h.playerId).n, 0, 'the planter’s mark is swept');
+    assert.ok(store.getCredential(h.credId), 'the passkey survives a start over');
+  }
+  // -- Delete ------------------------------------------------------
+  {
+    const h = await encumber('Encumbered Delete');
+    h.conn.ws.send(JSON.stringify({ t: 'delhero' }));
+    await waitFor(() => h.conn.msgs.some((m) => m.t === 'deleted'), 4000, 'the delete answers');
+    await waitFor(() => !store.getPlayer(h.playerId), 4000, 'the hero is swept');
+    const ad = store.getAd(h.adId);
+    assert.ok(ad && ad.status === 'live', 'the sponsored notice survives the delete, still live');
+    assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM ad_impressions WHERE ad_id = ?').get(h.adId).n, 1, 'its reader counts survive with it');
+    assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM bundles WHERE owner_id = ?').get(h.playerId).n, 0, 'the fallen bundle is swept');
+    assert.ok(!store.getCredential(h.credId), 'the passkey goes with a delete');
+  }
+  // The town's Tending — the town's own record — outlives both heroes.
+  assert.ok(store.db.prepare('SELECT tending FROM towns WHERE id = ?').get(vale.id).tending >= 84, 'the Tending stays with the town');
 });

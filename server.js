@@ -2955,8 +2955,17 @@ function createServer(overrides = {}) {
   // and close the door behind them. The same passkey may afterwards
   // register a fresh hero — nothing of the old one remains to stop it.
   function deleteHero(p) {
+    // A failed sweep must never be silent (Daniel, Dec 31, 2026):
+    // the store sweep is one transaction, so a throw leaves the
+    // hero whole — say so in plain words and keep the door open.
     const credId = store.credIdForPlayer(p.id);
-    store.deletePlayer(p.id);
+    try {
+      store.deletePlayer(p.id);
+    } catch (e) {
+      console.error('delete failed for hero', p.id, e);
+      sendNote(p, 'Deleting your hero did not happen — your hero is untouched. Try again, and if it keeps failing, tell the author.');
+      return;
+    }
     if (players.get(p.id) === p) players.delete(p.id);
     pulses.delete(p.id);
     zoneNotes.delete(p.id);
@@ -2976,7 +2985,14 @@ function createServer(overrides = {}) {
   // ceremony). The difference from delete is one row and one door:
   // the credential row stays, and creation, not the landing, waits.
   function restartHero(p) {
-    store.restartPlayer(p.id);
+    // As in deleteHero: a failed sweep is spoken, never silent.
+    try {
+      store.restartPlayer(p.id);
+    } catch (e) {
+      console.error('restart failed for hero', p.id, e);
+      sendNote(p, 'Starting over did not happen — your hero is untouched. Try again, and if it keeps failing, tell the author.');
+      return;
+    }
     if (players.get(p.id) === p) players.delete(p.id);
     pulses.delete(p.id);
     zoneNotes.delete(p.id);
