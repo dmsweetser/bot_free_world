@@ -4519,6 +4519,18 @@ function createServer(overrides = {}) {
         const hx = m.home.x + 0.5 - m.x, hy = m.home.y + 0.5 - m.y;
         const hl = Math.hypot(hx, hy);
         if (hl > 0.5) { vx = (hx / hl) * spec.spd * 0.45; vy = (hy / hl) * spec.spd * 0.45; }
+      } else if (Math.hypot(m.home.x + 0.5 - m.x, m.home.y + 0.5 - m.y) > 12) {
+        // Strayed far from home: the random walk is unbiased, so
+        // over a long session a zone's pack — and its alpha —
+        // drifts tiles away from the lair it is named for, and a
+        // hero can find the Warrens standing empty (the loop's
+        // leg 7 stood at Grubjaw's lair with three beasts in
+        // sight and no alpha, Jan 1). Beyond a dozen tiles the
+        // drift turns homeward, the way the town-edge rule
+        // already turns it: lairs keep their keepers.
+        const hx = m.home.x + 0.5 - m.x, hy = m.home.y + 0.5 - m.y;
+        const hl = Math.hypot(hx, hy);
+        if (hl > 0.5) { vx = (hx / hl) * spec.spd * 0.45; vy = (hy / hl) * spec.spd * 0.45; }
       } else {
         if (now >= m.wanderUntil) {
           m.wanderUntil = now + 1500 + Math.random() * 2500;

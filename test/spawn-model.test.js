@@ -96,3 +96,22 @@ test('the spawn model: band strength, company tables, shared kills, personal for
   assert.ok(h2.p.xp > xp2, 'the bystander in the fight gains in full too — no kill to steal');
   assert.equal(h2.p.xp - xp2, h1.p.xp - xp1, 'the shares are equal and whole');
 });
+
+test('strays come home: a beast far from its lair drifts back', async (t) => {
+  const { handle } = await startTestServer();
+  t.after(() => handle.close());
+  const I = handle.internals;
+  const warrens = I.zones().find((z) => z.name === 'Goblin Warrens');
+  const gob = I.monsters.find((m) => m.zone === warrens && m.kind === 0 && !m.alpha);
+  assert.ok(gob, 'a goblin of the Warrens');
+  // Set it down thirty tiles from home, in open country, with no
+  // quarry anywhere: the unbiased random walk would leave it
+  // wandering thereabouts forever; the homeward rule should
+  // measurably close the distance within a few seconds.
+  gob.x = gob.home.x - 30.5; gob.y = gob.home.y + 0.5;
+  gob.wdx = 0; gob.wdy = 0; gob.wanderUntil = Date.now() + 600_000;
+  const d0 = Math.hypot(gob.home.x + 0.5 - gob.x, gob.home.y + 0.5 - gob.y);
+  await sleep(3000);
+  const d1 = Math.hypot(gob.home.x + 0.5 - gob.x, gob.home.y + 0.5 - gob.y);
+  assert.ok(d1 < d0 - 1.5, `the stray closed toward home (${d0.toFixed(1)} -> ${d1.toFixed(1)} tiles)`);
+});
