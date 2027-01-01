@@ -3058,35 +3058,43 @@ if(fy<=-0.35&&bk){
     cx.restore();
   }
 }
-// arms: sleeved paper strips, skin mittens — two segments and an
-// elbow now (Daniel, Dec 31, 2026): the elbow bends on the
-// wind-up and drives through the strike, and even at rest the
-// arm hangs with a natural slight bend, never a plank
+// arms: ONE paper strip each (item 72, Daniel, Jan 1, 2027 —
+// "Elbows are still awful", third verdict). Two refinement
+// rounds on the jointed two-segment arm (items 24, 28) never
+// landed: two stroked sticks and a joint dot read as a broken
+// twig with a bead on it, worst from the front. The joint is
+// RETIRED. An arm is now a single tapered paper silhouette —
+// shoulder, elbow point, hand — filled and edged like every
+// other shape in the kit, the bend carried by the outline's
+// angle, no seam, no dot. The POSES are unchanged (the elbow
+// point still cocks on the wind-up and drives through the
+// strike; the hand's endpoint never moves, so the weapon and
+// the server's arc it must match are exactly where they were).
 const sleeve=o.ad===4?'#78899d':o.ad===5?'#718ba1':o.ad===7?'#637489':o.ad===9?'#23233c':o.ad===3?'#36386a':o.ad===6?'#6b5d49':o.ad===2||o.ad===10?'#574c3f':o.ad===1||o.ad===14?'#392e26':o.ad===17?'#3f3731':o.ad===16?'#29211b':o.ad===15?'#413a32':o.ad===13?'#323d2f':o.ad===12?'#59687b':o.ad===11?'#59514a':col;
 const swg=o.moving?Math.sin(o.phase)*2.4*u:Math.sin(now*0.0016+seed*2)*0.4*u;
-// one arm, two segments: shoulder → elbow → hand. The elbow is
-// the midpoint pushed along the arm's outward perpendicular by
-// `bend` — a slight bow at rest, a deep cock on the wind-up,
-// driving near-straight through the strike. The hand's endpoint
-// never moves, so the weapon (and the server's arc it must
-// match) is exactly where it always was.
 const armTo=(shx,shy,hx,hy,bend,ox=0,oy=0,exy=null)=>{
   let ex,ey;
   if(exy){ex=exy[0];ey=exy[1]}
   else{const dx=hx-shx,dy=hy-shy;ex=shx+dx/2+dy*bend+ox;ey=shy+dy/2-dx*bend+oy}
-  // Every other shape in the paper kit wears its darker edge
-  // (pFill strokes pEdge as it fills); the arms were bare strokes
-  // in nearly the shirt's own green, so from the front they melted
-  // into the torso and only the elbow dot showed — sitting on the
-  // belly like a button (item 28, Daniel, Jan 1, 2027: "the elbow
-  // is still wonky"). The segments wear the edge now, like
-  // everything else in the kit.
-  const seg=(x1,y1,x2,y2,w)=>{pLine(cx,x1,y1,x2,y2,pEdge(sleeve),w+2.2*u);pLine(cx,x1,y1,x2,y2,sleeve,w)};
-  seg(shx,shy,ex,ey,5.6*u);
-  seg(ex,ey,hx,hy,5.2*u);
-  pCirc(cx,ex,ey,3.1*u,sleeve); // the elbow itself: a paper
-  dot(ex,ey,1.5*u,'rgba(0,0,0,0.20)'); // joint the eye can find
-  pCirc(cx,hx,hy,2.7*u,'#dba77b');
+  // The strip: three stations (shoulder, elbow, hand) with a
+  // half-width each, perpendicular to the local run; the six
+  // points make one closed paper shape, widest at the shoulder,
+  // narrowest at the wrist — a sleeve, not a skeleton.
+  const pts=[[shx,shy,3.3],[ex,ey,2.9],[hx,hy,2.3]];
+  const L=[],R=[];
+  for(let i=0;i<3;i++){
+    const px=pts[i][0],py=pts[i][1],w=pts[i][2]*u;
+    const ax=(i===2?hx-ex:(i===1?hx-shx:ex-shx)),ay=(i===2?hy-ey:(i===1?hy-shy:ey-shy));
+    const m=Math.hypot(ax,ay)||1,nx=-ay/m,ny=ax/m;
+    L.push([px+nx*w,py+ny*w]);R.push([px-nx*w,py-ny*w]);
+  }
+  cx.beginPath();
+  cx.moveTo(L[0][0],L[0][1]);cx.lineTo(L[1][0],L[1][1]);cx.lineTo(L[2][0],L[2][1]);
+  cx.lineTo(R[2][0],R[2][1]);cx.lineTo(R[1][0],R[1][1]);cx.lineTo(R[0][0],R[0][1]);
+  cx.closePath();
+  cx.fillStyle=sleeve;cx.fill();
+  cx.strokeStyle=pEdge(sleeve);cx.lineWidth=1.5*u;cx.lineJoin='round';cx.stroke();
+  pCirc(cx,hx,hy,2.7*u,'#dba77b'); // the hand, where it always was
 };
 // From the front, the elbow is PLACED, not bent toward: the side
 // view reads (Daniel: "a little better") because its elbow lands
