@@ -301,8 +301,33 @@ async function main() {
       await page.waitForFunction(() => document.getElementById('promptTxt').textContent.includes('fallen bundle'), null, { timeout: 9000 });
       ok(true, 'bundle: the fallen bundle waits where the hero fell, and offers itself');
       await shot(page, 'loop-bundle-waits.png');
-      await page.keyboard.press('KeyE');
-      await page.waitForFunction(() => (S.me.sd || [0, 0, 0, 0])[1] >= 1, null, { timeout: 8000 });
+      // The gather itself can be interrupted by the country — the
+      // bundle waits among the wolves that felled him, and a hero
+      // can fall again with his hand on it (an anchor run did).
+      // Snatch, and if the country says no, come back and snatch
+      // again, as a player would.
+      let gatheredBack = false;
+      for (let attempt = 0; attempt < 4 && !gatheredBack; attempt++) {
+        if (attempt > 0) {
+          if (await page.evaluate(() => document.getElementById('death').style.display === 'flex').catch(() => false)) {
+            await page.click('#deathOk').catch(() => {});
+            await page.waitForFunction(() => document.getElementById('death').style.display === 'none', null, { timeout: 8000 }).catch(() => {});
+            note(`bundle: fell again at the gather (attempt ${attempt}) — returning for the bundle`);
+          }
+          await walkTo(page, fellAt.x + 0.5, fellAt.y + 0.5, 60000).catch(() => {});
+          for (let nudge = 0; nudge < 10; nudge++) {
+            const t = await page.evaluate(() => ({ x: Math.floor(myPos.x), y: Math.floor(myPos.y) }));
+            if (t.x === fellAt.x && t.y === fellAt.y) break;
+            const key = Math.abs(fellAt.x + 0.5 - (t.x + 0.5)) >= Math.abs(fellAt.y + 0.5 - (t.y + 0.5))
+              ? (fellAt.x > t.x ? 'KeyD' : 'KeyA') : (fellAt.y > t.y ? 'KeyS' : 'KeyW');
+            await page.keyboard.down(key); await sleep(150); await page.keyboard.up(key); await sleep(120);
+          }
+          await page.waitForFunction(() => document.getElementById('promptTxt').textContent.includes('fallen bundle'), null, { timeout: 9000 }).catch(() => {});
+        }
+        await page.keyboard.press('KeyE');
+        gatheredBack = await page.waitForFunction(() => (S.me.sd || [0, 0, 0, 0])[1] >= 1, null, { timeout: 8000 }).then(() => true).catch(() => false);
+      }
+      if (!gatheredBack) throw new Error('bundle: the gather never took, though the bundle waited');
       ok(true, 'bundle: the seed is back in the pouch — the road home is whole');
       await ctx.close();
     }
