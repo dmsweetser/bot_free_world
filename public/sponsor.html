@@ -35,6 +35,7 @@ a{color:#8a6d1f;font-weight:600}
 <li><b>If it's approved, a payment link is emailed to you</b> — a Stripe checkout page made for your notice alone.</li>
 <li><b>When payment lands, your notice goes up</b> on the board — and stays. One payment, for good: it does not expire and does not come down. Sponsored notices stand newest first in their own section at the board's top: the newest sponsor takes the top spot, and sponsoring again takes it back.</li>
 </ol>
+<p class="small">One honest word about those reader counts, before any money moves: they count <b>devices, not people</b>. A passkey lives on the one device it was made on, and the Vale knows passkeys — so a reader who visits on both a phone and a laptop counts as two readers that day, one for each device. Each device counts once a day, however often it opens the board, and no record of who read what is ever kept — only the daily numbers.</p>
 <p class="small">Payment itself is handled by Stripe; this site never sees your card. What we keep about a submission — your notice, your name, your email, and its place in the line above — is written down in full on the <a href="/privacy">privacy page</a>.</p>
 
 <form id="f">
@@ -56,7 +57,7 @@ a{color:#8a6d1f;font-weight:600}
 const $=i=>document.getElementById(i);
 // Arriving back from a checkout page: say what happened, plainly.
 const q=new URLSearchParams(location.search);
-if(q.get('paid')==='1'){$('msg').textContent='Thank you — Stripe has your payment. As soon as it confirms, your notice goes up on the board for good. The author will send you a private link where you can watch its reader counts — distinct verified humans, counted once a day each.'}
+if(q.get('paid')==='1'){$('msg').textContent='Thank you — Stripe has your payment. As soon as it confirms, your notice goes up on the board for good. The author will send you a private link where you can watch its reader counts — counted once per device, per day.'}
 if(q.get('paid')==='0'){$('msg').textContent='That checkout was left unfinished — no payment was taken. Your notice still waits with the author; the payment link in your email will work when you’re ready.'}
 $('f').addEventListener('submit',async(ev)=>{
   ev.preventDefault();$('err').textContent='';$('msg').textContent='';

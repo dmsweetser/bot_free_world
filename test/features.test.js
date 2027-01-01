@@ -489,7 +489,11 @@ test('the sponsor page is served, and the landing page links it', async (t) => {
   const landing = await (await fetch(base + '/')).text();
   assert.ok(landing.includes('href="/sponsor"'), 'the gate links the sponsor page');
   assert.ok(landing.includes('no password, no API key'), 'the disclaimer explains the how: no other door');
-  assert.ok(landing.includes('two distinct verified humans'), 'the disclaimer explains the how: two bodies');
+  assert.ok(landing.includes('take two heroes') && landing.includes('two of them, standing together'), 'the disclaimer explains the how: two heroes — heroes, not "humans" (Daniel, Jan 1, 2027)');
+  assert.ok(!landing.includes('distinct verified humans'), 'no surface claims distinct humans any more');
+  assert.ok(landing.includes('Your passkey lives on this device'), 'the gate says the hero is bound to this device');
+  assert.ok(txt.includes('devices, not people'), 'the sponsor page explains the counting before any money moves');
+  assert.ok(!txt.includes('distinct verified humans'), 'the sponsor page makes no distinct-humans claim');
 });
 
 test('readership: distinct heroes per day, aggregate only, behind a private token', async (t) => {
@@ -517,6 +521,9 @@ test('readership: distinct heroes per day, aggregate only, behind a private toke
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.ok(html.includes('Counted words'), 'the page names the notice');
+  assert.ok(html.includes('once per device, per day'), 'the stats page tells the sponsor the count is per device');
+  assert.ok(html.includes('counts as two readers'), 'the stats page spells out the phone-and-laptop case');
+  assert.ok(!html.includes('distinct verified humans'), 'the stats page makes no distinct-humans claim');
   assert.ok(html.includes('2'), 'the page shows the count');
   assert.ok(!html.includes('Reader One') && !html.includes('Reader Two'), 'no reader is ever named');
   assert.equal((await fetch(base + '/ads/stats/nope-not-a-token')).status, 404, 'a wrong token opens nothing');

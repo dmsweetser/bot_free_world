@@ -442,9 +442,9 @@ const PILE_POS = { x: 32, y: 25 }; // the project's material pile
 const BARN_RECT = { x0: 33, y0: 24, x1: 36, y1: 26 }; // the barn site / barn
 
 // The fellowship gate: two standing stones; the way into the troll
-// hollow's treasure nook opens only while two distinct players stand on
-// both stones at once. Progress past it takes two verified-present
-// humans acting together — no single body, however tireless, suffices.
+// hollow's treasure nook opens only while two distinct heroes stand on
+// both stones at once. The gate counts heroes — passkeys — not the
+// hands behind them; the copy says heroes, never "two humans."
 const STONES = [{ x: 50, y: 11 }, { x: 50, y: 17 }];
 const GATE_TILE = { x: 53, y: 14 };
 const NOOK = { x0: 54, y0: 9, x1: 61, y1: 19 };
@@ -2831,9 +2831,12 @@ function createServer(overrides = {}) {
 
   // A sponsor's own readership, behind the unguessable token the
   // notice received when it went live. The page shows ONLY that
-  // notice's aggregate counts — daily distinct-human numbers and
-  // their total. No other notice, no hero, no identity: there is
-  // nothing else to show, because nothing else is kept.
+  // notice's aggregate counts — daily reader counts and their
+  // total, one count per hero per day; and since a hero is one
+  // device's passkey, the page says plainly that devices are
+  // what is counted (Daniel, Jan 1, 2027). No other notice, no
+  // hero, no identity: there is nothing else to show, because
+  // nothing else is kept.
   app.get('/ads/stats/:token', (req, res) => {
     const ad = store.adByToken(String(req.params.token || ''));
     if (!ad || ad.status !== 'live') return res.status(404).send('No notice answers to that link.');
@@ -2850,7 +2853,7 @@ function createServer(overrides = {}) {
 <body><main><h1>Your notice’s readers</h1>
 <div>“${esc(ad.text)}”</div>
 <div class="small">— ${esc(ad.author || ad.player_name)} · on the board since ${liveDay} · it runs for good</div>
-<p>Readers are counted as <b>distinct verified humans per day</b>: every hero in the Vale is a passkey-proven person, and each person counts once a day, however often they open the board. No record of who saw it is ever kept — only these daily counts exist.</p>
+<p>Readers are counted <b>once per device, per day</b>. Every hero in the Vale is proven by a passkey, and a passkey lives on one device — so the Vale counts devices, not people: a player who opens the board on both a phone and a laptop counts as two readers that day, while each device counts only once, however often it opens the board. No record of who saw it is ever kept — only these daily counts exist.</p>
 <table>${body}</table>
 <p><b>${total}</b> reader-day${total === 1 ? '' : 's'} in all.</p>
 </main></body></html>`);
@@ -4330,8 +4333,11 @@ function createServer(overrides = {}) {
   // hero is actually shown it on the board — deduplicated per hero
   // per notice per day by marks that live ONLY in this memory
   // (gone tomorrow), while the store keeps nothing but the daily
-  // aggregate: per notice, per day, a distinct-human count. No
-  // record of which heroes saw what exists anywhere.
+  // aggregate: per notice, per day, a count of heroes shown —
+  // and a hero being one device's passkey, it is a count of
+  // devices as much as of people; every surface that describes
+  // it says so (Daniel, Jan 1, 2027). No record of which heroes
+  // saw what exists anywhere.
   const impressionMarks = new Map(); // `${day}:${adId}` -> Set of hero ids, memory only
   let impressionDay = '';
   function countImpressions(p, live) {
