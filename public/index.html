@@ -2770,6 +2770,30 @@ function drawPlant(pl,now){
 // progress, 0..1); a bow is held across the body; a sling hangs
 // ready with its stone.
 const WBL=[11,12,14,15,0,0,17,19,21,0,0,0,0,20,0,0,11,0,0,0,9,13,0,0,0,16,15,24,0,0],WBC=['#483d34','#8696a8','#afbbc8','#cdd7e4','','','#dfeaf8','#cdd7e4','#fff3b9','','','','','#f5e29a','','','#8696a8','#afbbc8','','','#a7b3c2','#8696a8','#afbbc8','','','#cdd7e4','#7b8ca0','#211d1b','#fff3b9',''];
+// The bow's beats (Daniel, Jan 1, 2027): a shot used to just
+// happen — the bow sat still and an arrow appeared in the air.
+// Now the shot has its shape: DRAW (the string hand pulls back
+// to the cheek, the string deepens into its V), a held moment
+// at FULL DRAW, then RELEASE — the string snaps straight, the
+// drawn arrow is gone, and the arrow in the air is the server's
+// own projectile. The beats are timed off the swing clock the
+// server already keeps (o.swms, milliseconds since the strike),
+// so the release lands where the arrow truly leaves; the
+// animation serves the shot's real timing and never delays it —
+// the server fired on the tap, as ever, and the cadence is
+// untouched. The local hero's beats run a touch longer: his own
+// tap starts them, and his draw deserves to be seen.
+function bowShotAt(o){
+  if(o.swms==null||o.swms<0)return null;
+  const t=o.swms;
+  const D=o.mine?120:75,H=o.mine?205:135,R=o.mine?230:160,S=o.mine?305:250;
+  if(t>=S)return null;
+  const ease=k=>k*k*(3-2*k);
+  if(t<D){const d=ease(t/D);return{draw:d,blend:d,released:false}}
+  if(t<H)return{draw:1,blend:1,released:false};
+  if(t<R)return{draw:1-(t-H)/(R-H),blend:1,released:true};
+  return{draw:0,blend:1-(t-R)/(S-R),released:true};
+}
 function drawWeapon(sx,sy,o,bob){
 const wd=o.wd;if(wd==null||wd<0||!WCAT[wd])return;
 if(o.fv[1]<=-0.35&&!(o.swing>0&&o.swing<1))return; // seen from
@@ -2780,16 +2804,35 @@ const fx=o.fv[0],fy=o.fv[1],baseA=Math.atan2(fy,fx);
 const hx=sx+Math.cos(baseA)*10*u,hy=sy-16*u+bob+Math.sin(baseA)*2.5*u;
 if(kind==='bow'||kind==='longbow'){
   const R=(kind==='longbow'?13:9.5)*u;
+  const bs=bowShotAt(o);
   cx.save();cx.translate(hx,hy);cx.rotate(baseA*0.4);
   cx.strokeStyle='#5a4028';cx.lineWidth=3.4*u;cx.lineCap='round';
   cx.beginPath();cx.arc(0,0,R,-1.15,1.15);cx.stroke();
+  const tipA=[Math.cos(-1.15)*R,Math.sin(-1.15)*R],tipB=[Math.cos(1.15)*R,Math.sin(1.15)*R];
   cx.strokeStyle='#e8e2d2';cx.lineWidth=1.2*u;
-  cx.beginPath();cx.moveTo(Math.cos(-1.15)*R,Math.sin(-1.15)*R);cx.lineTo(Math.cos(1.15)*R,Math.sin(1.15)*R);cx.stroke();
-  // an arrow rests on the string, fletched and ready
-  cx.strokeStyle='#8a6a42';cx.lineWidth=1.6*u;
-  cx.beginPath();cx.moveTo(-R*0.55,0);cx.lineTo(R*0.95,0);cx.stroke();
-  tri(R*0.95,0,R*0.66,-2*u,R*0.66,2*u,'#cdd7e4');
-  tri(-R*0.55,0,-R*0.24,-2.6*u,-R*0.18,0,'#c23a30');tri(-R*0.55,0,-R*0.24,2.6*u,-R*0.18,0,'#c23a30');
+  if(bs&&!bs.released){
+    // the string, drawn: two runs meeting at the nock, pulled
+    // back toward the cheek by the draw itself — and the arrow
+    // nocked on it, drawn with it, head past the bow
+    const nk=-bs.draw*R*0.62;
+    cx.beginPath();cx.moveTo(tipA[0],tipA[1]);cx.lineTo(nk,0);cx.lineTo(tipB[0],tipB[1]);cx.stroke();
+    cx.strokeStyle='#8a6a42';cx.lineWidth=1.6*u;
+    cx.beginPath();cx.moveTo(nk,0);cx.lineTo(R*0.95,0);cx.stroke();
+    tri(R*0.95,0,R*0.66,-2*u,R*0.66,2*u,'#cdd7e4');
+    tri(nk,0,nk+R*0.31,-2.6*u,nk+R*0.37,0,'#c23a30');tri(nk,0,nk+R*0.31,2.6*u,nk+R*0.37,0,'#c23a30');
+  }else{
+    cx.beginPath();cx.moveTo(tipA[0],tipA[1]);cx.lineTo(tipB[0],tipB[1]);cx.stroke();
+    if(!bs){
+      // at rest, an arrow rests on the string, fletched and ready
+      cx.strokeStyle='#8a6a42';cx.lineWidth=1.6*u;
+      cx.beginPath();cx.moveTo(-R*0.55,0);cx.lineTo(R*0.95,0);cx.stroke();
+      tri(R*0.95,0,R*0.66,-2*u,R*0.66,2*u,'#cdd7e4');
+      tri(-R*0.55,0,-R*0.24,-2.6*u,-R*0.18,0,'#c23a30');tri(-R*0.55,0,-R*0.24,2.6*u,-R*0.18,0,'#c23a30');
+    }
+    // just released, the string stands straight and the drawn
+    // arrow is gone — the arrow in the air is the server's
+    // projectile now, drawn by the flight code
+  }
   cx.restore();return;
 }
 if(kind==='sling'){
@@ -3186,66 +3229,62 @@ if(fy<=-0.35&&bk){
     cx.restore();
   }
 }
-// arms: ONE paper strip each (item 72, Daniel, Jan 1, 2027 —
-// "Elbows are still awful", third verdict). Two refinement
-// rounds on the jointed two-segment arm (items 24, 28) never
-// landed: two stroked sticks and a joint dot read as a broken
-// twig with a bead on it, worst from the front. The joint is
-// RETIRED. An arm is now a single tapered paper silhouette —
-// shoulder, elbow point, hand — filled and edged like every
-// other shape in the kit, the bend carried by the outline's
-// angle, no seam, no dot. The POSES are unchanged (the elbow
-// point still cocks on the wind-up and drives through the
-// strike; the hand's endpoint never moves, so the weapon and
-// the server's arc it must match are exactly where they were).
+// Arms, fourth verdict (Daniel, Jan 1, 2027): "Elbows still
+// look pretty bad" — and then, naming the true culprit: "Can
+// you fix shoulders actually? The shoulders are where I see
+// issues, especially when you look up." Three arm shapes have
+// failed his eye in succession — the jointed two-piece arm
+// (items 24, 28), its repositioning, and the one-piece tapered
+// strip (item 72), whose placed elbow point still kinked
+// mid-arm and whose root met the body in a seam. So the elbow
+// is GONE — not hidden, not softened: an arm is one straight
+// tapered strip, shoulder to hand, posing by shoulder rotation
+// only, in every facing, at rest, walking, and mid-swing. And
+// the root is a SHOULDER: the strip starts buried inside the
+// body along its own line, and a rounded cap of the sleeve's
+// own cloth sits on the root, so the arm grows out of a
+// shoulder instead of being pasted beside one — from the
+// front, the side, and above all from behind, where the arms
+// root beside the hood and over the cloak. What it gives up:
+// a bent-arm silhouette. What it buys: no elbow anywhere to
+// read wrong, and a shoulder that reads as the body's own.
+// The hands land exactly where they always landed — the
+// server's geometry never moved.
 const sleeve=o.ad===4?'#78899d':o.ad===5?'#718ba1':o.ad===7?'#637489':o.ad===9?'#23233c':o.ad===3?'#36386a':o.ad===6?'#6b5d49':o.ad===2||o.ad===10?'#574c3f':o.ad===1||o.ad===14?'#392e26':o.ad===17?'#3f3731':o.ad===16?'#29211b':o.ad===15?'#413a32':o.ad===13?'#323d2f':o.ad===12?'#59687b':o.ad===11?'#59514a':col;
 const swg=o.moving?Math.sin(o.phase)*2.4*u:Math.sin(now*0.0016+seed*2)*0.4*u;
-const armTo=(shx,shy,hx,hy,bend,ox=0,oy=0,exy=null)=>{
-  let ex,ey;
-  if(exy){ex=exy[0];ey=exy[1]}
-  else{const dx=hx-shx,dy=hy-shy;ex=shx+dx/2+dy*bend+ox;ey=shy+dy/2-dx*bend+oy}
-  // The strip: three stations (shoulder, elbow, hand) with a
-  // half-width each, perpendicular to the local run; the six
-  // points make one closed paper shape, widest at the shoulder,
-  // narrowest at the wrist — a sleeve, not a skeleton.
-  const pts=[[shx,shy,3.3],[ex,ey,2.9],[hx,hy,2.3]];
-  const L=[],R=[];
-  for(let i=0;i<3;i++){
-    const px=pts[i][0],py=pts[i][1],w=pts[i][2]*u;
-    const ax=(i===2?hx-ex:(i===1?hx-shx:ex-shx)),ay=(i===2?hy-ey:(i===1?hy-shy:ey-shy));
-    const m=Math.hypot(ax,ay)||1,nx=-ay/m,ny=ax/m;
-    L.push([px+nx*w,py+ny*w]);R.push([px-nx*w,py-ny*w]);
-  }
+const armTo=(shx,shy,hx,hy)=>{
+  const dx=hx-shx,dy=hy-shy,m=Math.hypot(dx,dy)||1,ux=dx/m,uy=dy/m,nx=-uy,ny=ux;
+  const rx=shx-ux*2.6*u,ry=shy-uy*2.6*u; // the root, buried in the body along the arm's own line
+  const w0=3.3*u,w1=2.3*u; // widest at the shoulder, narrowest at the wrist — a sleeve, not a skeleton
   cx.beginPath();
-  cx.moveTo(L[0][0],L[0][1]);cx.lineTo(L[1][0],L[1][1]);cx.lineTo(L[2][0],L[2][1]);
-  cx.lineTo(R[2][0],R[2][1]);cx.lineTo(R[1][0],R[1][1]);cx.lineTo(R[0][0],R[0][1]);
+  cx.moveTo(rx+nx*w0,ry+ny*w0);cx.lineTo(hx+nx*w1,hy+ny*w1);
+  cx.lineTo(hx-nx*w1,hy-ny*w1);cx.lineTo(rx-nx*w0,ry-ny*w0);
   cx.closePath();
   cx.fillStyle=sleeve;cx.fill();
   cx.strokeStyle=pEdge(sleeve);cx.lineWidth=1.5*u;cx.lineJoin='round';cx.stroke();
+  pCirc(cx,shx,shy,3.6*u,sleeve); // the shoulder cap: the body's own round, in the sleeve's cloth
   pCirc(cx,hx,hy,2.7*u,'#dba77b'); // the hand, where it always was
 };
-// From the front, the elbow is PLACED, not bent toward: the side
-// view reads (Daniel: "a little better") because its elbow lands
-// OUTSIDE the body's outline. The front view now puts it there on
-// purpose — clear of the silhouette at rest, cocked out and up
-// beside the shoulder on the wind-up, driving through to near the
-// shoulder-hand line on the strike. The hand's endpoint never
-// moves, so the weapon still matches the server's arc.
-const frontArm=fy>0.35;
 const backArm=fy<=-0.35;
-// Item 75 (Daniel, Jan 1, 2027): from BEHIND, the old hands
-// sat at ±11.5u — inside the cloak's bell — so the arms
-// vanished into the torso and only the hand-dots peeked out
-// at the waist like belt pouches. The back gets the front's
-// own medicine: hands placed OUTSIDE the silhouette (±13.2u)
-// and elbows placed outside it too (±15.2u), so a follower
-// sees two arms hanging at the sides, swinging with the
-// waddle. Front and side facings are untouched.
+// Item 75's placement stands — from BEHIND, the hands sit
+// OUTSIDE the cloak's bell (±13.2u) so a follower sees two
+// arms hanging at the sides, swinging with the waddle — but
+// it is shoulder geometry now: the straight arm runs from its
+// shoulder cap out to the hand without touching the bell on
+// its way, and nothing kinks at the waist or the elbow that
+// is no longer there.
 let lhx=sx-11.5*u+swg*0.4,lhy=sy-10.5*u+bob+Math.abs(swg)*0.3;
 if(backArm){lhx=sx-13.2*u+swg*0.7;lhy=sy-9.8*u+bob+Math.abs(swg)*0.3}
-if(frontArm)armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,0,0,0,[sx-13.4*u,sy-16.4*u+bob]);
-else if(backArm)armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,0,0,0,[sx-15.2*u,sy-16.2*u+bob]);
-else armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy,-0.20); // the off arm, bowed outward
+// A bow in the hands makes the off arm the DRAW arm: while a
+// shot's beats run, its hand comes back to the cheek — the
+// pull every archer knows (see bowShotAt for the beats).
+const bowKindC=(o.wd!=null&&o.wd>=0&&WCAT[o.wd])?WCAT[o.wd][1]:null;
+const bowPh=(bowKindC==='bow'||bowKindC==='longbow')?bowShotAt(o):null;
+if(bowPh&&bowPh.blend>0){
+  const chx=sx-2.5*u+fx*3.5*u,chy=sy-27.5*u+bob+fy*2*u;
+  lhx+=(chx-lhx)*bowPh.blend;lhy+=(chy-lhy)*bowPh.blend;
+}
+armTo(sx-7.8*u,sy-21.5*u+bob,lhx,lhy);
 if(o.ad>=0&&ACAT[o.ad]&&(ACAT[o.ad][3]==='medium'||ACAT[o.ad][3]==='heavy')){
   // a shield rides the off arm when the armor is stout enough
   // to bear one — round, steel-banded, bossed in gold
@@ -3320,7 +3359,7 @@ if(fy>-0.35){ // a face, when the Vale can see it: oval eyes, close-set, pupils 
   // line since item 41 (Daniel, Jan 1, 2027): at play distance,
   // phone included, the fine lines washed out and the moods
   // stopped reading — same faces, same moods, thicker ink.
-  const fighting=o.swing>0&&o.swing<1;
+  const fighting=(o.swing>0&&o.swing<1)||(bowPh&&!bowPh.released&&bowPh.blend>0.25); // a drawn bow sets the face too
   cx.strokeStyle='rgba(60,35,20,0.9)';cx.lineWidth=1.6*u;cx.lineCap='round';
   if(fighting){
     cx.beginPath();cx.moveTo(sx-6.1*u+ox,cy-3.4*u+oy);cx.lineTo(sx-1.3*u+ox,cy-2*u+oy);cx.moveTo(sx+6.1*u+ox,cy-3.4*u+oy);cx.lineTo(sx+1.3*u+ox,cy-2*u+oy);cx.stroke();
@@ -3340,46 +3379,21 @@ if(hasW){const ba=Math.atan2(fy,fx);
   if(fy<=-0.35&&!inSw){
     // from behind at rest the weapon rides the back — so the
     // weapon arm hangs at the side like its fellow, gripping air
-    // no longer (backs audit, second look). Item 75: it hangs
-    // OUTSIDE the silhouette, elbow placed out, like the off arm.
-    armTo(sx+7.8*u,sy-21.5*u+bob,sx+13.2*u-swg*0.7,sy-9.8*u+bob+Math.abs(swg)*0.3,0,0,0,[sx+15.2*u,sy-16.2*u+bob]);
+    // no longer (backs audit, second look). Item 75's placement
+    // stands: OUTSIDE the silhouette, like the off arm — a
+    // straight run from the shoulder cap to the hand now.
+    armTo(sx+7.8*u,sy-21.5*u+bob,sx+13.2*u-swg*0.7,sy-9.8*u+bob+Math.abs(swg)*0.3);
   }else{
+    // the weapon hand, where it always was — the straight arm
+    // runs shoulder to hand in every facing, and the motion
+    // lives where it belongs: in drawWeapon's sweep for a
+    // blade, in the string's beats for a bow
     const hx2=sx+Math.cos(ba)*10.5*u,hy2=sy-16*u+bob+Math.sin(ba)*3*u;
-    if(frontArm){
-      // The placed front elbow (item 28): at rest it clears the
-      // silhouette; the wind-up cocks it out and UP beside the
-      // shoulder; the drive carries it through to near the
-      // shoulder-hand line, straightening as it lands.
-      let exy;
-      if(inSw&&swp<0.45){const t=swp/0.45;exy=[sx+(13.4+1.6*t)*u,sy-(16.4+4.8*t)*u+bob]}
-      else if(inSw){const t=(swp-0.45)/0.55;
-        const mx=(sx+7.8*u+hx2)/2+2.4*u,my=(sy-21.5*u+bob+hy2)/2;
-        exy=[sx+15*u+(mx-(sx+15*u))*t,sy-21.2*u+bob+(my-(sy-21.2*u+bob))*t]}
-      else exy=[sx+13.4*u,sy-16.4*u+bob];
-      armTo(sx+7.8*u,sy-21.5*u+bob,hx2,hy2,0,0,0,exy);
-    }else if(backArm){
-      // Item 75: a back-view swing used to drive the arm up
-      // BEHIND the head, where it read as a blob on the hat.
-      // The elbow is placed out beside the head instead —
-      // cocked out on the wind-up, driving through wide — so
-      // a follower sees an arm strike. The hand's endpoint is
-      // the same hx2/hy2 the server judges by, as ever.
-      let exy;
-      if(inSw&&swp<0.45){const t=swp/0.45;exy=[sx+(15.2+0.6*t)*u,sy-(16.2+3.6*t)*u+bob]}
-      else if(inSw){const t=(swp-0.45)/0.55;
-        const mx=(sx+7.8*u+hx2)/2+3.2*u,my=(sy-21.5*u+bob+hy2)/2;
-        exy=[sx+15.8*u+(mx-(sx+15.8*u))*t,sy-19.8*u+bob+(my-(sy-19.8*u+bob))*t]}
-      else exy=[sx+15.2*u,sy-16.2*u+bob];
-      armTo(sx+7.8*u,sy-21.5*u+bob,hx2,hy2,0,0,0,exy);
-    }else{
-      const bend=inSw?(swp<0.45?0.16+0.42*(swp/0.45):0.58-0.52*((swp-0.45)/0.55)):0.16;
-      armTo(sx+7.8*u,sy-21.5*u+bob,hx2,hy2,bend);
-    }
+    armTo(sx+7.8*u,sy-21.5*u+bob,hx2,hy2);
   }
 }else{
-  if(frontArm)armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0,0,0,[sx+13.4*u,sy-16.4*u+bob]);
-  else if(backArm)armTo(sx+7.8*u,sy-21.5*u+bob,sx+13.2*u-swg*0.7,sy-9.8*u+bob+Math.abs(swg)*0.3,0,0,0,[sx+15.2*u,sy-16.2*u+bob]);
-  else armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3,0.14);
+  if(backArm)armTo(sx+7.8*u,sy-21.5*u+bob,sx+13.2*u-swg*0.7,sy-9.8*u+bob+Math.abs(swg)*0.3);
+  else armTo(sx+7.8*u,sy-21.5*u+bob,sx+11.5*u-swg*0.4,sy-10.5*u+bob+Math.abs(swg)*0.3);
 }
 drawWeapon(sx,sy,o,bob);
 cx.restore();
@@ -3689,11 +3703,11 @@ function frame(now){
     else if(it[1]===2)drawMonster(it[2],now);
     else if(it[1]===3){
       const p=it[2],a=animFor('p'+p.id,p.x,p.y);
-      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:p.cls,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,wd:p.wd,ad:p.ad,look:p.look,swing:p.sw>=0?Math.min(1,p.sw/170):0,seed:p.id});
+      drawFigure((p.x-camX)*TILE,(p.y+0.38-camY)*TILE,{color:cloakCol(p.color),cls:p.cls,fv:FV[p.face]||FV[2],moving:a.moving,phase:a.phase,wd:p.wd,ad:p.ad,look:p.look,swing:p.sw>=0?Math.min(1,p.sw/170):0,swms:p.sw,mine:false,seed:p.id});
     }else if(meRaw){
       const a=animFor('me',myPos.x,myPos.y);
       const swingT=mySwing&&now-mySwing<220?clamp((now-mySwing)/170,0,1):0;
-      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,wd:S.me.wd,ad:S.me.ad,look:LOOK_OF[S.me.cls],swing:swingT,seed:myId});
+      drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,wd:S.me.wd,ad:S.me.ad,look:LOOK_OF[S.me.cls],swing:swingT,swms:mySwing?now-mySwing:-1,mine:true,seed:myId});
     }
   }
   // arrows and sling-stones in flight. The arrow was an ~8px
