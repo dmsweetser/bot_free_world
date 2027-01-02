@@ -3,7 +3,10 @@
      cut-out style, an angry-face Gardener hitting a troll with
      the Iron Pot, mid-conk. Rendered to public/share-card.png at
      1200x630 by screenshot; regenerate with scripts/render-share-card.mjs.
-     No bot line here: the invitation is about the place and the fun. -->
+     No bot line here: the invitation is about the place and the fun.
+     Redrawn later on Jan 1, 2027 at Daniel's word ("more game
+     accurate gardener"): both figures now follow the game's own
+     sprite code shape for shape — see the notes in each group. -->
 <meta charset="utf-8">
 <style>
   html, body { margin: 0; padding: 0; width: 1200px; height: 630px; overflow: hidden; }
@@ -73,90 +76,142 @@
     <circle cx="318" cy="534" r="5" fill="#5277b3"/><circle cx="342" cy="530" r="5" fill="#3a5f9e"/>
   </g>
 
-  <!-- THE TROLL, right — big, hunched, and about to be sorry -->
-  <g transform="rotate(4 880 380)">
-    <!-- legs and great feet -->
-    <path d="M838 470 L828 540 L876 540 L872 470 Z" fill="#5d6b52"/>
-    <path d="M936 470 L946 540 L998 540 L990 470 Z" fill="#5d6b52"/>
-    <ellipse cx="838" cy="546" rx="34" ry="10" fill="#77855f"/>
-    <ellipse cx="986" cy="546" rx="34" ry="10" fill="#77855f"/>
-    <!-- the great belly body -->
-    <path d="M806 300 Q796 440 830 486 Q912 512 994 486 Q1028 440 1018 300 Q1006 232 912 228 Q818 232 806 300 Z" fill="#77855f"/>
-    <ellipse cx="912" cy="420" rx="62" ry="52" fill="#8b9a70"/>
-    <!-- loincloth -->
-    <path d="M836 452 L988 452 L978 500 L846 500 Z" fill="#6d4c2f"/>
-    <path d="M858 452 L866 500 M912 452 L912 504 M966 452 L958 500" stroke="#573d24" stroke-width="5"/>
-    <!-- far arm, dangling -->
-    <path d="M812 320 Q766 380 776 446 Q780 470 800 466 Q818 462 814 436 Q806 386 828 344 Z" fill="#6d7d54"/>
-    <circle cx="796" cy="462" r="17" fill="#77855f"/>
-    <!-- near arm, flung up by the conk -->
-    <path d="M1006 316 Q1064 268 1058 214 Q1056 192 1038 196 Q1018 200 1022 228 Q1026 268 986 296 Z" fill="#6d7d54"/>
-    <circle cx="1044" cy="200" r="16" fill="#77855f"/>
-    <!-- the head: long jaw, heavy brow, dizzy eyes -->
-    <g transform="rotate(-7 912 210)">
-      <path d="M836 168 Q830 250 862 276 Q912 296 962 276 Q994 250 988 168 Q984 116 912 112 Q840 116 836 168 Z" fill="#7f9066"/>
-      <path d="M856 262 Q912 282 968 262 L962 292 Q912 306 862 292 Z" fill="#71835a"/>
-      <!-- tusks -->
-      <path d="M872 288 L880 268 L890 288 Z" fill="#e8e4cf"/>
-      <path d="M934 288 L942 268 L952 288 Z" fill="#e8e4cf"/>
-      <!-- the heavy brow -->
-      <path d="M842 176 Q912 156 982 176 L978 196 Q912 178 846 196 Z" fill="#5d6b52"/>
-      <!-- dizzy spiral eyes -->
-      <g stroke="#2c2119" stroke-width="4.5" fill="none" stroke-linecap="round">
-        <path d="M868 218 a10 10 0 1 1 10 10 a7 7 0 1 0 7 -7 a4 4 0 1 1 4 4"/>
-        <path d="M934 218 a10 10 0 1 1 10 10 a7 7 0 1 0 7 -7 a4 4 0 1 1 4 4"/>
+  <!-- THE TROLL, right — redrawn Jan 1, 2027 to the game's own
+       cave troll (drawMonster): one great round mossy body, small
+       round ears, a brow ridge like a lintel, broad flat nose, two
+       downward tusks, a spade free hand and the knotted club in the
+       other. The spiral eyes stay — they are the conk's own joke,
+       the one liberty the card takes. -->
+  <g transform="rotate(3 912 400)">
+    <!-- legs and broad toes -->
+    <rect x="822.3" y="445.6" width="48.3" height="110.4" fill="#4b5d42"/>
+    <rect x="953.4" y="445.6" width="48.3" height="110.4" fill="#4b5d42"/>
+    <ellipse cx="826.4" cy="550.5" rx="12.4" ry="7.6" fill="#1e1810"/>
+    <ellipse cx="848.5" cy="550.5" rx="12.4" ry="7.6" fill="#1e1810"/>
+    <ellipse cx="971.3" cy="550.5" rx="12.4" ry="7.6" fill="#1e1810"/>
+    <ellipse cx="993.4" cy="550.5" rx="12.4" ry="7.6" fill="#1e1810"/>
+    <!-- the great round body -->
+    <ellipse cx="912" cy="355.9" rx="103.5" ry="124.2" fill="#5b6d50"/>
+    <ellipse cx="912" cy="397.3" rx="51.8" ry="55.2" fill="#ffffff" opacity="0.08"/>
+    <!-- moss, and things living in it -->
+    <circle cx="856.8" cy="293.8" r="29" fill="#2e4a20" opacity="0.55"/>
+    <circle cx="960.3" cy="349" r="23.5" fill="#2e4a20" opacity="0.55"/>
+    <circle cx="898.2" cy="404.2" r="19.3" fill="#2e4a20" opacity="0.55"/>
+    <circle cx="960.3" cy="336.6" r="9" fill="#ba402f"/>
+    <circle cx="852.7" cy="281.4" r="7.6" fill="#ba402f"/>
+    <circle cx="960.3" cy="342.1" r="6.2" fill="#e4d7ba"/>
+    <circle cx="852.7" cy="286.9" r="5.5" fill="#e4d7ba"/>
+    <!-- the free arm, hanging long, with a hand like a spade -->
+    <path d="M822.3 280 L804.3 418" stroke="#4b5d42" stroke-width="41.4" stroke-linecap="round"/>
+    <circle cx="804.3" cy="429" r="24.8" fill="#4b5d42"/>
+    <circle cx="787.7" cy="449.7" r="7.6" fill="#5b6d50"/>
+    <circle cx="804.3" cy="449.7" r="7.6" fill="#5b6d50"/>
+    <circle cx="820.9" cy="449.7" r="7.6" fill="#5b6d50"/>
+    <!-- the club arm, flung up by the conk, club and all -->
+    <path d="M995 330 L1010 285" stroke="#4b5d42" stroke-width="41.4" stroke-linecap="round"/>
+    <g transform="translate(1010 285) rotate(52)">
+      <rect x="-17.9" y="-138" width="35.9" height="151.8" fill="#583f26"/>
+      <circle cx="0" cy="-155.3" r="38.6" fill="#583f26"/>
+      <circle cx="-12.4" cy="-165.6" r="6.9" fill="#45301c"/>
+      <circle cx="13.8" cy="-138" r="6.2" fill="#45301c"/>
+    </g>
+    <circle cx="1010" cy="285" r="23.5" fill="#5b6d50"/>
+    <!-- the head: a boulder with eyes -->
+    <g transform="rotate(-5 912 211)">
+      <circle cx="837.5" cy="217.9" r="16.6" fill="#677a5b"/>
+      <circle cx="986.5" cy="217.9" r="16.6" fill="#677a5b"/>
+      <circle cx="912" cy="211" r="73.1" fill="#677a5b"/>
+      <circle cx="958.9" cy="162.7" r="19.3" fill="#2e4a20"/>
+      <!-- the brow ridge, heavy as a lintel -->
+      <rect x="856.8" y="169.6" width="110.4" height="22.1" fill="#000000" opacity="0.30"/>
+      <!-- dizzy spiral eyes (the conk's joke, kept) -->
+      <g stroke="#2c2119" stroke-width="5" fill="none" stroke-linecap="round">
+        <path d="M870.4 207.5 a14 14 0 1 1 14 14 a9.8 9.8 0 1 0 9.8 -9.8 a5.6 5.6 0 1 1 5.6 5.6"/>
+        <path d="M925.6 207.5 a14 14 0 1 1 14 14 a9.8 9.8 0 1 0 9.8 -9.8 a5.6 5.6 0 1 1 5.6 5.6"/>
       </g>
-      <!-- wobbly mouth, tongue out -->
-      <path d="M876 258 Q912 248 948 260" stroke="#2c2119" stroke-width="5" fill="none" stroke-linecap="round"/>
-      <path d="M936 262 q4 18 -4 24 q-10 2 -10 -12 q0 -10 6 -14z" fill="#c46a7d"/>
-      <!-- ears -->
-      <path d="M838 190 L806 176 L824 214 Z" fill="#71835a"/>
-      <path d="M986 190 L1018 176 L1000 214 Z" fill="#71835a"/>
-      <!-- a lumpy nose -->
-      <ellipse cx="912" cy="238" rx="13" ry="9" fill="#71835a"/>
+      <!-- the nose, broad and flat -->
+      <ellipse cx="912" cy="234.5" rx="23.5" ry="17.9" fill="#4b5d42"/>
+      <!-- the mouth, one straight line, wobbling a little today -->
+      <path d="M888.5 259.3 Q912 253 935.5 259.3" stroke="#000000" stroke-opacity="0.45" stroke-width="8.3" fill="none" stroke-linecap="round"/>
+      <!-- tusks, pointing down -->
+      <path d="M925.8 267.6 L946.5 267.6 L935.5 292.4 Z" fill="#e2ded1"/>
+      <path d="M880.3 267.6 L895.4 267.6 L887.8 285.5 Z" fill="#e2ded1"/>
     </g>
   </g>
 
-  <!-- THE GARDENER, left of the troll, mid-waddle, mid-swing -->
-  <g transform="rotate(-6 560 420)">
-    <!-- feet mid-waddle -->
-    <ellipse cx="528" cy="556" rx="20" ry="7" fill="#33270f"/>
-    <ellipse cx="592" cy="550" rx="20" ry="7" fill="#33270f"/>
-    <!-- cloak body, gardener green -->
-    <path d="M526 358 Q560 340 594 358 L612 548 Q560 568 508 548 Z" fill="#4a7a3d"/>
-    <path d="M526 358 Q560 340 594 358 L612 548 Q560 568 508 548 Z" fill="none" stroke="#0d1409" stroke-width="3"/>
-    <path d="M536 470 L584 470 L588 500 L532 500 Z" fill="#8a6d2f"/>
-    <!-- back arm -->
-    <path d="M530 404 Q494 442 500 478" stroke="#3c6633" stroke-width="17" fill="none" stroke-linecap="round"/>
-    <circle cx="501" cy="482" r="10" fill="#e8c39a"/>
-    <!-- head -->
-    <circle cx="560" cy="316" r="40" fill="#e8c39a"/>
-    <circle cx="560" cy="316" r="40" fill="none" stroke="#0d1409" stroke-width="3"/>
-    <!-- the gardener's hat -->
-    <path d="M512 300 Q560 268 608 300 L614 308 Q560 292 506 308 Z" fill="#c9a44a"/>
-    <path d="M530 292 Q560 262 590 292 Q560 280 530 292 Z" fill="#b8933d"/>
-    <!-- THE FIGHTING FACE: brows down, eyes hard, teeth gritted -->
-    <path d="M534 310 L552 318 M586 310 L568 318" stroke="#2c2119" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="546" cy="326" r="4.4" fill="#2c2119"/>
-    <circle cx="574" cy="326" r="4.4" fill="#2c2119"/>
-    <path d="M542 344 L578 344" stroke="#2c2119" stroke-width="5" stroke-linecap="round"/>
-    <path d="M548 340 L548 348 M560 340 L560 348 M572 340 L572 348" stroke="#2c2119" stroke-width="2.6"/>
-    <circle cx="532" cy="336" r="5" fill="#e09a7a" opacity="0.7"/>
-    <circle cx="588" cy="336" r="5" fill="#e09a7a" opacity="0.7"/>
-    <!-- the swinging arm, up and over -->
-    <path d="M592 400 Q656 362 684 306" stroke="#3c6633" stroke-width="17" fill="none" stroke-linecap="round"/>
-    <circle cx="688" cy="302" r="11" fill="#e8c39a"/>
+  <!-- THE GARDENER, left of the troll, mid-waddle, mid-swing —
+       redrawn Jan 1, 2027 to the game's own sprite (drawFigure),
+       shape for shape at card scale: the cloak sheet, the
+       Hearthkeeper's Apron with its crossed straps and two pockets,
+       the belt and gold buckle, the orchard-keeper's pruning hook,
+       seed pouch and tool roll, the one-piece tapered arms in the
+       apron's sleeve colour, the great round head, the whole-head
+       straw hat with its green band, and the fighting face — brows
+       down hard, mouth set in a line. No teeth, no blush: the game
+       doesn't draw them. -->
+  <g transform="rotate(-6 555 450)">
+    <!-- legs and boots, mostly hem-hidden -->
+    <rect x="514.7" y="501.3" width="26.5" height="47.9" fill="#261f1a"/>
+    <rect x="568.9" y="501.3" width="26.5" height="47.9" fill="#261f1a"/>
+    <ellipse cx="527.9" cy="547.3" rx="20.8" ry="11.3" fill="#1a1512"/>
+    <ellipse cx="582.1" cy="547.3" rx="20.8" ry="11.3" fill="#1a1512"/>
+    <!-- the cloak: one flat sheet, square at the hem, Dusk cloth -->
+    <path d="M501.5 410 L608.5 410 L621.8 526.5 L488.2 526.5 Z" fill="hsl(105,27%,24%)" stroke="hsl(105,27%,6%)" stroke-width="10.7" stroke-linejoin="round"/>
+    <path d="M565.1 419.4 L568.9 517.7" stroke="hsla(105,27%,14%,0.6)" stroke-width="6.9"/>
+    <!-- the Hearthkeeper's Apron: stout canvas, crossed straps, two pockets -->
+    <path d="M515.7 391 Q507.1 450.9 507.1 495 L507.1 510.8 L602.9 510.8 L602.9 495 Q602.9 450.9 594.3 391 Z" fill="#574c3f"/>
+    <ellipse cx="538.6" cy="422.5" rx="27.7" ry="35.3" transform="rotate(-20 538.6 422.5)" fill="#fff4d6" opacity="0.16"/>
+    <path d="M520.9 394.8 L589.1 495 M589.1 394.8 L520.9 495" stroke="#392e26" stroke-width="9.45"/>
+    <rect x="523.5" y="486.2" width="27.7" height="23.9" rx="5" fill="#483d34"/>
+    <rect x="558.8" y="486.2" width="27.7" height="23.9" rx="5" fill="#483d34"/>
+    <circle cx="537.4" cy="493.7" r="5" fill="#6e3530"/>
+    <circle cx="572.6" cy="493.7" r="5" fill="#39603d"/>
+    <path d="M510.9 505.1 L599.1 505.1" stroke="#5a4a32" stroke-opacity="0.5" stroke-width="4.4" stroke-dasharray="9.45"/>
+    <!-- the belt, over the apron's hem, buckled in gold -->
+    <rect x="489.5" y="491.2" width="131" height="16.4" fill="#30261d"/>
+    <rect x="546.8" y="491.2" width="16.4" height="16.4" fill="#ffe251"/>
+    <!-- the orchard-keeper's gear: pruning hook, seed pouch, tool roll -->
+    <path d="M488.9 476.1 L479.4 520.2" stroke="#2a2018" stroke-width="12.6" stroke-linecap="round"/>
+    <path d="M465.2 471.7 A18.9 18.9 0 0 0 501.2 460.1" stroke="#afbbc8" stroke-width="12.6" fill="none" stroke-linecap="round"/>
+    <rect x="592.8" y="491.2" width="29" height="30.2" fill="#564639"/>
+    <circle cx="607.3" cy="503.8" r="6.3" fill="#d9ba25"/>
+    <rect x="466.8" y="529.1" width="56.7" height="21.4" fill="#494136"/>
+    <rect x="479.4" y="513.9" width="8.8" height="16.4" fill="#afbbc8"/>
+    <rect x="499.6" y="513.9" width="8.8" height="16.4" fill="#afbbc8"/>
+    <!-- the off arm: one tapered paper strip, apron-sleeve brown -->
+    <path d="M491.9 407.1 L453.3 448.8 L468.7 496.2 L496.3 487.4 L487.9 460.6 L519.9 437.9 Z" fill="#6b5d49" stroke="#514637" stroke-width="9.45" stroke-linejoin="round"/>
+    <circle cx="482.5" cy="491.8" r="17" fill="#dba77b"/>
+    <!-- the great round head, half the figure -->
+    <circle cx="486.3" cy="369.3" r="13.2" fill="#dba77b"/>
+    <circle cx="623.7" cy="369.3" r="13.2" fill="#dba77b"/>
+    <circle cx="555" cy="363" r="69.3" fill="#dba77b" stroke="#a67e5d" stroke-width="6"/>
+    <!-- the straw hat, whole-head: dome, green band, wrapping brim -->
+    <path d="M486.3 354.2 A68.7 68.7 0 0 1 623.7 354.2 Z" fill="#ecd284" stroke="#b39f64" stroke-width="5"/>
+    <rect x="486.3" y="339.1" width="137.4" height="15.1" fill="#2c4930"/>
+    <ellipse cx="555" cy="355.4" rx="90.7" ry="20.8" fill="#e2c96b" stroke="#b39f64" stroke-width="5"/>
+    <!-- THE FIGHTING FACE: white oval eyes, brows down hard, mouth set -->
+    <ellipse cx="531.7" cy="366.8" rx="15.75" ry="23.3" fill="#ffffff"/>
+    <ellipse cx="578.3" cy="366.8" rx="15.75" ry="23.3" fill="#ffffff"/>
+    <circle cx="541.7" cy="368.4" r="8.5" fill="#14100c"/>
+    <circle cx="588.3" cy="368.4" r="8.5" fill="#14100c"/>
+    <path d="M524.8 342.7 L555 351.5 M601.6 342.7 L571.4 351.5" stroke="#3c2314" stroke-opacity="0.9" stroke-width="10.1" stroke-linecap="round"/>
+    <path d="M548.7 405.7 L577.7 405.7" stroke="#783c28" stroke-opacity="0.95" stroke-width="10.1" stroke-linecap="round"/>
+    <!-- the swinging arm: one tapered strip, cocked out beside the shoulder -->
+    <path d="M603.2 443.3 L664.8 434.4 L686.2 321 L657.8 315 L634.2 414.4 L605 401.7 Z" fill="#6b5d49" stroke="#514637" stroke-width="9.45" stroke-linejoin="round"/>
+    <circle cx="672" cy="318" r="17" fill="#dba77b"/>
   </g>
 
-  <!-- THE IRON POT, at the top of the swing, meeting the troll's head -->
-  <g transform="translate(-14 10) rotate(24 726 268)">
-    <path d="M692 252 L760 252 L752 300 Q726 312 700 300 Z" fill="#3a3f45"/>
-    <path d="M692 252 L760 252 L752 300 Q726 312 700 300 Z" fill="none" stroke="#0d1409" stroke-width="3"/>
-    <rect x="688" y="242" width="76" height="12" rx="5" fill="#4a5058"/>
-    <path d="M700 242 Q726 218 752 242" stroke="#2c3034" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <circle cx="726" cy="222" r="6" fill="#2c3034"/>
-    <ellipse cx="712" cy="272" rx="7" ry="16" fill="#596068" opacity="0.8"/>
+  <!-- THE IRON POT, at the top of the swing, meeting the troll's
+       head — redrawn to the game's own pot (drawWeapon): a wood
+       grip in the hand, the black bail handle it swings by, the
+       round iron belly and the dark rim of its open mouth. -->
+  <g transform="translate(672 318) rotate(-40)">
+    <rect x="-16.4" y="-11.3" width="37.8" height="22.7" fill="#4a3520"/>
   </g>
+  <path d="M681.7 309.9 Q680.7 269.6 710.5 256" stroke="#26221f" stroke-width="13.9" fill="none" stroke-linecap="round"/>
+  <ellipse cx="740.4" cy="267.1" rx="39.1" ry="32.8" transform="rotate(-40 740.4 267.1)" fill="#3a352f"/>
+  <ellipse cx="721.8" cy="245" rx="31.5" ry="11.3" transform="rotate(-40 721.8 245)" fill="#211d19"/>
+  <circle cx="730" cy="298.9" r="6.3" fill="#ffebc8" opacity="0.4"/>
   <!-- swing arcs -->
   <path d="M636 236 Q690 190 748 196" stroke="#f3e9c8" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.75"/>
   <path d="M622 262 Q676 224 724 224" stroke="#f3e9c8" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.5"/>
