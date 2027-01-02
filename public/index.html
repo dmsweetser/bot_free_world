@@ -251,6 +251,9 @@ body.touch #heroCard{bottom:calc(env(safe-area-inset-bottom) + 224px)}
 #startCard .small,#boardCard .small,#chestCard .small,#menuCard .small,#gardenCard .small{color:#6d5c33}
 #startCard button,#boardCard button,#chestCard button,#menuCard button,#gardenCard .row button,#deathCard button{background:#37503a;color:#f3ecd9;border-color:#2c442e}
 #startCard button:hover,#boardCard button:hover,#chestCard button:hover,#menuCard button:hover,#gardenCard .row button:hover,#deathCard button:hover{background:#446549}
+/* Disabled card buttons must NOT brighten on hover (loop #2, session 4): the plain :disabled rule above ties this hover rule on specificity and loses by coming first, so a dead Give/Take in the chest lit up under the cursor like a live one. The :disabled:hover selectors below carry one more pseudo-class and win outright. */
+button:disabled:hover{background:#37503a}
+#startCard button:disabled:hover,#boardCard button:disabled:hover,#chestCard button:disabled:hover,#menuCard button:disabled:hover,#gardenCard button:disabled:hover,#gardenCard .row button:disabled:hover,#deathCard button:disabled:hover{opacity:.48;background:#37503a;cursor:default;box-shadow:none}
 #boardCard input{background:#fffdf4;color:#33270f;border-color:#a8873c}
 #boardCard a,#menuCard a{color:#8a6d1f}
 #menuCard h4{color:#8a6d1f}
