@@ -2179,10 +2179,10 @@ function createServer(overrides = {}) {
   // Plot lookup over the whole growing world (the Vale's plots are
   // ids 0..23; each new town adds its own ring of 24).
   function plotIdAt(x, y) {
-    for (const pl of world.plots) {
-      if (x >= pl.x && x < pl.x + PLOT_W && y >= pl.y && y < pl.y + PLOT_H) return pl.plot_id;
-    }
-    return -1;
+    // The rebuilt tile index answers in O(1) (round 2); plots
+    // never overlap, so one tile names at most one plot.
+    if (x < 0 || y < 0) return -1;
+    return plotByTile.get(LK(x, y)) ?? -1;
   }
   // The town a point stands in (canvas plus a small margin), or '' for
   // the wilds between towns.
@@ -2399,6 +2399,17 @@ function createServer(overrides = {}) {
   // everyone already in the world, its owner included (Dec 31
   // playthrough-loop find). The bundle's light showed; its sack
   // and name did not.
+  // Tile and cell keys are INTEGERS, never "x,y" strings (perf
+  // round 2, Jan 2, 2027): the profile found a sixth of the whole
+  // core in the hash builtins looking string keys up, ten times a
+  // second, hundreds of heroes at a time. LK is a tile key on a
+  // fixed stride of 8192 — the stride townGround already used —
+  // never the world's own width, so a growing world can never
+  // scramble a key. CELL24 keys a 24-tile spatial cell (the AOI
+  // buckets, the forage cells — one scheme for all).
+  const LK = (x, y) => y * 8192 + x;
+  const CELL24 = (gx, gy) => (gx + 64) * 8192 + (gy + 64);
+
   function broadcastObjects() {
     const msg = JSON.stringify({ t: 'obj', obj: objList });
     for (const q of players.values()) if (q.ws.readyState === 1) q.ws.send(msg);
@@ -2408,20 +2419,20 @@ function createServer(overrides = {}) {
     objSolids.clear();
     objList.length = 0;
     for (const t of world.towns) {
-      objSolids.add(t.chest_x + ',' + t.chest_y);
+      objSolids.add(LK(t.chest_x, t.chest_y));
       objList.push([OBJ_KIND.chest, t.chest_x, t.chest_y, '']);
     }
     for (const n of world.notables) {
-      objSolids.add(n.x + ',' + n.y);
+      objSolids.add(LK(n.x, n.y));
       objList.push([OBJ_KIND[n.kind] ?? OBJ_KIND.ruin, n.x, n.y, n.name]);
     }
     for (const z of zones) {
-      objSolids.add(z.lair.x + ',' + z.lair.y);
+      objSolids.add(LK(z.lair.x, z.lair.y));
       objList.push([OBJ_KIND.lair, z.lair.x, z.lair.y, z.name, z.alphaKind]);
     }
     // The Stone of the Promise stands in the founding Vale alone —
     // one stone, one promise, no matter how far the world grows.
-    objSolids.add(STONE_POS.x + ',' + STONE_POS.y);
+    objSolids.add(LK(STONE_POS.x, STONE_POS.y));
     objList.push([OBJ_KIND.stone, STONE_POS.x, STONE_POS.y, 'The Stone of the Promise']);
     // Fallen bundles lie where their heroes fell — NOT solid: a
     // bundle is picked up by standing on it, so heroes walk onto
@@ -2434,7 +2445,7 @@ function createServer(overrides = {}) {
     for (const t of world.towns) for (const [lx, ly] of lanternSpots(t)) objList.push([OBJ_KIND.lantern, lx, ly, '']);
   }
   rebuildObjects();
-  const objSolidAt = (x, y) => objSolids.has(x + ',' + y);
+  const objSolidAt = (x, y) => objSolids.has(LK(x, y));
   const boardNear = (p) => world.towns.find((t) => distToTile(p, t.board_x, t.board_y) <= 1.75) || null;
   const chestNear = (p) => world.towns.find((t) => distToTile(p, t.chest_x, t.chest_y) <= 1.9) || null;
   const notableNear = (p) => world.notables.find((n) => distToTile(p, n.x, n.y) <= 1.9) || null;
@@ -2448,6 +2459,13 @@ function createServer(overrides = {}) {
   // Item 42, third fix: forage statics, rebuilt with the world —
   // feed rows and spatial cells (see rebuildDerived).
   let fgRows = [], forageCells = new Map(), fgCells = new Map();
+  // Round 2: two more per-rebuild indexes. regionByX answers
+  // "which town's country is this tile-x in" in O(1) — the seen
+  // memory asks it for every tile of every hero's window. And
+  // plotByTile answers plotIdAt without walking every plot in
+  // the world for every hero's prompt, every tick.
+  let regionByX = null;
+  let plotByTile = new Map();
   const forageReady = new Map();
   // Forage is personal (item 14): a bush gives its gather to EACH
   // hero once per regrow window. The rest is per hero, held in
@@ -2465,11 +2483,11 @@ function createServer(overrides = {}) {
   const treeRest = new Map();
   function treeFruitReadyFor(p, pl, now) {
     if (pl.type !== 'sapling' || stageOf(pl, now) < 2 || !isWatered(pl, now)) return false;
-    const rest = treeRest.get(pl.x + ',' + pl.y);
+    const rest = treeRest.get(LK(pl.x, pl.y));
     return !rest || (rest.get(p.id) || 0) <= now;
   }
   function restTreeFor(p, pl, now) {
-    const k = pl.x + ',' + pl.y;
+    const k = LK(pl.x, pl.y);
     let rest = treeRest.get(k);
     if (!rest) { rest = new Map(); treeRest.set(k, rest); }
     rest.set(p.id, now + cfg.treeFruitMs);
@@ -2479,11 +2497,11 @@ function createServer(overrides = {}) {
   // viewer when it is a grown, watered tree this hero may shake.
   function treeFruitShowingFor(p, e, now) {
     if (e[2] !== 0 || e[3] < 2 || !(e[4] & 1)) return false;
-    const rest = treeRest.get(e[0] + ',' + e[1]);
+    const rest = treeRest.get(LK(e[0], e[1]));
     return !rest || (rest.get(p.id) || 0) <= now;
   }
   function forageReadyFor(p, x, y, now) {
-    const k = x + ',' + y;
+    const k = LK(x, y);
     if ((forageReady.get(k) ?? 0) > now) return false;
     const rest = forageRest.get(k);
     return !rest || (rest.get(p.id) ?? 0) <= now;
@@ -2497,12 +2515,12 @@ function createServer(overrides = {}) {
       const t = terrain.grid[y][x];
       if (t === 'o') {
         orchardTiles.push({ x, y });
-        const k = x + ',' + y;
+        const k = LK(x, y);
         if (!ripeAt.has(k)) ripeAt.set(k, t0 + Math.random() * cfg.ripenMs);
       }
       for (const type of FORAGE_TYPES) if (FORAGE[type].tile === t) {
         forageNodes.push({ x, y, type });
-        const k = x + ',' + y;
+        const k = LK(x, y);
         if (!forageReady.has(k)) forageReady.set(k, t0 + Math.random() * 20_000);
       }
     }
@@ -2515,12 +2533,21 @@ function createServer(overrides = {}) {
     // were a third of the server's whole CPU.
     fgRows = forageNodes.map((n) => [n.x, n.y, FORAGE_TYPES.indexOf(n.type)]);
     forageNodes.forEach((n, i) => {
-      const k = Math.floor(n.x / 24) + ',' + Math.floor(n.y / 24);
+      const k = CELL24(Math.floor(n.x / 24), Math.floor(n.y / 24));
       let a = forageCells.get(k); if (!a) forageCells.set(k, a = []);
       a.push(n);
       let b = fgCells.get(k); if (!b) fgCells.set(k, b = []);
       b.push(fgRows[i]);
     });
+    regionByX = new Int16Array(world.w).fill(-1);
+    for (let i = 0; i < world.towns.length; i++) {
+      const a = Math.max(0, regionX0(i)), b = Math.min(regionX1(i), world.w);
+      for (let x = a; x < b; x++) regionByX[x] = i;
+    }
+    plotByTile = new Map();
+    for (const pl of world.plots)
+      for (let y = pl.y; y < pl.y + PLOT_H; y++)
+        for (let x = pl.x; x < pl.x + PLOT_W; x++) plotByTile.set(LK(x, y), pl.plot_id);
   }
   rebuildDerived();
 
@@ -2534,16 +2561,16 @@ function createServer(overrides = {}) {
   // the whole grid. Stamps persist in world_meta as [x, y, expiry]
   // triples, so a growing world (which changes its own width) can
   // never scramble them.
-  const litUntil = new Map(); // "x,y" -> ms epoch when stamped light fades
+  const litUntil = new Map(); // tile key (LK) -> ms epoch when stamped light fades
   const alphaPeace = {}; // zone name -> ms epoch of its alpha's fall
-  let permLit = new Set(); // "x,y" tiles that can never fall dark
+  let permLit = new Set(); // tile keys that can never fall dark
   let darkDirty = false;
   let lastDarkSave = 0;
   let lastSeenSave = 0;
   let lastPosSave = 0;
   function rebuildPermLight() {
     permLit = new Set();
-    const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) permLit.add(x + ',' + y); };
+    const add = (x, y) => { if (x >= 0 && y >= 0 && x < world.w && y < world.h) permLit.add(LK(x, y)); };
     for (const t of world.towns) {
       // The heart: the green and everything a village keeps on it.
       for (let y = Math.floor(t.cy - HEART_R); y <= t.cy + HEART_R; y++)
@@ -2644,7 +2671,7 @@ function createServer(overrides = {}) {
   try {
     const now0 = Date.now();
     for (const [x, y, exp] of JSON.parse(store.worldMeta('dark') || '[]')) {
-      if (exp > now0 && x >= 0 && y >= 0 && x < world.w && y < world.h) litUntil.set(x + ',' + y, exp);
+      if (exp > now0 && x >= 0 && y >= 0 && x < world.w && y < world.h) litUntil.set(LK(x, y), exp);
     }
     Object.assign(alphaPeace, JSON.parse(store.worldMeta('alphaPeace') || '{}'));
   } catch { /* a corrupt light record starts dark, never broken */ }
@@ -2653,8 +2680,7 @@ function createServer(overrides = {}) {
     const rows = [];
     for (const [k, exp] of litUntil) {
       if (exp <= now || permLit.has(k)) continue;
-      const [x, y] = k.split(',').map(Number);
-      rows.push([x, y, exp]);
+      rows.push([k % 8192, Math.floor(k / 8192), exp]);
     }
     store.setWorldMeta('dark', JSON.stringify(rows));
     store.setWorldMeta('alphaPeace', JSON.stringify(alphaPeace));
@@ -2664,6 +2690,49 @@ function createServer(overrides = {}) {
   // boon's tool — as it was the Star-reader kit's tool before the
   // redesign folded the kits into their classes. Never a rank.
   const ringOf = (p) => (p.fx && p.fx.ring ? RING_R_STAR : RING_R);
+  // -- the hero spatial index (perf round 2, Jan 2, 2027) --------
+  // Several questions are asked of EVERY hero, every tick: who
+  // stands near this monster (its bite, its quarry), whose light
+  // reaches this tile, who stands near this hero (light pools).
+  // Asked of the whole players map each time they cost
+  // heroes × heroes — the round-2 profile's verdict: tickMonsters
+  // and isLitAt atop the sheet, and a sixth of the core in the
+  // hash builtins. The index buckets heroes into 8-tile cells
+  // under INTEGER keys; a question visits only the cells its
+  // radius can touch, and the caller's own exact distance check
+  // still decides — the index narrows WHO is asked, never what
+  // is true. It rebuilds lazily: when the company changes size,
+  // when a death teleports a hero across the world, and once per
+  // tick. A hero's walk between rebuilds is under a tile, which
+  // the cell margins (radius rounded up to whole cells) absorb.
+  const PCELL = 8;
+  let pCells = null, pCellsSize = -1, pCellsDirty = true;
+  const pCellKey = (cx, cy) => (cx + 64) * 8192 + (cy + 64);
+  function pcells() {
+    if (pCells && !pCellsDirty && pCellsSize === players.size) return pCells;
+    const map = new Map();
+    for (const p of players.values()) {
+      const k = pCellKey(Math.floor(p.x / PCELL), Math.floor(p.y / PCELL));
+      let a = map.get(k);
+      if (!a) map.set(k, a = []);
+      a.push(p);
+    }
+    pCells = map; pCellsSize = players.size; pCellsDirty = false;
+    return map;
+  }
+  // Visit every hero whose CELL lies within r of (x, y) — a
+  // superset of the heroes truly within r; the caller's exact
+  // check decides. Return false from fn to stop early.
+  function eachPlayerNear(x, y, r, fn) {
+    const map = pcells();
+    const cr = Math.ceil(r / PCELL);
+    const cx = Math.floor(x / PCELL), cy = Math.floor(y / PCELL);
+    for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+      const a = map.get(pCellKey(gx, gy));
+      if (!a) continue;
+      for (const q of a) if (fn(q) === false) return;
+    }
+  }
   // Item 48, stage C: LIGHT POOLS. Heroes standing near one
   // another (within 4 tiles) pool their light: each nearby
   // hero widens your ring by 35%, capped at two friends
@@ -2680,6 +2749,12 @@ function createServer(overrides = {}) {
     const base = ringOf(p);
     if (p._poolAt && now - p._poolAt < 500 && p._poolBase === base) return p._poolRing;
     let n = 0;
+    // A direct scan, deliberately: the count is memoized for
+    // half a second, so this runs twice a second per hero at
+    // most — and a direct scan stays true however a hero came
+    // to stand where they stand. (The tick's hot paths —
+    // tickMonsters, isLitAt — use the spatial index instead;
+    // they run inside the tick, where the index is fresh.)
     for (const q of players.values()) {
       if (q === p) continue;
       const dx = q.x - p.x, dy = q.y - p.y;
@@ -2690,16 +2765,22 @@ function createServer(overrides = {}) {
     p._poolAt = now;
     return p._poolRing;
   }
-  const stampLitAt = (x, y, now) => { const e = litUntil.get(x + ',' + y); return e !== undefined && e > now; };
+  const stampLitAt = (x, y, now) => { const e = litUntil.get(LK(x, y)); return e !== undefined && e > now; };
+  // The widest ring a hero can carry: Star-Sight's 6.5, pooled
+  // to +70% and rounded — 11.2 covers every case with margin.
+  const MAX_RING = 11.2;
   function isLitAt(x, y, now = Date.now()) {
     if (x < 0 || y < 0 || x >= world.w || y >= world.h) return false;
-    if (permLit.has(x + ',' + y)) return true;
+    if (permLit.has(LK(x, y))) return true;
     if (stampLitAt(x, y, now)) return true;
-    for (const p of players.values()) {
+    // Only a hero whose ring could reach this tile can light it;
+    // the index names those few, the same circle test decides.
+    let lit = false;
+    eachPlayerNear(x + 0.5, y + 0.5, MAX_RING, (p) => {
       const dx = x + 0.5 - p.x, dy = y + 0.5 - p.y, r = poolRingOf(p);
-      if (dx * dx + dy * dy <= r * r) return true;
-    }
-    return false;
+      if (dx * dx + dy * dy <= r * r) { lit = true; return false; }
+    });
+    return lit;
   }
   // Stamp light over every tile whose center falls within `radius`
   // of the float point (fx, fy), lasting until `expiry`.
@@ -2708,7 +2789,7 @@ function createServer(overrides = {}) {
     for (let y = Math.floor(fy) - r; y <= Math.floor(fy) + r; y++)
       for (let x = Math.floor(fx) - r; x <= Math.floor(fx) + r; x++) {
         if (x < 0 || y < 0 || x >= world.w || y >= world.h) continue;
-        const k = x + ',' + y;
+        const k = LK(x, y);
         if (permLit.has(k)) continue;
         const dx = x + 0.5 - fx, dy = y + 0.5 - fy;
         if (dx * dx + dy * dy > radius * radius) continue;
@@ -2723,7 +2804,7 @@ function createServer(overrides = {}) {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= world.w || ny >= world.h) return true;
-      if (!permLit.has(nx + ',' + ny) && !stampLitAt(nx, ny, now)) return true;
+      if (!permLit.has(LK(nx, ny)) && !stampLitAt(nx, ny, now)) return true;
     }
     return false;
   };
@@ -2736,6 +2817,9 @@ function createServer(overrides = {}) {
   function regionX0(i) { return world.towns[i].tox ?? (i === 0 ? 0 : world.towns[i].ox - TOWN_GAP); }
   function regionX1(i) { return i + 1 < world.towns.length ? regionX0(i + 1) : world.w; }
   function regionOf(x) {
+    // The rebuilt array answers in O(1); the scan stays as the
+    // fallback for any x the array does not cover.
+    if (regionByX && x >= 0 && x < regionByX.length) return regionByX[x];
     for (let i = 0; i < world.towns.length; i++) {
       if (x >= regionX0(i) && x < regionX1(i)) return i;
     }
@@ -2840,7 +2924,7 @@ function createServer(overrides = {}) {
       if (alphaPeaceful(mz, now)) continue;
       const eat = (mz ? 2 : 1) * ERODE_PER_TICK;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const k = (mx + dx) + ',' + (my + dy);
+        const k = LK(mx + dx, my + dy);
         const e = litUntil.get(k);
         if (e === undefined) continue;
         if (e - eat <= now) litUntil.delete(k); else litUntil.set(k, e - eat);
@@ -2849,7 +2933,7 @@ function createServer(overrides = {}) {
     }
     for (const [k, e0] of [...litUntil]) {
       if (e0 <= now) { litUntil.delete(k); darkDirty = true; continue; }
-      const [x, y] = k.split(',').map(Number);
+      const x = k % 8192, y = Math.floor(k / 8192);
       const z = zoneAt(x, y);
       if (z) {
         if (alphaPeaceful(z, now)) continue; // a fallen alpha's country rests
@@ -2869,7 +2953,7 @@ function createServer(overrides = {}) {
     let best = null, bd = Infinity;
     const cx = Math.floor(p.x / 24), cy = Math.floor(p.y / 24);
     for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) {
-      const cell = forageCells.get(gx + ',' + gy);
+      const cell = forageCells.get(CELL24(gx, gy));
       if (!cell) continue;
       for (const n of cell) {
         if (!forageReadyFor(p, n.x, n.y, now)) continue;
@@ -4949,7 +5033,7 @@ function createServer(overrides = {}) {
     // promise-without-a-handle Daniel named). A ripe tree within
     // reach offers its gather, and the gather empties it.
     for (const t of orchardTiles) {
-      if ((ripeAt.get(t.x + ',' + t.y) ?? Infinity) > now) continue;
+      if ((ripeAt.get(LK(t.x, t.y)) ?? Infinity) > now) continue;
       const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
       if (dx * dx + dy * dy <= 1.7 * 1.7) return { kind: 'orchard', label: 'Gather the orchard fruit — this tree' };
     }
@@ -5203,7 +5287,7 @@ function createServer(overrides = {}) {
       case 'orchard': {
         // Item 64: the orchard gather, as a deed (see currentAction).
         for (const t of orchardTiles) {
-          const key = t.x + ',' + t.y;
+          const key = LK(t.x, t.y);
           if ((ripeAt.get(key) ?? Infinity) > now) continue;
           const dx = t.x + 0.5 - p.x, dy = t.y + 0.5 - p.y;
           if (dx * dx + dy * dy > 1.7 * 1.7) continue;
@@ -5222,7 +5306,7 @@ function createServer(overrides = {}) {
         const n = 1 + (Math.random() < 0.35 * CLASSES[p.cls].luck ? 1 : 0);
         // The gather rests the source for THIS hero only; the next
         // hero finds it heavy still.
-        const rk = node.x + ',' + node.y;
+        const rk = LK(node.x, node.y);
         let rest = forageRest.get(rk);
         if (!rest) { rest = new Map(); forageRest.set(rk, rest); }
         rest.set(p.id, now + cfg.forageRegrowMs[node.type]);
@@ -5806,6 +5890,7 @@ function createServer(overrides = {}) {
     }
     const s = spawnPoint();
     p.x = s.x + 0.5; p.y = s.y + 0.5; p.hp = maxHp(p);
+    pCellsDirty = true; // the fall teleports the hero across the world; the index must not remember the old ground
     p.input.x = 0; p.input.y = 0;
   }
 
@@ -5841,17 +5926,19 @@ function createServer(overrides = {}) {
       // standing in front of the beast, and never on a hero standing
       // on town ground, whose sanctuary no teeth may cross into.
       if (now >= m.biteCdUntil) {
-        for (const p of players.values()) {
+        // Only heroes in the beast's own cells can be bitten;
+        // the index names them, the same checks decide (round 2).
+        eachPlayerNear(m.x, m.y, BITE_RANGE, (p) => {
           const dx = p.x - m.x, dy = p.y - m.y;
-          if (dx * dx + dy * dy > BITE_RANGE * BITE_RANGE) continue; // nearly on you, or no bite (item 51)
-          if (isTownGround(Math.floor(p.x), Math.floor(p.y))) continue; // sanctuary: no bad guys in town
-          if (arcDot(m.fx, m.fy, dx, dy) < ARC_DOT) continue; // behind the beast, its teeth find nothing
+          if (dx * dx + dy * dy > BITE_RANGE * BITE_RANGE) return; // nearly on you, or no bite (item 51)
+          if (isTownGround(Math.floor(p.x), Math.floor(p.y))) return; // sanctuary: no bad guys in town
+          if (arcDot(m.fx, m.fy, dx, dy) < ARC_DOT) return; // behind the beast, its teeth find nothing
           p.hp -= Math.max(1, (m.atk ?? spec.atk) + (m.alpha ? 3 : 0) - effDef(p));
           p.lastCombatAt = now; // a blow taken is combat, for the pulse's sake
           m.biteCdUntil = now + 1000;
           if (p.hp <= 0) killHero(p, now);
-          break;
-        }
+          return false;
+        });
       }
       if (now < m.moveCdUntil) continue; // a hold placed by tests or spawn
       // Chase a nearby player a little; otherwise wander slowly. The
@@ -5862,11 +5949,14 @@ function createServer(overrides = {}) {
       // simply ends there — the bar in moveMonsterAxis does the
       // stopping, and the drift below does the leaving.
       let target = null, bestD = Infinity;
-      for (const p of players.values()) {
-        if (isTownGround(Math.floor(p.x), Math.floor(p.y))) continue;
+      // The widest aggro in the world is the troll's 6 — inside
+      // one ring of 8-tile cells. The nearest hero still wins;
+      // only the asking got cheaper (perf round 2).
+      eachPlayerNear(m.x, m.y, 6, (p) => {
+        if (isTownGround(Math.floor(p.x), Math.floor(p.y))) return;
         const d = Math.hypot(p.x - m.x, p.y - m.y);
         if (d <= spec.aggro && d < bestD) { bestD = d; target = p; }
-      }
+      });
       let vx = 0, vy = 0;
       if (target) {
         if (bestD > 0.85) { vx = (target.x - m.x) / bestD * spec.spd; vy = (target.y - m.y) / bestD * spec.spd; }
@@ -5996,7 +6086,7 @@ function createServer(overrides = {}) {
     }
     const hs = store.allHomesteads().map((h) => [h.plot_id, h.owner_name, h.home_name, byPlot.get(h.plot_id) || []]);
     const ripe = [];
-    for (const t of orchardTiles) if ((ripeAt.get(t.x + ',' + t.y) ?? Infinity) <= now) ripe.push([t.x, t.y]);
+    for (const t of orchardTiles) if ((ripeAt.get(LK(t.x, t.y)) ?? Infinity) <= now) ripe.push([t.x, t.y]);
     const r2 = (v) => Math.round(v * 100) / 100;
     const ps = [], ms = [], pj = [];
     for (const p of players.values()) ps.push([
@@ -6040,6 +6130,7 @@ function createServer(overrides = {}) {
 
   const tickTimer = setInterval(() => {
     const now = Date.now();
+    pCellsDirty = true; // heroes walked since the last tick; the index rebuilds on first ask
     // Pulse deadlines: miss one and you are removed — presence is the game.
     for (const [pid, rec] of [...pulses]) {
       if (now > rec.deadline) {
@@ -6081,7 +6172,7 @@ function createServer(overrides = {}) {
     const bucketize = (arr, xi, yi, off) => {
       const map = new Map();
       for (const e of arr) {
-        const k = Math.floor((e[xi] + off) / CELL) + ',' + Math.floor((e[yi] + off) / CELL);
+        const k = CELL24(Math.floor((e[xi] + off) / CELL), Math.floor((e[yi] + off) / CELL));
         let a = map.get(k);
         if (!a) map.set(k, a = []);
         a.push(e);
@@ -6100,7 +6191,7 @@ function createServer(overrides = {}) {
         const cx = Math.floor(p.x / CELL), cy = Math.floor(p.y / CELL);
         const out = [];
         for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) {
-          const a = map.get(gx + ',' + gy);
+          const a = map.get(CELL24(gx, gy));
           if (!a) continue;
           for (const e of a) {
             const dx = e[xi] + off - p.x, dy = e[yi] + off - p.y;

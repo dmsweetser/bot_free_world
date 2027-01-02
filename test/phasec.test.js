@@ -269,7 +269,7 @@ test('boons by class: no kit at the gate, and the level waits for its choice', a
   for (let i = 0; i < 2; i++) {
     const node = gardenNodes[i];
     for (const k of handle.internals.forageReady.keys()) handle.internals.forageReady.set(k, Date.now() + 3_600_000);
-    handle.internals.forageReady.set(node.x + ',' + node.y, 0);
+    handle.internals.forageReady.set(node.y * 8192 + node.x, 0);
     Object.assign(p, { x: node.x + 0.5, y: node.y + 0.5 });
     p.actCdUntil = 0;
     conn.ws.send(JSON.stringify({ t: 'act' }));
@@ -412,7 +412,7 @@ test('the coppice provides: shafts are cut where the young poles grow', async (t
   const node = handle.internals.forageNodes.find((n) => n.type === 'arrow');
   assert.ok(node, 'the Vale grows coppices');
   for (const k of handle.internals.forageReady.keys()) handle.internals.forageReady.set(k, Date.now() + 3_600_000);
-  handle.internals.forageReady.set(node.x + ',' + node.y, 0);
+  handle.internals.forageReady.set(node.y * 8192 + node.x, 0);
   Object.assign(p, { x: node.x + 0.5, y: node.y + 0.5 });
   p.actCdUntil = 0;
   conn.ws.send(JSON.stringify({ t: 'act' }));

@@ -141,10 +141,11 @@ test('a kill stamps the ground with light for hours', async (t) => {
   const t0 = Date.now();
   strike(conn, p);
   await waitFor(() => gob.deadUntil > Date.now());
-  const exp = D.litUntil.get('37,60');
+  // litUntil is keyed by integer tile key: y * 8192 + x (perf round 2).
+  const exp = D.litUntil.get(60 * 8192 + 37);
   assert.ok(exp && exp > t0 + 2.9 * 3600_000, 'the kill tile holds hours of light');
-  assert.ok(D.litUntil.get('40,60') > t0, 'the light spreads around the fall');
-  assert.equal(D.litUntil.get('45,60'), undefined, 'and no farther than its radius');
+  assert.ok(D.litUntil.get(60 * 8192 + 40) > t0, 'the light spreads around the fall');
+  assert.equal(D.litUntil.get(60 * 8192 + 45), undefined, 'and no farther than its radius');
   conn.ws.close();
 });
 
@@ -175,8 +176,8 @@ test('lair country re-darkens fastest — the wells drink light', async (t) => {
   D.stamp(lair.x, lair.y, 0, 3_600_000, t0); // inside the Goblin Warrens
   D.stamp(30, 20, 0, 3_600_000, t0); // open country, no zone
   for (let i = 0; i < 10; i++) D.tickDark(t0);
-  const zoneExp = D.litUntil.get(lair.x + ',' + lair.y);
-  const wildExp = D.litUntil.get('30,20');
+  const zoneExp = D.litUntil.get(lair.y * 8192 + lair.x);
+  const wildExp = D.litUntil.get(20 * 8192 + 30);
   assert.ok(zoneExp && wildExp, 'both stamps still stand');
   assert.ok(zoneExp < wildExp, `the lair's tile fades faster (${zoneExp} < ${wildExp})`);
 });
@@ -196,8 +197,8 @@ test('a fallen alpha buys its country peace', async (t) => {
   D.stamp(wolfLair.x, wolfLair.y, 0, 3_600_000, t0); // Wolfwood, at war
   stageMonster(handle, handle.internals.monsters.find((m) => m.kind === 1 && !m.alpha), wolfLair.x + 0.5, wolfLair.y + 0.5);
   for (let i = 0; i < 20; i++) D.tickDark(t0);
-  assert.equal(D.litUntil.get(gobLair.x + ',' + gobLair.y), t0 + 3_600_000, 'the peaceful zone keeps every minute of its light');
-  assert.equal(D.litUntil.get(wolfLair.x + ',' + wolfLair.y), undefined, 'the warring zone is drunk dry');
+  assert.equal(D.litUntil.get(gobLair.y * 8192 + gobLair.x), t0 + 3_600_000, 'the peaceful zone keeps every minute of its light');
+  assert.equal(D.litUntil.get(wolfLair.y * 8192 + wolfLair.x), undefined, 'the warring zone is drunk dry');
   // And a real kill records the peace, with the wider alpha stamp.
   const { conn, p } = await joinPlayer(handle, base, wsBase, makeCredential(), 'Grubjaw’s Bane', 'warden');
   const alpha = handle.internals.monsters.find((m) => m.alpha === 'Old Grubjaw');
@@ -210,7 +211,7 @@ test('a fallen alpha buys its country peace', async (t) => {
   strike(conn, p);
   await waitFor(() => alpha.deadUntil > Date.now());
   assert.ok(D.alphaPeace['Goblin Warrens'] >= t1, 'the fall is recorded');
-  assert.ok(D.litUntil.get('42,60') > t1, 'an alpha’s stamp reaches wider than a common kill’s');
+  assert.ok(D.litUntil.get(60 * 8192 + 42) > t1, 'an alpha’s stamp reaches wider than a common kill’s');
   conn.ws.close();
 });
 

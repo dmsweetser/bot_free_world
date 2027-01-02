@@ -36,7 +36,7 @@ function standAtNode(handle, p, type) {
   for (const k of handle.internals.forageReady.keys()) {
     handle.internals.forageReady.set(k, Date.now() + 3_600_000);
   }
-  handle.internals.forageReady.set(node.x + ',' + node.y, 0); // this one is ready
+  handle.internals.forageReady.set(node.y * 8192 + node.x, 0); // this one is ready (integer tile key, perf round 2)
   const { tileAt } = handle.internals;
   const FLOOR_TILES = ['.', 'd', 'f', 'h', '=', 'S', 'p', 'w'];
   for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
