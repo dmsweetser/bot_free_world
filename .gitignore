@@ -15,5 +15,6 @@ hidden_files/*.log
 hidden_files/loop-watch-watermark.txt
 hidden_files/final-phase-loop-log.md
 hidden_files/item42-perf-report.md
+hidden_files/item42-perf-round2-report.md
 hidden_files/bfw-snap.js
 hidden_files/item68-*.js
