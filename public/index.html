@@ -3696,11 +3696,39 @@ function frame(now){
       drawFigure((myPos.x-camX)*TILE,(myPos.y+0.38-camY)*TILE,{color:cloakCol(meRaw[2]),cls:S.me.cls,fv:myFace,moving:a.moving||!!(inputVec.x||inputVec.y||moveTarget),phase:a.phase,wd:S.me.wd,ad:S.me.ad,look:LOOK_OF[S.me.cls],swing:swingT,seed:myId});
     }
   }
-  // arrows and sling-stones in flight
+  // arrows and sling-stones in flight. The arrow was an ~8px
+  // diagonal dash drawn the same whatever its direction — at
+  // phone zoom a shot simply could not be seen (Daniel, Jan 1,
+  // 2027: "make arrows bigger when they fire"). Now the shaft is
+  // drawn along its own line of flight (the feed carries its
+  // heading), half a tile long: a pale paper shaft with an ink
+  // rim, a steel head you can see, red fletching at the tail —
+  // the pack icon's own language, at flight size. The judged
+  // point stays the arrow's TIP and the shaft trails behind it:
+  // the picture is bigger, the hit it promises is not. (The
+  // sling-stone grew a little too, so the other shot can be
+  // followed as well; it is still plainly a round stone.)
   for(const pr of S.pj||[]){
     const sx=(pr[0]-camX)*TILE,sy=(pr[1]-camY)*TILE;
-    if(pr[2]===1){dot(sx,sy,2.4,'#9a9a92')}
-    else{cx.strokeStyle='#d8c9a3';cx.lineWidth=2;cx.beginPath();cx.moveTo(sx-3,sy+3);cx.lineTo(sx+3,sy-3);cx.stroke();dot(sx+3,sy-3,1.6,'#5a4632')}
+    if(pr[2]===1){dot(sx,sy,3.6,'#9a9a92');dot(sx-1.2,sy-1.2,1.3,'#cfcfc6')}
+    else{
+      const a=pr[3]==null?-Math.PI/4:pr[3],ux=Math.cos(a),uy=Math.sin(a),qx=-uy,qy=ux;
+      const L=TILE*0.55,HL=TILE*0.20,HW=TILE*0.085;
+      const tx=sx-ux*L,ty=sy-uy*L; // the tail, a full shaft behind the tip
+      const hx=sx-ux*HL,hy=sy-uy*HL; // the head's base
+      cx.lineJoin='round';
+      // fletching: two red paper fins swept back from the tail
+      cx.fillStyle='#c94f4f';cx.strokeStyle='rgba(20,16,10,0.9)';cx.lineWidth=1.3;
+      for(const s of[-1,1]){cx.beginPath();cx.moveTo(tx,ty);cx.lineTo(tx-ux*TILE*0.17+qx*s*TILE*0.14,ty-uy*TILE*0.17+qy*s*TILE*0.14);cx.lineTo(tx+ux*TILE*0.05+qx*s*TILE*0.05,ty+uy*TILE*0.05+qy*s*TILE*0.05);cx.closePath();cx.fill();cx.stroke()}
+      // the shaft: an ink rim under the pale wood, so it reads
+      // on grass and road alike
+      cx.lineCap='round';
+      cx.strokeStyle='rgba(20,16,10,0.9)';cx.lineWidth=TILE*0.088;cx.beginPath();cx.moveTo(tx,ty);cx.lineTo(hx,hy);cx.stroke();
+      cx.strokeStyle='#d8c9a3';cx.lineWidth=TILE*0.058;cx.beginPath();cx.moveTo(tx,ty);cx.lineTo(hx,hy);cx.stroke();
+      // the head: a steel paper triangle at the tip
+      cx.fillStyle='#c8ccd4';cx.strokeStyle='rgba(20,16,10,0.9)';cx.lineWidth=1.3;
+      cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(hx+qx*HW,hy+qy*HW);cx.lineTo(hx-qx*HW,hy-qy*HW);cx.closePath();cx.fill();cx.stroke();
+    }
   }
   // the Darkness itself: remembered country dim, unseen country
   // black. The veil between lit and remembered now falls off in a

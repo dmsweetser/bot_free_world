@@ -6009,7 +6009,11 @@ function createServer(overrides = {}) {
       p.aDef ? p.aDef.idx : -1,
     ]);
     monsters.forEach((m, i) => { if (m.deadUntil <= now) ms.push([i, m.kind, r2(m.x), r2(m.y), Math.ceil((m.hp / m.maxHp) * 100), m.alpha || '', m.variant || 0]); });
-    for (const pr of projectiles) pj.push([r2(pr.x), r2(pr.y), pr.kind]);
+    // A projectile rides as [x, y, kind, heading]: the heading
+    // (radians) is presentation only — it lets the client draw
+    // the shaft along its own line of flight. No range, damage,
+    // speed, or hit judgment reads it; the math never looks back.
+    for (const pr of projectiles) pj.push([r2(pr.x), r2(pr.y), pr.kind, r2(Math.atan2(pr.vy, pr.vx))]);
     const fg = fgRows; // static rows, built in rebuildDerived (item 42) — readiness is reckoned per viewer at send time
     return {
       t: 's', ps, ms, pj, or: ripe, fg, lb: lbCache.rows, gt: now < gate.openUntil ? 1 : 0,
